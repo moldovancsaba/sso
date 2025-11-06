@@ -82,6 +82,7 @@ async function consumePublicMagicToken(token) {
 
   return {
     email: payload.email,
+    redirectUri: payload.redirectUri || null, // Extract redirect_uri from token
   }
 }
 
@@ -92,14 +93,14 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { token } = req.query
+    const { token, redirect_uri, return_to } = req.query
 
     if (!token) {
       return res.status(400).json({ error: 'Token is required' })
     }
 
     // Consume the magic token (validates and marks as used)
-    const { email } = await consumePublicMagicToken(token)
+    const { email, redirectUri: tokenRedirectUri } = await consumePublicMagicToken(token)
 
     // Find public user
     const user = await findPublicUserByEmail(email)
@@ -132,16 +133,29 @@ export default async function handler(req, res) {
       })
     )
 
+    // WHAT: Determine final redirect destination
+    // WHY: User should return to where they originally requested authentication
+    // Priority: return_to query param → redirect_uri from query → redirectUri from token → fallback
+    let finalRedirect = '/'
+    
+    if (return_to) {
+      finalRedirect = return_to
+    } else if (redirect_uri) {
+      finalRedirect = redirect_uri
+    } else if (tokenRedirectUri) {
+      finalRedirect = tokenRedirectUri
+    }
+
     logger.info('Public magic login successful', {
       event: 'public_magic_login_success',
       userId: user._id.toString(),
       email: user.email,
+      redirect: finalRedirect,
     })
 
-    // WHAT: Redirect to homepage after successful magic link login
-    // WHY: Users should see the main SSO page, not a test demo page
-    // TODO: Support redirect_uri parameter for OAuth flows
-    return res.redirect(302, '/')
+    // WHAT: Redirect to original destination after successful magic link login
+    // WHY: User should return to where they requested authentication
+    return res.redirect(302, finalRedirect)
 
   } catch (error) {
     logger.error('Public magic login error', {
