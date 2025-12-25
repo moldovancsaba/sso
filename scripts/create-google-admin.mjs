@@ -17,8 +17,15 @@ const ADMIN_ROLE = 'super-admin'
 
 async function createGoogleAdmin() {
   try {
+    // IMPORTANT: Production uses database name 'sso', not 'sso_database'
+    // Override MONGODB_DB environment variable
+    const originalDbName = process.env.MONGODB_DB
+    process.env.MONGODB_DB = 'sso'
+    
     const db = await getDb()
     const usersCollection = db.collection('users')
+    
+    console.log(`✅ Connected to database: ${db.databaseName}`)
     
     // Check if user already exists
     const existing = await usersCollection.findOne({ email: ADMIN_EMAIL })
