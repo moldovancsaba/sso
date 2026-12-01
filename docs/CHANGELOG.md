@@ -76,7 +76,7 @@ This release gives a version to the dependency updates and the licence change th
 
 ## [5.41.0] - 2026-09-28
 
-This release assigns a version to three changes that reached `main` without one: #110 and #111 (merged 2026-09-08) and #115 (merged 2026-09-20). Production deploys from `main`, so all three have been live since those dates — GitHub records a Production deployment for each merge commit, the latest (`f16066f6`) reporting success on 2026-09-20. The entries under **Added** were written at merge time and are carried over from `[Unreleased]`, corrected where the later change superseded the earlier one; what is new in this release is under **Changed**.
+This release assigns a version to three changes that reached `main` without one: #110 and #111 (merged 2026-09-08) and #115 (merged 2026-09-20). Production deploys from `main`, so all three have been live since those dates — GitHub records a Production deployment for each merge commit, the latest (`78939100`) reporting success on 2026-09-20. The entries under **Added** were written at merge time and are carried over from `[Unreleased]`, corrected where the later change superseded the earlier one; what is new in this release is under **Changed**.
 
 ### Changed
 
@@ -310,7 +310,7 @@ An expected-miss probe (`git rev-parse --verify` on a tag that does not exist) h
 
 ### 🧹 Fixed
 
-`gds-adoption.json` no longer lists `components` under `compliance.protectedSurfacePaths`. That directory ceased to exist in [5.37.0] when `components/DocsLayout.js` — its last file — was deleted. Landed as `f51828c2`; it is the commit the new guardrail was catching.
+`gds-adoption.json` no longer lists `components` under `compliance.protectedSurfacePaths`. That directory ceased to exist in [5.37.0] when `components/DocsLayout.js` — its last file — was deleted. Landed as `cee5c022`; it is the commit the new guardrail was catching.
 
 ### 📋 Known Limitation
 
@@ -491,7 +491,7 @@ Six remain, all previously assessed and recorded in [5.36.2]: `sharp` (optional 
 
 **`next` 15.5.18 → 15.5.23.** Clears four advisories: DoS in App Router Server Actions (GHSA-m99w-x7hq-7vfj), a middleware/proxy bypass under App Router + Turbopack (GHSA-6gpp-xcg3-4w24), and two SSRF issues (GHSA-p9j2-gv94-2wf4, GHSA-89xv-2m56-2m9x). Three are App-Router- or Server-Actions-specific and cannot apply to this Pages Router app. The fourth, SSRF in `rewrites` via an attacker-controlled destination hostname, is the only one that touches a feature this repo uses — but all five rewrites in `next.config.js` have static literal destinations with no hostname and no parameter interpolation, so it was not exploitable here either. Upgraded regardless: `next.via` in the audit tree is now `["sharp"]` alone, meaning the framework itself carries no outstanding advisory.
 
-**The `overrides` block was pinning vulnerable versions.** `postcss` was fixed at `8.5.15`, below the `<=8.5.22` vulnerable ceiling, so the override — added during the GDS runtime migration in `24203dfe`, presumably to satisfy an audit at the time — had since been overtaken by a new advisory and was actively holding the vulnerable version in place. Raised to `8.5.26`.
+**The `overrides` block was pinning vulnerable versions.** `postcss` was fixed at `8.5.15`, below the `<=8.5.22` vulnerable ceiling, so the override — added during the GDS runtime migration in `12c16e9d`, presumably to satisfy an audit at the time — had since been overtaken by a new advisory and was actively holding the vulnerable version in place. Raised to `8.5.26`.
 
 That single change also fixed **`nanoid`** and **`minimatch`**. The dependency path was `next → postcss (overridden) → nanoid@3.3.12`, so the pin was the *cause* of the nanoid advisory, not a bystander; `postcss@8.5.26` requires `nanoid: ^3.3.17` and resolves to `3.3.18`. Dependabot PR #71 proposed bumping nanoid directly, which would have treated the symptom and left the pin in place; it was closed in favour of this. PR #72 proposed `next@15.5.21`, which this supersedes.
 
