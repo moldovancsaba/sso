@@ -422,9 +422,7 @@ git commit -m "docs: Archive 27 obsolete documentation files
 - Preserved audit reports for historical reference
 - Created archive README for context
 
-Files remain in Git history while cleaning current structure.
-
-Co-Authored-By: Warp <agent@warp.dev>"
+Files remain in Git history while cleaning current structure."
 ```
 
 ---
