@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Security: Dependabot alerts 87, 94, 96 and 97 are fixed in the lockfile. `glob` 13.0.6 (used by Jest) is overridden to `^14.0.6`, `minimatch` 10.2.6 (under `test-exclude` and `@typescript-eslint/typescript-estree`) to `^11.0.8`, and `cross-spawn` is updated from 7.0.6 to 7.1.2 within its existing range. These are development and test tools only; nothing in the deployed app changed. The `minimatch` 3.1.5 used by ESLint is outside the alert ranges.
+
 ## [v5.44.0] — 2026-10-23T15:36:00.000Z
 
 SSO now accepts signed Meta data-deletion callbacks and durably opens or retrieves a case before returning the required status URL and confirmation code. The callback does not synchronously contact product services. The cross-product deletion flow remains incomplete until its coordinator, product adapters, backup controls, and production configuration are delivered.
