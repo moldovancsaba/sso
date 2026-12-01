@@ -154,7 +154,7 @@ It was written against the live failure: at the time of writing, `main` was one 
 
 ### 🧹 Also In This Release
 
-`cee5c022` removed a `protectedSurfacePaths` entry in `gds-adoption.json` for the `components/` directory, which stopped existing when `DocsLayout.js` was deleted in 5.37.0. That commit is what the new guardrail was catching.
+`e5339e42` removed a `protectedSurfacePaths` entry in `gds-adoption.json` for the `components/` directory, which stopped existing when `DocsLayout.js` was deleted in 5.37.0. That commit is what the new guardrail was catching.
 
 ## [v5.38.0] — 2026-08-25T00:00:00.000Z
 

@@ -76,7 +76,7 @@ This release gives a version to the dependency updates and the licence change th
 
 ## [5.41.0] - 2026-09-28
 
-This release assigns a version to three changes that reached `main` without one: #110 and #111 (merged 2026-09-08) and #115 (merged 2026-09-20). Production deploys from `main`, so all three have been live since those dates — GitHub records a Production deployment for each merge commit, the latest (`78939100`) reporting success on 2026-09-20. The entries under **Added** were written at merge time and are carried over from `[Unreleased]`, corrected where the later change superseded the earlier one; what is new in this release is under **Changed**.
+This release assigns a version to three changes that reached `main` without one: #110 and #111 (merged 2026-09-08) and #115 (merged 2026-09-20). Production deploys from `main`, so all three have been live since those dates — GitHub records a Production deployment for each merge commit, the latest (`e0505fd8`) reporting success on 2026-09-20. The entries under **Added** were written at merge time and are carried over from `[Unreleased]`, corrected where the later change superseded the earlier one; what is new in this release is under **Changed**.
 
 ### Changed
 
@@ -310,7 +310,7 @@ An expected-miss probe (`git rev-parse --verify` on a tag that does not exist) h
 
 ### 🧹 Fixed
 
-`gds-adoption.json` no longer lists `components` under `compliance.protectedSurfacePaths`. That directory ceased to exist in [5.37.0] when `components/DocsLayout.js` — its last file — was deleted. Landed as `cee5c022`; it is the commit the new guardrail was catching.
+`gds-adoption.json` no longer lists `components` under `compliance.protectedSurfacePaths`. That directory ceased to exist in [5.37.0] when `components/DocsLayout.js` — its last file — was deleted. Landed as `e5339e42`; it is the commit the new guardrail was catching.
 
 ### 📋 Known Limitation
 
