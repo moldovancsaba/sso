@@ -1,6 +1,6 @@
 # Third-Party Integration Guide — SSO Service
 
-**Version**: 5.44.0
+**Version**: 5.44.1
 
 **Last Updated**: 2026-10-23T15:36:00.000Z
 **Service URL**: https://sso.doneisbetter.com  
