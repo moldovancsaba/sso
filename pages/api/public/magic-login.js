@@ -159,10 +159,9 @@ export default async function handler(req, res) {
     // WHAT: Determine final redirect destination
     // WHY: User should return to where they originally requested authentication
     // Priority: return_to query param → redirect_uri from query → redirectUri from token → fallback
-    const finalRedirect = resolveSafeRedirect(
+    const finalRedirect = await resolveSafeRedirect(
       [return_to, redirect_uri, tokenRedirectUri],
-      '/'
-    )
+      '/', { surface: 'magic_login' })
 
     logger.info('Public magic login successful', {
       event: 'public_magic_login_success',

@@ -1,11 +1,15 @@
 import { Head, Html, Main, NextScript } from 'next/document';
 import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
 
-export default function Document() {
+// WHAT: Passes the per-request CSP nonce from middleware.js (x-nonce) to every script Next.js
+//       and Mantine render, so the nonce policy can allow exactly these scripts.
+// NOTE: Statically optimized pages are rendered at build time without a request, so they carry
+//       no nonce; the Report-Only week shows them before the policy is enforced.
+export default function SsoDocument({ nonce }) {
   return (
     <Html lang="en" {...mantineHtmlProps}>
-      <Head>
-        <ColorSchemeScript defaultColorScheme="light" />
+      <Head nonce={nonce}>
+        <ColorSchemeScript defaultColorScheme="light" nonce={nonce} />
         {/*
           WHAT: Load the two families lib/theme/mantineTheme.js names as fontFamily and
                 fontFamilyMonospace.
@@ -28,8 +32,14 @@ export default function Document() {
       </Head>
       <body>
         <Main />
-        <NextScript />
+        <NextScript nonce={nonce} />
       </body>
     </Html>
   );
 }
+
+SsoDocument.getInitialProps = async (ctx) => {
+  const initialProps = await ctx.defaultGetInitialProps(ctx);
+  const header = ctx.req?.headers?.['x-nonce'];
+  return { ...initialProps, nonce: typeof header === 'string' ? header : undefined };
+};
