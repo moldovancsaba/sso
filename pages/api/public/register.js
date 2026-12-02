@@ -15,6 +15,7 @@ import logger from '../../../lib/logger.mjs'
 import { findUserByEmail } from '../../../lib/accountLinking.mjs'
 import { loginRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
+import { isAccountDisabledError, accountDisabledBody } from '../../../lib/userStatus.mjs'
 
 export const ACCOUNT_EXISTS = Object.freeze({
   error: 'account_exists',
@@ -105,6 +106,9 @@ export default async function handler(req, res) {
       },
     })
   } catch (err) {
+    if (isAccountDisabledError(err)) {
+      return res.status(403).json(accountDisabledBody())
+    }
     logger.error('register error', { event: 'sso_register_error', errorName: err?.name || 'Error' })
     return res.status(500).json({
       error: 'Registration failed',

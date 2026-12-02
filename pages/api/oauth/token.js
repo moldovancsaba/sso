@@ -46,6 +46,8 @@ import {
 } from '../../../lib/oauth/tokens.mjs'
 import { requiresRefreshToken, hasScope, filterScopes } from '../../../lib/oauth/scopes.mjs'
 import logger from '../../../lib/logger.mjs'
+import { findUserByUUID } from '../../../lib/oauth/userLookup.mjs'
+import { isUserDisabled } from '../../../lib/userStatus.mjs'
 import { runCors } from '../../../lib/cors.mjs'
 import { apiRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
@@ -219,6 +221,8 @@ async function handleAuthorizationCodeGrant(req, res) {
 
   const { user_id, scope, nonce } = codeData
 
+  if (await refuseUnusableSubject(res, { userId: user_id, clientId: client_id, grantType: 'authorization_code' })) return
+
   // Generate access token
   const accessToken = await generateAccessToken({
     userId: user_id,
@@ -266,6 +270,30 @@ async function handleAuthorizationCodeGrant(req, res) {
   })
 
   return res.status(200).json(response)
+}
+
+/**
+ * refuseUnusableSubject
+ * WHAT: Choke point 3 of the account-status rule: a missing or disabled user gets no tokens.
+ * WHY: Codes and refresh tokens outlive a disable; checking the subject here is what makes
+ *      a disable effective for client apps (security-embargo issue 35).
+ * @returns {boolean} true when the response was already sent
+ */
+async function refuseUnusableSubject(res, { userId, clientId, grantType }) {
+  const subject = await findUserByUUID(userId)
+  if (subject && !isUserDisabled(subject)) return false
+  logger.warn('grant refused', {
+    event: 'sso_grant_refused_user_state',
+    userId,
+    clientId,
+    grantType,
+    reason: subject ? 'disabled' : 'missing',
+  })
+  res.status(400).json({
+    error: 'invalid_grant',
+    error_description: 'The authorization grant is no longer valid',
+  })
+  return true
 }
 
 /**
@@ -355,6 +383,8 @@ async function handleRefreshTokenGrant(req, res) {
       error_description: 'Refresh token does not belong to this client',
     })
   }
+
+  if (await refuseUnusableSubject(res, { userId: tokenData.user_id, clientId: client_id, grantType: 'refresh_token' })) return
 
   // Determine final scope
   // If client requests specific scopes, they must be a subset of original scopes

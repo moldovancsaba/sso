@@ -1,6 +1,14 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.2-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.3-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.44.3] — 2026-12-02T00:00:00.000Z
+
+Disabling a user in the admin console now really removes their access.
+
+### 🚫 Disabled Means Disabled
+
+Before this release the "disabled" switch only changed a label: the person could still sign in and stay signed in. Now a disabled user cannot sign in by any method, an existing sign-in stops working at once, and apps can no longer renew their access. The user sees "This account is disabled. Contact the service that invited you." The admin sees how many sign-ins the disable ended. Turning the user back on does not restore old sign-ins; they sign in again.
 
 ## [v5.44.2] — 2026-12-02T00:00:00.000Z
 
