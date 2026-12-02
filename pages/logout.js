@@ -5,6 +5,7 @@ import { Box, Loader, Stack, Text, ThemeIcon } from '@mantine/core'
 import { AuthShell } from '@sovereignsquad/gds-core/server'
 import { IconLogout } from '@tabler/icons-react'
 import { revokeAllSessions } from '../lib/adminAuthFlow.js'
+import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
 
 export default function LogoutPage() {
   const router = useRouter()
@@ -26,11 +27,8 @@ export default function LogoutPage() {
         setStatus('Logged out successfully')
 
         if (redirect) {
-          const redirectUrl = decodeURIComponent(redirect)
-          if (isValidRedirectUrl(redirectUrl)) {
-            window.location.href = redirectUrl
-            return
-          }
+          await navigateToCheckedRedirect(String(redirect), { surface: 'logout' })
+          return
         }
 
         window.location.href = '/'
@@ -39,8 +37,8 @@ export default function LogoutPage() {
         setStatus('Logout failed. Redirecting...')
 
         setTimeout(() => {
-          if (redirect && isValidRedirectUrl(decodeURIComponent(redirect))) {
-            window.location.href = decodeURIComponent(redirect)
+          if (redirect) {
+            navigateToCheckedRedirect(String(redirect), { surface: 'logout' })
           } else {
             window.location.href = '/'
           }
@@ -50,21 +48,6 @@ export default function LogoutPage() {
 
     performLogout()
   }, [redirect])
-
-  const isValidRedirectUrl = (url) => {
-    try {
-      const parsed = new URL(url)
-      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
-        return true
-      }
-      if (parsed.hostname.endsWith('.doneisbetter.com') || parsed.hostname === 'doneisbetter.com') {
-        return true
-      }
-      return false
-    } catch {
-      return false
-    }
-  }
 
   return (
     <>

@@ -1,6 +1,6 @@
 # Third-Party Integration Guide — SSO Service
 
-**Version**: 5.44.5
+**Version**: 5.44.6
 
 **Last Updated**: 2026-10-23T15:36:00.000Z
 **Service URL**: https://sso.doneisbetter.com  
@@ -300,8 +300,8 @@ Content-Type: application/json
 
 This endpoint:
 
-- creates a new public user, or
-- links a password onto an existing social-only account with the same email
+- creates a new public user and signs them in (`201`)
+- answers `409 {"error":"account_exists"}` for any e-mail that already has an account, whatever its login methods; it never changes an existing account (since 5.44.2)
 
 ### Public password login
 
@@ -486,6 +486,14 @@ The hosted social-login flow:
 - binds callback state to the signed CSRF cookie
 - clears the callback CSRF cookie after successful validation
 - preserves `oauth_request` when social login is part of an OAuth flow
+
+## Register Every Return URL
+
+Since 5.44.6 sso decides every redirect in one place (`lib/redirectPolicy.mjs`):
+
+- **Allowed schemes:** `https:` only (plus `http://localhost` outside production). `javascript:`, `data:`, backslashes and control characters are always refused.
+- **Allowed destinations:** the sso origin and the origins of the registered `redirect_uris` of active clients. This applies to the `redirect` parameter of `/login`, `/register` and `/logout`, and to magic-link return targets. Register every URL your users return to; for now (`SSO_REDIRECT_POLICY=log`) an unregistered origin is logged as `sso_redirect_would_block` and, if the old rule allowed it, still followed. Once the policy is switched to `enforce`, unregistered origins land on `/account` (or `/` after logout) with a notice.
+- **OIDC logout:** `GET /api/oauth/logout?client_id=…&post_logout_redirect_uri=…&state=…` follows `post_logout_redirect_uri` only when it exactly matches one of the client's `post_logout_redirect_uris` (a new client field, HTTPS only in production, set through the admin client API). Without `client_id`, or with an unknown one, the user lands on `/`. During the log period a URI on one of the client's registered origins is still followed and logged.
 
 ## Security Best Practices
 

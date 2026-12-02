@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Head from 'next/head'
 import Link from 'next/link'
+import RedirectNotice from '../lib/RedirectNotice.js'
 import {
   Alert,
   Badge,
@@ -282,6 +283,7 @@ export default function AccountPage({ initialUser }) {
 
       <Container py="xl" size="md">
         <Stack gap="lg">
+          <RedirectNotice />
           <Paper p="lg">
             <PageHeader
               description="Manage your SSO profile, login methods, and connected services."

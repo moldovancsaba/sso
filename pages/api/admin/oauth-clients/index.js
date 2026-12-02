@@ -66,6 +66,7 @@ export default async function handler(req, res) {
         logo_uri,
         homepage_uri,
         require_pkce,
+        post_logout_redirect_uris,
       } = req.body
 
       // Validation
@@ -88,6 +89,7 @@ export default async function handler(req, res) {
         logo_uri,
         homepage_uri,
         require_pkce: Boolean(require_pkce),
+        post_logout_redirect_uris: post_logout_redirect_uris ?? [],
       })
 
       logger.info('OAuth client created', {

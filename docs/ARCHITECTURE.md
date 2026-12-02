@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.44.5
+Version: 5.44.6
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -258,6 +258,15 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - No credentials or identities in code: e-mail addresses and client ids are arguments; new client secrets are written to owner-only `.<name>-client-secret.local` files (covered by `.gitignore`), never printed.
 - Enforcement: `npm run guard:repo` (`scripts/check-repo-guardrails.mjs`, rules in `scripts/lib/scriptSafetyRules.mjs`, tests in `__tests__/repo-guardrails-scripts.test.mjs`) fails when a script writes without importing the guard, uses a banned operation, or contains a password literal. The `lib/` writer list in the rules module is explicit; a new `lib/` function that writes must be added to it.
 - Production: running a guarded script with `--apply` against production needs the owner's yes on the dry-run counts first (`CLAUDE.md` Section 5).
+
+### Redirect policy
+- One module, `lib/redirectPolicy.mjs`, decides every post-login, post-register, post-logout, magic-link and OIDC-logout redirect. The login, register and logout pages ask `POST /api/public/redirect-check` (`lib/clientRedirect.js`); the magic-link routes call it through `lib/redirects.mjs`; `/api/oauth/logout` uses `evaluateLogoutRedirect`. The pages no longer have their own checks.
+- Syntax rules, always enforced: `https:` only (plus `http:` to localhost / 127.0.0.1 outside production), no backslash, no control character (also after one percent-decoding), no user info, at most 2,048 characters. They close the DOM XSS through `javascript://localhost/%0a…` and the `/\evil.com` open redirect.
+- Origin allowlist: the sso origin plus the origins of the `redirect_uris` and `post_logout_redirect_uris` of active clients, read from `oauthClients` and cached 60 s per instance. `SSO_REDIRECT_POLICY=log` (default): an unregistered origin is followed only when the surface's previous rule allowed it, and logged as `sso_redirect_would_block` {origin, surface}; otherwise refused. `enforce`: refused. A database error refuses (`sso_redirect_policy_error`).
+- OIDC logout: exact match against the named active client's `post_logout_redirect_uris` (new optional client field, HTTPS in production); missing or unknown client, or any mismatch, goes to `/`; the error path never follows the parameter. In log mode a target on one of that client's registered origins (or, without a known client, any active client's) is still followed and logged.
+- A refused page redirect lands on `/account` (or `/` after logout) with `?redirect_notice=1` and a GDS notice (`role="status"`, focused).
+- Logs carry origins only, never paths, query strings, tokens or e-mails: `sso_redirect_blocked`, `sso_redirect_would_block`, `sso_redirect_policy_error`.
+- Content-Security-Policy: `middleware.js` creates a 128-bit nonce per request and passes it to `pages/_document.js` (`x-nonce`), which puts it on every Next.js and Mantine script. In log mode the existing policy stays enforced and the nonce policy (no `'unsafe-inline'` for scripts, `'strict-dynamic'`) is sent as `Content-Security-Policy-Report-Only` with reports to `POST /api/csp-report` (`sso_csp_report` {directive, blocked_origin}, body capped at 8 KB). In enforce mode the nonce policy is enforced. Known gap before enforcing: statically optimized pages are rendered at build time without a request and carry no nonce; the Report-Only reports show them.
 
 ### Public session cookies
 - Development: `SameSite=Lax`

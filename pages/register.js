@@ -21,6 +21,7 @@ import {
   TextInput,
 } from '@mantine/core'
 import { AuthShell } from '@sovereignsquad/gds-core/server'
+import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
 import { IconAlertCircle, IconAt, IconLock, IconUser, IconUserPlus } from '@tabler/icons-react'
 
 export async function getServerSideProps(context) {
@@ -58,21 +59,6 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
       accountExistsRef.current.focus()
     }
   }, [accountExists])
-
-  const isValidRedirectUrl = (url) => {
-    try {
-      const parsed = new URL(url)
-      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
-        return true
-      }
-      if (parsed.hostname.endsWith('.doneisbetter.com') || parsed.hostname === 'doneisbetter.com') {
-        return true
-      }
-      return false
-    } catch {
-      return false
-    }
-  }
 
   const handleChange = (field) => (event) => {
     const value = event.currentTarget.value
@@ -165,8 +151,8 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
           }
         }
 
-        if (redirect && isValidRedirectUrl(decodeURIComponent(redirect))) {
-          window.location.href = decodeURIComponent(redirect)
+        if (redirect) {
+          await navigateToCheckedRedirect(String(redirect), { surface: 'register' })
         } else {
           window.location.href = '/account'
         }
