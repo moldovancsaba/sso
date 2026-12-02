@@ -183,18 +183,24 @@ export default function AdminUsersPage() {
     if (!confirm('Disable this user account? They will not be able to log in.')) return
     setActionLoading(true)
     try {
-      await fetchAdminJson(`/api/admin/public-users/${userId}`, {
+      const result = await fetchAdminJson(`/api/admin/public-users/${userId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'disabled' }),
       })
 
-      setMessage({ type: 'success', text: 'User disabled successfully' })
+      // WHAT: Disabling also signs the user out everywhere; say how much was ended.
+      const sessions = Number(result?.revokedSessions || 0)
+      const tokens = Number(result?.revokedRefreshTokens || 0)
+      setMessage({
+        type: 'success',
+        text: `User disabled. Ended ${sessions} ${sessions === 1 ? 'session' : 'sessions'} and ${tokens} app ${tokens === 1 ? 'sign-in' : 'sign-ins'}.`,
+      })
       fetchUsers()
       setShowDetails(false)
     } catch (err) {
       if (!isAuthRedirectError(err)) {
-        setMessage({ type: 'error', text: err.message || 'An unexpected error occurred' })
+        setMessage({ type: 'error', text: err.data?.message || err.message || 'An unexpected error occurred' })
       }
     } finally {
       setActionLoading(false)
@@ -477,8 +483,10 @@ export default function AdminUsersPage() {
 
         {message ? (
           <Alert
+            aria-live="polite"
             color={message.type === 'error' ? 'red' : 'green'}
             icon={message.type === 'error' ? <IconAlertCircle size={18} /> : <IconCircleCheck size={18} />}
+            role={message.type === 'error' ? 'alert' : 'status'}
           >
             {message.text}
           </Alert>

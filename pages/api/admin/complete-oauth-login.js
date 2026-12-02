@@ -17,6 +17,7 @@
 import { getDb } from '../../../lib/db.mjs'
 import { validateAndConsumeCode } from '../../../lib/oauth/codes.mjs'
 import { createPublicSession, setPublicSessionCookie } from '../../../lib/publicSessions.mjs'
+import { isAccountDisabledError, accountDisabledBody } from '../../../lib/userStatus.mjs'
 import logger from '../../../lib/logger.mjs'
 import { runCors } from '../../../lib/cors.mjs'
 
@@ -122,6 +123,9 @@ export default async function handler(req, res) {
     })
 
   } catch (error) {
+    if (isAccountDisabledError(error)) {
+      return res.status(403).json(accountDisabledBody())
+    }
     logger.error('Complete OAuth login error', {
       event: 'admin_oauth_login_error',
       error: error.message,
