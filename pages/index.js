@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import RedirectNotice from '../lib/RedirectNotice.js'
+import { LOGOUT_REDIRECT_NOTICE_TEXT } from '../lib/clientRedirect.js'
 import {
   Anchor,
   Badge,
@@ -216,6 +218,7 @@ export default function Home() {
       navItems={publicNavItems}
     >
       <Stack gap="3rem" py="xl">
+        <RedirectNotice text={LOGOUT_REDIRECT_NOTICE_TEXT} />
         <EditorialHero
           actions={heroActions}
           align="start"

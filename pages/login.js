@@ -33,6 +33,7 @@ import {
 } from '@tabler/icons-react'
 import { AuthShell, ProviderIdentityButtonGroup } from '@sovereignsquad/gds-core/server'
 import { ACCOUNT_DISABLED_MESSAGE } from '../lib/userStatus.mjs'
+import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
 
 // WHAT: Make page server-rendered to ensure query params are available immediately
 // WHY: useRouter().query can be empty on first render, causing OAuth params to be lost
@@ -113,24 +114,6 @@ export default function LoginPage({
   // REMOVED: Automatic session check was interfering with form submission
   // Users who are already logged in can just manually go to /demo
 
-  // WHAT: Validate redirect URL to prevent open redirect attacks
-  // WHY: Only allow redirects to *.doneisbetter.com subdomains and localhost (dev)
-  const isValidRedirectUrl = (url) => {
-    try {
-      const parsed = new URL(url)
-      // Allow localhost for development
-      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
-        return true
-      }
-      // Allow *.doneisbetter.com subdomains
-      if (parsed.hostname.endsWith('.doneisbetter.com') || parsed.hostname === 'doneisbetter.com') {
-        return true
-      }
-      return false
-    } catch {
-      return false
-    }
-  }
 
   // Handle input changes
   const handleChange = (e) => {
@@ -337,14 +320,10 @@ export default function LoginPage({
         
         // Redirect after showing success (only for non-OAuth flows)
         setTimeout(() => {
-          // Check for redirect parameter
+          // WHAT: The server decides where the redirect parameter may lead (lib/clientRedirect.js).
           if (redirect) {
-            const decodedRedirect = decodeURIComponent(redirect)
-            if (isValidRedirectUrl(decodedRedirect)) {
-              console.log('[Login] Redirecting to:', decodedRedirect)
-              window.location.href = decodedRedirect
-              return
-            }
+            navigateToCheckedRedirect(String(redirect), { surface: 'login' })
+            return
           }
           
           // WHAT: Redirect to account page after PIN verification
@@ -505,18 +484,8 @@ export default function LoginPage({
         // Redirect after showing success (only for non-OAuth flows)
         setTimeout(() => {
           if (redirect) {
-            const decodedRedirect = decodeURIComponent(redirect)
-            console.log('[Login] Decoded redirect:', decodedRedirect)
-            const isValid = isValidRedirectUrl(decodedRedirect)
-            console.log('[Login] Is valid redirect URL:', isValid)
-            if (isValid) {
-              console.log('[Login] Redirecting to:', decodedRedirect)
-              // Use window.location.href for full page reload
-              window.location.href = decodedRedirect
-              return
-            } else {
-              console.error('[Login] Redirect URL failed validation:', decodedRedirect)
-            }
+            navigateToCheckedRedirect(String(redirect), { surface: 'login' })
+            return
           }
           // WHAT: Redirect to account page after successful login
           // WHY: Users want to see their account dashboard, not homepage  

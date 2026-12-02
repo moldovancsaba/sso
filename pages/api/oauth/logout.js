@@ -19,7 +19,7 @@
  */
 
 import { getPublicUserFromRequest, revokePublicSession, clearPublicSessionCookie } from '../../../lib/publicSessions.mjs'
-import { getDb } from '../../../lib/db.mjs'
+import { evaluateLogoutRedirect } from '../../../lib/redirectPolicy.mjs'
 import logger from '../../../lib/logger.mjs'
 import { runCors } from '../../../lib/cors.mjs'
 
@@ -62,9 +62,7 @@ export default async function handler(req, res) {
       
       logger.info('OAuth logout', {
         userId: user.id,
-        email: user.email,
         client_id,
-        redirect_uri: post_logout_redirect_uri,
       })
     }
     
@@ -75,50 +73,26 @@ export default async function handler(req, res) {
     // WHAT: Validate and redirect to post_logout_redirect_uri
     // WHY: Return user to the app they logged out from
     if (post_logout_redirect_uri) {
-      // WHAT: Validate redirect URI if client_id is provided
-      // WHY: Prevent open redirect attacks
-      if (client_id) {
-        const db = await getDb()
-        const client = await db.collection('oauthClients').findOne({ client_id })
-
-        if (client) {
-          // Check if redirect URI matches any registered redirect URI
-          const isValidRedirect = client.redirect_uris.some(uri => {
-            // Allow exact match or same origin
-            if (uri === post_logout_redirect_uri) return true
-            
-            try {
-              const registeredUrl = new URL(uri)
-              const redirectUrl = new URL(post_logout_redirect_uri)
-              return registeredUrl.origin === redirectUrl.origin
-            } catch {
-              return false
-            }
-          })
-          
-          if (!isValidRedirect) {
-            logger.warn('Invalid post_logout_redirect_uri', {
-              client_id,
-              provided: post_logout_redirect_uri,
-              registered: client.redirect_uris,
-            })
-            
-            // WHAT: Redirect to safe fallback instead
-            // WHY: User is already logged out, just send them somewhere safe
-            return res.redirect(302, '/')
-          }
-        }
+      // WHAT: Exact match against the named client's post_logout_redirect_uris
+      //       (lib/redirectPolicy.mjs). Without a known client, or on any mismatch, '/'.
+      // WHY: A missing or unknown client_id used to follow the parameter unchecked, and a
+      //      known one accepted any URI on a registered origin (security-embargo issue 2).
+      const decision = await evaluateLogoutRedirect(
+        typeof post_logout_redirect_uri === 'string' ? post_logout_redirect_uri : '',
+        typeof client_id === 'string' ? client_id : null
+      )
+      if (!decision.allowed) {
+        return res.redirect(302, '/')
       }
-      
+
       // WHAT: Build final redirect URL with state if provided
       // WHY: State helps client app match logout request to response
-      let redirectUrl = post_logout_redirect_uri
-      if (state) {
-        const separator = redirectUrl.includes('?') ? '&' : '?'
-        redirectUrl = `${redirectUrl}${separator}state=${encodeURIComponent(state)}`
+      const finalUrl = new URL(decision.target)
+      if (typeof state === 'string' && state) {
+        finalUrl.searchParams.set('state', state)
       }
-      
-      return res.redirect(302, redirectUrl)
+
+      return res.redirect(302, finalUrl.toString())
     }
     
     // WHAT: No redirect URI provided, send to homepage
@@ -136,11 +110,7 @@ export default async function handler(req, res) {
     // WHY: Logout should always succeed from user's perspective
     clearPublicSessionCookie(res)
     
-    // WHAT: Redirect to safe location
-    if (post_logout_redirect_uri) {
-      return res.redirect(302, post_logout_redirect_uri)
-    }
-    
+    // WHAT: Always the safe default on an error, never the raw parameter.
     return res.redirect(302, '/')
   }
 }

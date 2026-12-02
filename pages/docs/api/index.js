@@ -39,7 +39,7 @@ export default function ApiDocs() {
             <List.Item><code>POST /api/oauth/token</code> - exchange code or refresh token</List.Item>
             <List.Item><code>GET /api/oauth/userinfo</code> - get user claims from access token</List.Item>
             <List.Item><code>POST /api/oauth/revoke</code> - revoke token</List.Item>
-            <List.Item><code>GET /api/oauth/logout</code> - logout from the hosted SSO session</List.Item>
+            <List.Item><code>GET /api/oauth/logout</code> - logout from the hosted SSO session; <code>post_logout_redirect_uri</code> is followed only on an exact match with the client&apos;s registered <code>post_logout_redirect_uris</code> (send <code>client_id</code>), otherwise the user lands on <code>/</code></List.Item>
             <List.Item><code>GET /.well-known/openid-configuration</code> - OIDC discovery document</List.Item>
             <List.Item><code>GET /.well-known/jwks.json</code> - JWKS for token verification</List.Item>
           </List>

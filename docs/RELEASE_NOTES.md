@@ -1,6 +1,14 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.5-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.6-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.44.6] — 2026-12-02T00:00:00.000Z
+
+Links that send people onward after signing in or out are now checked in one place.
+
+### 🧭 Safe Redirects
+
+A crafted sign-in link could run code on the sign-in site, and some sign-in and sign-out links could forward people to any website. Now only secure web addresses are followed, and sign-out follows only addresses an app has registered. For one week the service records, without blocking, any link that points to an address no app has registered, so missing registrations can be added before the rule is switched on. People who follow a refused link land on their account page with a short note.
 
 ## [v5.44.5] — 2026-12-02T00:00:00.000Z
 
