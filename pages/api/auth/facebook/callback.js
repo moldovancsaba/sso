@@ -16,6 +16,7 @@
 
 import { exchangeCodeForToken, getFacebookUserProfile, linkOrCreateUser } from '../../../../lib/facebook.mjs'
 import { createPublicSession, setPublicSessionCookie } from '../../../../lib/publicSessions.mjs'
+import { isAccountDisabledError, accountDisabledLoginPath } from '../../../../lib/userStatus.mjs'
 import logger from '../../../../lib/logger.mjs'
 import { clearCsrfCookie, validateStateCsrfToken } from '../../../../lib/middleware/csrf.mjs'
 import { parseOAuthCallbackState } from '../../../../lib/oauth/callbackState.mjs'
@@ -108,7 +109,14 @@ export default async function handler(req, res) {
       loginMethod: 'facebook',
     }
 
-    const sessionToken = await createPublicSession(user.id, metadata)
+    let sessionToken
+    try {
+      sessionToken = await createPublicSession(user.id, metadata)
+    } catch (sessionError) {
+      // WHAT: A disabled account is sent to the login page with the plain message.
+      if (isAccountDisabledError(sessionError)) return res.redirect(302, accountDisabledLoginPath(oauthRequest))
+      throw sessionError
+    }
 
     // WHAT: Set session cookie with Domain attribute for subdomain sharing
     // WHY: Enable SSO across *.doneisbetter.com

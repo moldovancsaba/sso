@@ -6,6 +6,7 @@
 
 import { verifyPin } from '../../../lib/loginPin.mjs'
 import { createPublicSession, setPublicSessionCookie } from '../../../lib/publicSessions.mjs'
+import { isAccountDisabledError, accountDisabledBody } from '../../../lib/userStatus.mjs'
 import { ensurePublicUserId, findPublicUserByEmail } from '../../../lib/publicUsers.mjs'
 import logger from '../../../lib/logger.mjs'
 import { strictRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
@@ -84,6 +85,9 @@ export default async function handler(req, res) {
     })
 
   } catch (error) {
+    if (isAccountDisabledError(error)) {
+      return res.status(403).json(accountDisabledBody())
+    }
     logger.error('Public PIN verification error', {
       event: 'pin_verify_error',
       error: error.message,

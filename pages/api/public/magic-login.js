@@ -6,6 +6,7 @@
 
 import { ensurePublicUserId, findPublicUserByEmail, setEmailVerified } from '../../../lib/publicUsers.mjs'
 import { createPublicSession, setPublicSessionCookie } from '../../../lib/publicSessions.mjs'
+import { isAccountDisabledError, accountDisabledLoginPath } from '../../../lib/userStatus.mjs'
 import { resolveSafeRedirect } from '../../../lib/redirects.mjs'
 import logger from '../../../lib/logger.mjs'
 import crypto from 'crypto'
@@ -126,7 +127,14 @@ export default async function handler(req, res) {
       ip: req.headers['x-forwarded-for'] || req.connection?.remoteAddress || 'unknown',
       userAgent: req.headers['user-agent'] || 'unknown',
     }
-    const sessionToken = await createPublicSession(normalizedUser.id, metadata)
+    let sessionToken
+    try {
+      sessionToken = await createPublicSession(normalizedUser.id, metadata)
+    } catch (sessionError) {
+      // WHAT: A disabled account is sent to the login page with the plain message.
+      if (isAccountDisabledError(sessionError)) return res.redirect(302, accountDisabledLoginPath())
+      throw sessionError
+    }
 
     // WHAT: Set secure session cookie using helper function
     // WHY: Ensures consistent cookie attributes (domain, secure, etc.) across all auth methods

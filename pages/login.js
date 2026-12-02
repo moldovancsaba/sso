@@ -6,7 +6,7 @@
  * HOW: Calls POST /api/public/login, handles authentication, sets session cookie, redirects
  */
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
@@ -32,15 +32,19 @@ import {
   IconLock,
 } from '@tabler/icons-react'
 import { AuthShell, ProviderIdentityButtonGroup } from '@sovereignsquad/gds-core/server'
+import { ACCOUNT_DISABLED_MESSAGE } from '../lib/userStatus.mjs'
 
 // WHAT: Make page server-rendered to ensure query params are available immediately
 // WHY: useRouter().query can be empty on first render, causing OAuth params to be lost
 // HOW: Extract query params in getServerSideProps and pass as props
 export async function getServerSideProps(context) {
-  const { redirect, oauth_request } = context.query
+  const { redirect, oauth_request, error } = context.query
   
   return {
     props: {
+      // WHAT: Social and magic-link sign-in redirect a disabled account here with
+      //       ?error=account_disabled; the page shows the same plain message as the API 403.
+      initialError: error === 'account_disabled' ? ACCOUNT_DISABLED_MESSAGE : null,
       initialRedirect: redirect || null,
       initialOAuthRequest: oauth_request || null,
       googleEnabled: Boolean((process.env.SSO_GOOGLE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID) && (process.env.SSO_GOOGLE_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET)),
@@ -50,6 +54,7 @@ export async function getServerSideProps(context) {
 }
 
 export default function LoginPage({
+  initialError,
   initialRedirect,
   initialOAuthRequest,
   googleEnabled,
@@ -66,7 +71,8 @@ export default function LoginPage({
   })
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
-  const [serverError, setServerError] = useState('')
+  const [serverError, setServerError] = useState(initialError || '')
+  const serverErrorRef = useRef(null)
   const [magicLinkSent, setMagicLinkSent] = useState(false)
   const [magicLinkLoading, setMagicLinkLoading] = useState(false)
   const [pinRequired, setPinRequired] = useState(false)
@@ -95,6 +101,14 @@ export default function LoginPage({
       console.log('[Login] Page loaded with redirect:', redirect)
     }
   }, [oauth_request, redirect])
+
+  // WHAT: Move focus to a newly shown error so screen readers announce it and keyboard
+  //       users land on it (for example the disabled-account message).
+  useEffect(() => {
+    if (serverError && serverErrorRef.current) {
+      serverErrorRef.current.focus()
+    }
+  }, [serverError])
 
   // REMOVED: Automatic session check was interfering with form submission
   // Users who are already logged in can just manually go to /demo
@@ -338,6 +352,8 @@ export default function LoginPage({
           console.log('[Login] PIN verified, going to account page')
           window.location.href = '/account'
         }, 800) // Give user time to see success message
+      } else if (data.error === 'account_disabled') {
+        setPinError(ACCOUNT_DISABLED_MESSAGE)
       } else {
         setPinError(data.error || 'Invalid PIN')
       }
@@ -511,8 +527,10 @@ export default function LoginPage({
         // Handle server errors
         if (res.status === 401) {
           setServerError('Invalid email or password')
+        } else if (data.error === 'account_disabled') {
+          setServerError(ACCOUNT_DISABLED_MESSAGE)
         } else if (res.status === 403) {
-          setServerError('Your account has been disabled. Please contact support.')
+          setServerError(data.message || data.error || 'Sign-in is not possible for this account.')
         } else {
           setServerError(data.message || 'Login failed. Please try again.')
         }
@@ -565,7 +583,15 @@ export default function LoginPage({
           )}
 
           {serverError && (
-            <Alert color="red" icon={<IconAlertCircle size={18} />} radius="md" variant="light">
+            <Alert
+              color="red"
+              icon={<IconAlertCircle size={18} />}
+              radius="md"
+              ref={serverErrorRef}
+              role="alert"
+              tabIndex={-1}
+              variant="light"
+            >
               {serverError}
             </Alert>
           )}
