@@ -1,6 +1,10 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.7-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.8-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.44.8] — 2026-12-02T00:00:00.000Z
+
+A maintenance-tool fix: the safety check that runs after a database change no longer reports a false mismatch when a change adds a new field. Sign-ins created before the session-token log fix were ended once, as announced in 5.44.4.
 
 ## [v5.44.7] — 2026-12-02T00:00:00.000Z
 

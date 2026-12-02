@@ -110,6 +110,13 @@ describe('write guard', () => {
     expect(u1).toMatchObject({ status: 'active', name: 'A2' })
   })
 
+  test('verify passes when a $set adds a new field next to an existing one', async () => {
+    const g = await open(['--apply', '--confirm-db=sso_test'])
+    await g.plan({ collection: 'publicUsers', filter: { id: 'u1' }, update: { $set: { passwordHash: 'h9', invalidatedAt: 'now', name: 'A' } } })
+    await expect(g.apply()).resolves.toMatchObject({ mode: 'apply' })
+    expect(lines.join('\n')).toContain('verify [PASS]')
+  })
+
   test('--max guard', async () => {
     const g = await open(['--max=1'])
     await expect(plan(g)).rejects.toMatchObject({ reason: 'too_many' })
