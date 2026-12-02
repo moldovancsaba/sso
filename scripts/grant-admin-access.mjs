@@ -1,134 +1,46 @@
 #!/usr/bin/env node
-
 /**
  * Grant Admin Access Script
- * 
- * WHAT: Grants admin access to a public user by creating appPermissions entry
- * WHY: Bootstrap first admin user for unified admin system
- * HOW: Find user by email → create appPermissions entry for 'sso-admin-dashboard'
- * 
+ *
+ * WHAT: Grants admin access to a public user through an appPermissions record for
+ *       'sso-admin-dashboard'.
+ * WHY: Bootstrap an admin in the unified admin system.
+ * HOW: Find the user by e-mail; through the write guard, set the existing permission to
+ *      approved admin, or insert a new one. Dry run by default; --apply asks for the database
+ *      name, backs up the touched fields, writes, and verifies.
+ *
  * Usage:
- *   node scripts/grant-admin-access.mjs EMAIL [ROLE]
- *   ADMIN_EMAIL="user@example.com" node scripts/grant-admin-access.mjs
- * 
- * Examples:
- *   node scripts/grant-admin-access.mjs sso@doneisbetter.com admin
- *   ADMIN_EMAIL="sso@doneisbetter.com" node scripts/grant-admin-access.mjs
+ *   node scripts/grant-admin-access.mjs <email> [admin|super-admin]          # dry run
+ *   node scripts/grant-admin-access.mjs <email> [admin|super-admin] --apply  # write
+ *   SSO_ADMIN_EMAIL=<email> node scripts/grant-admin-access.mjs [--apply]
+ *
+ * `admin` is the canonical role; `super-admin` is accepted as a legacy input and stored as admin.
  */
 
-import { getDb } from '../lib/db.mjs'
-import { findPublicUserByEmail } from '../lib/publicUsers.mjs'
+import { openWriteGuard, runGuarded, GuardError } from './lib/writeGuard.mjs'
+import { isMain, positionals, requireEmail } from './lib/scriptCli.mjs'
 
 const ADMIN_CLIENT_ID = 'sso-admin-dashboard'
+const USAGE = 'usage: node scripts/grant-admin-access.mjs <email> [admin] [--apply]  (or SSO_ADMIN_EMAIL=<email>)'
 
-async function grantAdminAccess() {
+export async function grantAdminAccess({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const args = positionals(argv)
+  const email = requireEmail((process.env.SSO_ADMIN_EMAIL ?? process.env.ADMIN_EMAIL) || args[0], USAGE)
+  const requestedRole = (args[1] || 'admin').trim().toLowerCase()
+  const role = requestedRole === 'super-admin' ? 'admin' : requestedRole
+  if (role !== 'admin') throw new GuardError(`invalid role "${requestedRole}"; must be "admin"`, 2, 'usage')
+
+  const guard = await openWriteGuard({ script: 'grant-admin-access', argv, ...guardOptions })
   try {
-    // WHAT: Get email from env or command line
-    const email = (process.env.SSO_ADMIN_EMAIL ?? process.env.ADMIN_EMAIL) || process.argv[2]
-    const requestedRole = (process.argv[3] || 'admin').trim().toLowerCase()
-    const role = requestedRole === 'super-admin' ? 'admin' : requestedRole
-
-    if (!email) {
-      console.error('❌ Error: Email is required')
-      console.error('')
-      console.error('Usage:')
-      console.error('  node scripts/grant-admin-access.mjs EMAIL [ROLE]')
-      console.error('  ADMIN_EMAIL="user@example.com" node scripts/grant-admin-access.mjs')
-      console.error('')
-      console.error('Role options: admin (default: admin)')
-      process.exit(1)
-    }
-
-    if (role !== 'admin') {
-      console.error(`❌ Error: Invalid role "${requestedRole}". Must be "admin"`)
-      process.exit(1)
-    }
-
-    console.log('🔍 Looking for user:', email)
-    console.log('')
-
-    // WHAT: Connect to database and find user
-    const db = await getDb()
-    const user = await findPublicUserByEmail(email)
-
+    const user = await guard.db.collection('publicUsers').findOne({ email })
     if (!user) {
-      console.error(`❌ Error: User not found with email: ${email}`)
-      console.error('')
-      console.error('The user must first login at https://sso.doneisbetter.com')
-      console.error('Available login methods:')
-      console.error('  - Google Sign-In')
-      console.error('  - Facebook Login')
-      console.error('  - Email + Password')
-      console.error('  - Magic Link')
-      console.error('')
-      console.error('After the user logs in, run this script again.')
-      process.exit(1)
+      throw new GuardError(`no public user with e-mail ${email}; the user must sign in to SSO once first`, 1, 'not_found')
     }
+    console.log(`user ${user.id} (${user.email}), status ${user.status}`)
 
-    console.log('✅ User found:')
-    console.log('   ID:', user.id)
-    console.log('   Email:', user.email)
-    console.log('   Name:', user.name)
-    console.log('   Status:', user.status)
-    console.log('')
-
-    // WHAT: Check if admin permission already exists
-    const appPermissionsCollection = db.collection('appPermissions')
-    const existingPermission = await appPermissionsCollection.findOne({
-      userId: user.id,
-      clientId: ADMIN_CLIENT_ID,
-    })
-
-    if (existingPermission) {
-      console.log('⚠️  Admin permission already exists:')
-      console.log('   Role:', existingPermission.role)
-      console.log('   Status:', existingPermission.status)
-      console.log('   Has Access:', existingPermission.hasAccess)
-      console.log('   Granted:', existingPermission.grantedAt)
-      console.log('')
-
-      if (existingPermission.status === 'approved' && existingPermission.hasAccess) {
-        console.log('✅ User already has active admin access!')
-        console.log('')
-        console.log('You can now login at: https://sso.doneisbetter.com/admin')
-        process.exit(0)
-      }
-
-      // WHAT: Update existing permission if it's not active
-      console.log('📝 Updating existing permission to grant access...')
-      await appPermissionsCollection.updateOne(
-        { _id: existingPermission._id },
-        {
-          $set: {
-            hasAccess: true,
-            role,
-            status: 'approved',
-            grantedAt: new Date().toISOString(),
-            grantedBy: null, // Bootstrap grant (no granter)
-            revokedAt: null,
-            revokedBy: null,
-          }
-        }
-      )
-
-      console.log('✅ Admin access updated successfully!')
-      console.log('')
-      console.log('Details:')
-      console.log('   User:', user.email)
-      console.log('   Role:', role)
-      console.log('   Client:', ADMIN_CLIENT_ID)
-      console.log('')
-      console.log('🎉 You can now login at: https://sso.doneisbetter.com/admin')
-      process.exit(0)
-    }
-
-    // WHAT: Create new admin permission entry
-    console.log(`📝 Granting ${role} access...`)
-    console.log('')
-
-    const permission = {
-      userId: user.id,
-      clientId: ADMIN_CLIENT_ID,
+    const permissions = guard.db.collection('appPermissions')
+    const existing = await permissions.findOne({ userId: user.id, clientId: ADMIN_CLIENT_ID })
+    const grant = {
       hasAccess: true,
       role,
       status: 'approved',
@@ -138,31 +50,24 @@ async function grantAdminAccess() {
       revokedBy: null,
     }
 
-    const result = await appPermissionsCollection.insertOne(permission)
+    if (existing) {
+      if (existing.status === 'approved' && existing.hasAccess) {
+        console.log(`already approved (${existing.role}); nothing to do`)
+        return null
+      }
+      await guard.plan({ collection: 'appPermissions', filter: { _id: existing._id }, update: { $set: grant } })
+    } else {
+      await guard.insertOne('appPermissions', { userId: user.id, clientId: ADMIN_CLIENT_ID, ...grant })
+    }
 
-    console.log('✅ Admin access granted successfully!')
-    console.log('')
-    console.log('Details:')
-    console.log('   Permission ID:', result.insertedId)
-    console.log('   User:', user.email)
-    console.log('   Role:', role)
-    console.log('   Client:', ADMIN_CLIENT_ID)
-    console.log('')
-    console.log('🎉 You can now login at: https://sso.doneisbetter.com/admin')
-    console.log('')
-    console.log('Next steps:')
-    console.log('  1. Go to https://sso.doneisbetter.com/admin')
-    console.log('  2. You should be automatically redirected to the dashboard')
-    console.log('  3. If not, sign in with the same method you used to create your account')
-
-    process.exit(0)
-  } catch (error) {
-    console.error('❌ Error:', error.message)
-    console.error('')
-    console.error('Stack trace:')
-    console.error(error.stack)
-    process.exit(1)
+    const report = await guard.apply()
+    if (report.mode === 'apply') console.log(`${role} access to ${ADMIN_CLIENT_ID} granted to ${user.email}`)
+    return report
+  } finally {
+    await guard.close()
   }
 }
 
-grantAdminAccess()
+if (isMain(import.meta.url)) {
+  runGuarded(() => grantAdminAccess())
+}

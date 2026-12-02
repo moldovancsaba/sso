@@ -1,6 +1,18 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.4-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.5-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.44.5] — 2026-12-02T00:00:00.000Z
+
+Maintenance scripts can no longer change the database by accident.
+
+### 🧹 No Passwords In Scripts
+
+Two scripts that contained passwords, and two dozen one-off scripts that were no longer needed or could only harm, are removed. Anyone with a local copy of the repository should update it and delete old copies.
+
+### 🛡️ Every Write Is Previewed First
+
+Every remaining script that changes the database now only shows what it would change unless it is run with `--apply` and the database name is typed in. A backup is written before any change, and the result is checked afterwards. Scripts that merged duplicate accounts no longer delete anything: duplicates are switched off and marked. An automatic check stops new scripts that skip these safeguards.
 
 ## [v5.44.4] — 2026-12-02T00:00:00.000Z
 

@@ -1,68 +1,47 @@
-// scripts/bootstrap-admin.mjs
-// WHAT: One-time bootstrap to create or update the first admin user in MongoDB Atlas.
-// HOW: Run with NEW_ADMIN_TOKEN env var (32-hex). MONGODB_URI is loaded from .env.local or env.
-// SECURITY: Does not print secrets. Idempotent via upsert.
+#!/usr/bin/env node
+/**
+ * scripts/bootstrap-admin.mjs
+ * WHAT: Creates or updates a legacy admin user (users collection) with a 32-hex access token.
+ * WHY: One-time bootstrap of the first admin. The token is stored bcrypt-hashed (the format
+ *      lib/users.mjs verifyAdminPassword expects); it used to be stored in plain text.
+ * HOW: Through the write guard: dry run by default; --apply asks for the database name, backs
+ *      up the touched fields, writes, and verifies. The e-mail address is an argument; no
+ *      identity is hardcoded here.
+ *
+ *   SSO_NEW_ADMIN_TOKEN=<32-hex> node scripts/bootstrap-admin.mjs --email=<admin e-mail>          # dry run
+ *   SSO_NEW_ADMIN_TOKEN=<32-hex> node scripts/bootstrap-admin.mjs --email=<admin e-mail> --apply  # write
+ *   (SSO_ADMIN_EMAIL=<e-mail> works instead of --email)
+ *
+ * Never prints the token or the URI.
+ */
+import { openWriteGuard, runGuarded, GuardError } from './lib/writeGuard.mjs'
+import { argValue, ensureIndex, isMain, loadLocalEnv, planUpsert, requireEmail } from './lib/scriptCli.mjs'
+import { hashAdminPassword } from '../lib/users.mjs'
 
-import dotenv from 'dotenv'
-import { MongoClient } from 'mongodb'
-
-// Load local env (ignored by git); env vars present in the environment override
-dotenv.config({ path: '.env.local' })
-
-const MONGODB_URI = ((process.env.SSO_MONGODB_URI ?? process.env.MONGODB_URI) || '').trim()
-const MONGODB_DB = ((process.env.SSO_MONGODB_DB ?? process.env.MONGODB_DB) || 'sso').trim()
-const NEW_ADMIN_TOKEN = ((process.env.SSO_NEW_ADMIN_TOKEN ?? process.env.NEW_ADMIN_TOKEN) || '').trim()
-
-async function main() {
-  if (!MONGODB_URI) {
-    console.error('ERR: Missing MONGODB_URI')
-    process.exit(2)
-  }
-  if (!/^[a-f0-9]{32}$/.test(NEW_ADMIN_TOKEN)) {
-    console.error('ERR: Missing or invalid NEW_ADMIN_TOKEN (must be 32-hex)')
-    process.exit(3)
-  }
-
-  const client = new MongoClient(MONGODB_URI, {})
+export async function bootstrapAdmin({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const guard = await openWriteGuard({ script: 'bootstrap-admin', argv, ...guardOptions })
   try {
-    await client.connect()
-    const db = client.db(MONGODB_DB)
-    const col = db.collection('users')
+    loadLocalEnv()
+    const email = requireEmail(argValue(argv, 'email') ?? (process.env.SSO_ADMIN_EMAIL ?? process.env.ADMIN_EMAIL), 'usage: --email=<admin e-mail> (or SSO_ADMIN_EMAIL)')
+    const token = ((process.env.SSO_NEW_ADMIN_TOKEN ?? process.env.NEW_ADMIN_TOKEN) || '').trim()
+    if (!/^[a-f0-9]{32}$/.test(token)) throw new GuardError('SSO_NEW_ADMIN_TOKEN must be set to 32 hex characters', 2, 'usage')
 
-    // Ensure unique index on email
-    try {
-      await col.createIndex({ email: 1 }, { unique: true })
-    } catch {}
-
+    await ensureIndex(guard, 'users', { email: 1 }, { unique: true })
     const now = new Date().toISOString()
-    const email = 'sso@doneisbetter.com'
-
-    await col.updateOne(
-      { email: email.toLowerCase() },
-      {
-        $setOnInsert: {
-          email: email.toLowerCase(),
-          name: 'Owner',
-          role: 'admin',
-          createdAt: now,
-        },
-        $set: {
-          password: NEW_ADMIN_TOKEN, // by convention: 32-hex token
-          updatedAt: now,
-        },
-      },
-      { upsert: true }
-    )
-
-    // Do not print token or URI
-    console.log('BOOTSTRAP_OK')
-    process.exit(0)
-  } catch (err) {
-    console.error('ERR: Bootstrap failed:', err?.message || err)
-    process.exit(1)
+    const action = await planUpsert(guard, {
+      collection: 'users',
+      filter: { email },
+      set: { password: await hashAdminPassword(token), updatedAt: now },
+      insert: { email, name: 'Owner', role: 'admin', createdAt: now },
+    })
+    const report = await guard.apply()
+    if (report.mode === 'apply') console.log(`BOOTSTRAP_OK (${action === 'insert' ? 'created' : 'updated'})`)
+    return report
   } finally {
-    try { await client.close() } catch {}
+    await guard.close()
   }
 }
 
-main()
+if (isMain(import.meta.url)) {
+  runGuarded(() => bootstrapAdmin())
+}

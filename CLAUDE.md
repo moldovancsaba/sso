@@ -243,6 +243,11 @@ approval of something adjacent:**
 - Deleting a branch or tag.
 - Any destructive local git op (`reset --hard`, `checkout --`, `clean -f`) on a path with
   uncommitted work — check `git status` first regardless.
+- Running any maintenance script with `--apply` against the production database. Every
+  script under `scripts/` that writes to MongoDB goes through the write guard
+  (`scripts/lib/writeGuard.mjs`) and is a dry run without `--apply`; show the owner the
+  dry run's target and counts (no personal data) and get a yes on those counts before
+  re-running with `--apply`. A yes for one run is not a yes for the next.
 
 A prior "yes" to one instance of a risky operation is not standing authorization for the
 next one — ask again, briefly, each time. This cost almost nothing in practice and has

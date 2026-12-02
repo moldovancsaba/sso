@@ -1,98 +1,54 @@
 #!/usr/bin/env node
-
 /**
- * WHAT: Add the correct OAuth client for production launchmass
- * WHY: Production launchmass is using client ID 04dc2cc1-9fd3-4ffa-9813-450dca97af92
- * HOW: Insert into oauthClients collection
+ * WHAT: Create or update the production launchmass OAuth client.
+ * WHY: Production launchmass authenticates with a fixed client id that must exist in SSO with
+ *      the right redirect URIs and scopes.
+ * HOW: Through the write guard: dry run by default; --apply asks for the database name, backs up
+ *      the touched fields, writes, and verifies. The client id is an argument (it used to be
+ *      hardcoded). On create, the secret from SSO_LAUNCHMASS_CLIENT_SECRET is stored
+ *      bcrypt-hashed, the format lib/oauth/clients.mjs verifyClient compares against (it used
+ *      to be stored in plain text, which verifyClient can never match).
+ *
+ *   node scripts/add-launchmass-prod-client.mjs --client-id=<launchmass client id>            # dry run
+ *   SSO_LAUNCHMASS_CLIENT_SECRET=... node scripts/add-launchmass-prod-client.mjs --client-id=<id> --apply
  */
+import bcrypt from 'bcryptjs'
+import { openWriteGuard, runGuarded, GuardError } from './lib/writeGuard.mjs'
+import { argValue, isMain, loadLocalEnv, requireArg } from './lib/scriptCli.mjs'
 
-import { MongoClient } from 'mongodb';
-import * as dotenv from 'dotenv';
-
-dotenv.config({ path: '.env.local' });
-
-const uri = (process.env.SSO_MONGODB_URI ?? process.env.MONGODB_URI);
-const dbName = (process.env.SSO_MONGODB_DB ?? process.env.MONGODB_DB) || 'sso_database';
-const launchmassClientSecret = (process.env.SSO_LAUNCHMASS_CLIENT_SECRET ?? process.env.LAUNCHMASS_CLIENT_SECRET);
-
-if (!uri) {
-  throw new Error('MONGODB_URI must be set');
+const CLIENT_FIELDS = {
+  name: 'launchmass',
+  appName: 'launchmass',
+  status: 'active',
+  redirect_uris: [
+    'https://launchmass.doneisbetter.com/api/oauth/callback',
+    'https://launchmass.doneisbetter.com/auth/callback',
+  ],
+  allowed_scopes: ['openid', 'profile', 'email', 'offline_access'],
+  require_pkce: false,
 }
 
-const client = new MongoClient(uri);
-
-try {
-  await client.connect();
-  console.log('✅ Connected to MongoDB');
-  
-  const db = client.db(dbName);
-  const oauthClients = db.collection('oauthClients');
-  
-  const clientId = '04dc2cc1-9fd3-4ffa-9813-450dca97af92';
-  
-  // Check if already exists
-  const existing = await oauthClients.findOne({ client_id: clientId });
-  
-  if (existing) {
-    console.log('✅ Client already exists - updating...');
-    await oauthClients.updateOne(
-      { client_id: clientId },
-      {
-        $set: {
-          name: 'launchmass',
-          appName: 'launchmass',
-          status: 'active',
-          redirect_uris: [
-            'https://launchmass.doneisbetter.com/api/oauth/callback',
-            'https://launchmass.doneisbetter.com/auth/callback',
-          ],
-          allowed_scopes: ['openid', 'profile', 'email', 'offline_access'],
-          require_pkce: false,
-          updatedAt: new Date().toISOString(),
-        }
-      }
-    );
-    console.log('✅ Client updated');
-  } else {
-    console.log('Creating new OAuth client...');
-    
-    if (!launchmassClientSecret) {
-      throw new Error('LAUNCHMASS_CLIENT_SECRET must be set before creating the client')
+export async function addLaunchmassProdClient({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const clientId = requireArg(argValue(argv, 'client-id'), 'usage: node scripts/add-launchmass-prod-client.mjs --client-id=<launchmass client id> [--apply]')
+  const guard = await openWriteGuard({ script: 'add-launchmass-prod-client', argv, ...guardOptions })
+  try {
+    loadLocalEnv()
+    const now = new Date().toISOString()
+    const existing = await guard.db.collection('oauthClients').findOne({ client_id: clientId })
+    if (existing) {
+      console.log(`client ${clientId} exists; updating its settings`)
+      await guard.plan({ collection: 'oauthClients', filter: { _id: existing._id }, update: { $set: { ...CLIENT_FIELDS, updatedAt: now } } })
+    } else {
+      const secret = (process.env.SSO_LAUNCHMASS_CLIENT_SECRET ?? process.env.LAUNCHMASS_CLIENT_SECRET)
+      if (!secret) throw new GuardError('SSO_LAUNCHMASS_CLIENT_SECRET must be set before creating the client', 2, 'usage')
+      await guard.insertOne('oauthClients', { client_id: clientId, client_secret: await bcrypt.hash(secret, 12), ...CLIENT_FIELDS, createdAt: now, updatedAt: now })
     }
-
-    const newClient = {
-      client_id: clientId,
-      client_secret: launchmassClientSecret,
-      name: 'launchmass',
-      appName: 'launchmass',
-      status: 'active',
-      redirect_uris: [
-        'https://launchmass.doneisbetter.com/api/oauth/callback',
-        'https://launchmass.doneisbetter.com/auth/callback',
-      ],
-      allowed_scopes: ['openid', 'profile', 'email', 'offline_access'],
-      require_pkce: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    
-    await oauthClients.insertOne(newClient);
-    console.log('✅ OAuth client created');
+    return await guard.apply()
+  } finally {
+    await guard.close()
   }
-  
-  // Verify
-  const result = await oauthClients.findOne({ client_id: clientId });
-  console.log('\n📱 OAuth Client:');
-  console.log('   ID:', result.client_id);
-  console.log('   Name:', result.name);
-  console.log('   appName:', result.appName);
-  console.log('   Status:', result.status);
-  console.log('   Redirects:', result.redirect_uris.join(', '));
-  
-} catch (error) {
-  console.error('❌ Error:', error);
-  process.exit(1);
-} finally {
-  await client.close();
-  console.log('\n✅ Done');
+}
+
+if (isMain(import.meta.url)) {
+  runGuarded(() => addLaunchmassProdClient())
 }

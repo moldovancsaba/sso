@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.44.4
+Version: 5.44.5
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -252,7 +252,12 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - Until 5.44.4 the cookie log line carried the whole token (from 2025-10-05). `scripts/revoke-sessions-before.mjs` ends, once and with the owner's approval, every session created before the fix deployment.
 
 ### Operations tooling: guarded writes
-- Maintenance scripts that write to MongoDB use `scripts/lib/writeGuard.mjs`: dry run by default; `--apply` needs the typed database name; an EJSON backup (mode 600) is written before the first write; only field-scoped `$set` / `$unset` and `insertOne` exist; every touched document is re-read and verified; `restoreFromBackup` undoes a run field by field where the value is still the one written. Runs are logged as `sso_write_guard_applied` / `sso_write_guard_refused` to the console and `_backups/sso-write-guard.log`.
+- Maintenance scripts that write to MongoDB use `scripts/lib/writeGuard.mjs`: dry run by default; `--apply` needs the typed database name; an EJSON backup (mode 600) is written before the first write; only field-scoped `$set` / `$unset` and `insertOne` exist; every touched document is re-read and verified; `restoreFromBackup` (`scripts/restore-write-backup.mjs`) undoes a run field by field where the value is still the one written. Runs are logged as `sso_write_guard_applied` / `sso_write_guard_refused` to the console and `_backups/sso-write-guard.log`.
+- Scope: every script under `scripts/` and `scripts/migrations/` that writes, directly or through a `lib/` writer (`registerClient`, `createMagicToken`, the `lib/users.mjs` writers, ...). Scripts that write directly plan their changes through the guard and get the backup and verify; scripts that write through a `lib/` writer get the target display, the typed confirmation and the dry run (they print what they would do and call the writer only with `--apply`). Index creation (`ensureIndex` in `scripts/lib/scriptCli.mjs`) runs only with `--apply`; it is additive and needs no backup.
+- No deletes: `deleteMany`, collection drops and `replaceOne` are banned in `scripts/`. The duplicate-account merges (`merge-duplicate-users.mjs`, `merge-duplicate-accounts.mjs`) disable duplicates with `{ status: 'disabled', mergedInto, mergedAt }` instead of deleting them; a disabled account cannot sign in.
+- No credentials or identities in code: e-mail addresses and client ids are arguments; new client secrets are written to owner-only `.<name>-client-secret.local` files (covered by `.gitignore`), never printed.
+- Enforcement: `npm run guard:repo` (`scripts/check-repo-guardrails.mjs`, rules in `scripts/lib/scriptSafetyRules.mjs`, tests in `__tests__/repo-guardrails-scripts.test.mjs`) fails when a script writes without importing the guard, uses a banned operation, or contains a password literal. The `lib/` writer list in the rules module is explicit; a new `lib/` function that writes must be added to it.
+- Production: running a guarded script with `--apply` against production needs the owner's yes on the dry-run counts first (`CLAUDE.md` Section 5).
 
 ### Public session cookies
 - Development: `SameSite=Lax`

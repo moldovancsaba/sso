@@ -1,36 +1,41 @@
+#!/usr/bin/env node
 // scripts/generate-magic-link.mjs
 // WHAT: Generates a one-time, time-limited magic link for admin login.
-// HOW: Reads MONGODB_URI and ADMIN_MAGIC_SECRET from env/.env.local;
-//      prints a full URL pointing to /api/admin/magic-link?t=...
-// SECURITY: Does not print secrets; token is single-use and expires quickly.
+// HOW: Opens the write guard first (target shown; a dry run unless --apply, and --apply asks for
+//      the database name), then lib/magic.mjs createMagicToken stores the one-time token record
+//      and the full /api/admin/magic-link?t=... URL is printed.
+// SECURITY: The URL is a login credential until it is used or expires; it is the only secret
+//           printed. Database and signing settings are never printed.
+//
+//   SSO_NEW_MAGIC_EMAIL=<admin e-mail> node scripts/generate-magic-link.mjs            # dry run
+//   SSO_NEW_MAGIC_EMAIL=<admin e-mail> node scripts/generate-magic-link.mjs --apply    # create the link
+//   (--email=<admin e-mail> works instead of SSO_NEW_MAGIC_EMAIL)
 
-import dotenv from 'dotenv'
+import { openWriteGuard, runGuarded } from './lib/writeGuard.mjs'
+import { argValue, isMain, loadLocalEnv, requireEmail } from './lib/scriptCli.mjs'
 import { createMagicToken } from '../lib/magic.mjs'
 import { getBaseUrl } from '../lib/baseUrl.mjs'
 
-// Load local env for convenience
-dotenv.config({ path: '.env.local' })
-
-async function main() {
-  const email = ((process.env.SSO_NEW_MAGIC_EMAIL ?? process.env.NEW_MAGIC_EMAIL) || '').trim().toLowerCase()
-  const baseUrl = getBaseUrl()
-  const ttl = Number((process.env.SSO_MAGIC_TTL_SECONDS ?? process.env.MAGIC_TTL_SECONDS) || 900)
-
-  if (!email || !email.includes('@')) {
-    console.error('ERR: Set NEW_MAGIC_EMAIL to the admin email (e.g., nimdasuper@doneisbetter.com)')
-    process.exit(2)
-  }
-
+export async function generateMagicLink({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const guard = await openWriteGuard({ script: 'generate-magic-link', argv, ...guardOptions })
   try {
+    loadLocalEnv() // magic-link secret and base URL
+    const email = requireEmail(argValue(argv, 'email') ?? (process.env.SSO_NEW_MAGIC_EMAIL ?? process.env.NEW_MAGIC_EMAIL), 'usage: SSO_NEW_MAGIC_EMAIL=<admin e-mail> node scripts/generate-magic-link.mjs [--apply]')
+    const ttl = Number((process.env.SSO_MAGIC_TTL_SECONDS ?? process.env.MAGIC_TTL_SECONDS) || 900)
+
+    if (guard.dryRun) {
+      console.log(`adminMagicTokens: would insert 1 one-time token for ${email} (valid ${ttl} s)`)
+      return await guard.apply()
+    }
     const { token, expiresAt } = await createMagicToken(email, ttl)
-    const url = `${baseUrl.replace(/\/$/, '')}/api/admin/magic-link?t=${encodeURIComponent(token)}`
-    // Print only the URL and expiry; no secrets or internals
+    const url = `${getBaseUrl().replace(/\/$/, '')}/api/admin/magic-link?t=${encodeURIComponent(token)}`
     console.log(JSON.stringify({ url, expiresAt }, null, 2))
-    process.exit(0)
-  } catch (err) {
-    console.error('ERR: Failed to create magic link:', err?.message || err)
-    process.exit(1)
+    return { url, expiresAt }
+  } finally {
+    await guard.close()
   }
 }
 
-main()
+if (isMain(import.meta.url)) {
+  runGuarded(() => generateMagicLink())
+}
