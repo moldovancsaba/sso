@@ -1,6 +1,6 @@
 # Third-Party Integration Guide — SSO Service
 
-**Version**: 5.44.6
+**Version**: 5.44.7
 
 **Last Updated**: 2026-10-23T15:36:00.000Z
 **Service URL**: https://sso.doneisbetter.com  
@@ -78,6 +78,23 @@ Supported optional parameters include:
 - `prompt`
 - `provider`
 - `login_hint`
+
+### Consent and `nonce`
+
+When the user has not yet granted your app the requested scopes (or you send `prompt=consent`),
+sso stores the validated request on its own server for 10 minutes, bound to the signed-in user,
+and shows its consent screen at `/oauth/consent?request_id=…`. The screen shows your app's name
+and logo from your client record (the logo only if it is an `https://` URL); nothing it shows
+comes from the link.
+
+- **Allow:** the user returns to your registered `redirect_uri` with `code` and `state`.
+- **Deny:** the user returns to your registered `redirect_uri` with `error=access_denied` and
+  `state`. sso never sends the user to a URI that is not registered on your client.
+- **`nonce`:** the `nonce` you sent to `/api/oauth/authorize` is now always in the ID token,
+  including the first login right after consent (earlier versions dropped it on that one login,
+  so clients that check `nonce` saw "login failed once, then worked"). Keep checking it.
+- A consent request can be answered once and expires after 10 minutes; an expired one asks the
+  user to go back to your app and sign in again, so start a fresh authorization request.
 
 ### Token exchange
 
