@@ -228,10 +228,11 @@ If your system has duplicate accounts (multiple accounts with same email), use t
 #### Step 1: Preview Changes (Dry Run)
 
 ```bash
-DRY_RUN=true node scripts/merge-duplicate-accounts.mjs
+node scripts/merge-duplicate-accounts.mjs
 ```
 
-This will:
+The script runs through the write guard (`scripts/lib/writeGuard.mjs`) and is a dry run unless
+`--apply` is passed. This will:
 - Show which accounts will be merged
 - Display which account will be kept (oldest one)
 - Preview social providers and password transfers
@@ -241,12 +242,12 @@ This will:
 
 Check the output carefully:
 ```
-=== Merge Duplicate Accounts Migration ===
-Mode: DRY RUN (preview only)
-Found 3 email addresses with duplicate accounts
-  user1@example.com: 2 accounts
-  user2@example.com: 3 accounts
-  user3@example.com: 2 accounts
+target <host> / sso / DRY RUN (URI from .env.local)
+3 e-mail address(es) with duplicate accounts
+user1@example.com: keep <id>; disable <id>
+publicUsers: 1 match, 1 would change
+...
+DRY RUN: nothing written. Re-run with --apply.
 ```
 
 #### Step 3: Apply Migration
@@ -254,21 +255,21 @@ Found 3 email addresses with duplicate accounts
 Once satisfied with the preview:
 
 ```bash
-node scripts/merge-duplicate-accounts.mjs
+node scripts/merge-duplicate-accounts.mjs --apply
 ```
 
-This will:
-- Keep the oldest account for each email
-- Merge all social providers into the primary account
-- Transfer passwordHash if needed
-- Transfer all sessions, OAuth tokens, and authorizations
-- Delete duplicate accounts
+It asks for the database name, writes a backup, then:
+- Keeps the oldest account for each email
+- Merges all social providers into the primary account
+- Transfers passwordHash if needed
+- Transfers all sessions, OAuth tokens, and authorizations
+- Disables the duplicate accounts with `{ status: 'disabled', mergedInto, mergedAt }` (nothing is deleted; undo with `node scripts/restore-write-backup.mjs --restore=<backup.ejson>`)
 
 #### Migration Safety
 
 The script is **idempotent** — safe to run multiple times. If no duplicates are found:
 ```
-✅ No duplicate accounts found!
+No duplicate accounts found; nothing to do.
 ```
 
 ---
@@ -448,8 +449,8 @@ await addPasswordToAccount(userId, 'temporary-password-123')
 
 **Solution:** Run migration script:
 ```bash
-DRY_RUN=true node scripts/merge-duplicate-accounts.mjs  # Preview
-node scripts/merge-duplicate-accounts.mjs                # Apply
+node scripts/merge-duplicate-accounts.mjs          # Preview (dry run)
+node scripts/merge-duplicate-accounts.mjs --apply  # Apply
 ```
 
 ---

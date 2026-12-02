@@ -1,76 +1,53 @@
+#!/usr/bin/env node
 /**
- * Script to create an admin user that can login with Google OAuth
- * 
- * Usage: node scripts/create-google-admin.mjs
+ * scripts/create-google-admin.mjs
+ * WHAT: Creates a legacy admin user (users collection) that signs in to /admin with Google.
+ * WHY: Replaces create-google-admin.mjs and create-prod-google-admin.mjs, which hardcoded the
+ *      owner's e-mail address and the database name. The identity is now an argument and the
+ *      target is whatever the write guard shows and the operator confirms.
+ * HOW: Through the write guard: dry run by default; --apply asks for the database name and
+ *      inserts the user. Does nothing when a user with that e-mail already exists.
+ *      The random 32-hex password is never used for Google sign-in; it is stored bcrypt-hashed.
+ *
+ *   node scripts/create-google-admin.mjs --email=<e-mail> --name="<Full Name>"            # dry run
+ *   node scripts/create-google-admin.mjs --email=<e-mail> --name="<Full Name>" --apply    # write
  */
+import { randomBytes, randomUUID } from 'node:crypto'
+import { openWriteGuard, runGuarded } from './lib/writeGuard.mjs'
+import { argValue, isMain, requireArg, requireEmail } from './lib/scriptCli.mjs'
+import { hashAdminPassword } from '../lib/users.mjs'
 
-import dotenv from 'dotenv'
-import { getDb } from '../lib/db.mjs'
-import { randomUUID } from 'crypto'
+const USAGE = 'usage: node scripts/create-google-admin.mjs --email=<e-mail> --name="<Full Name>" [--apply]'
 
-// Load environment variables
-dotenv.config()
-
-const ADMIN_EMAIL = 'moldovancsaba@gmail.com'
-const ADMIN_NAME = 'Csaba Moldovan'
-const ADMIN_ROLE = 'super-admin'
-
-async function createGoogleAdmin() {
+export async function createGoogleAdmin({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const email = requireEmail(argValue(argv, 'email'), USAGE)
+  const name = requireArg(argValue(argv, 'name'), USAGE)
+  const guard = await openWriteGuard({ script: 'create-google-admin', argv, ...guardOptions })
   try {
-    // IMPORTANT: Production uses database name 'sso', not 'sso_database'
-    // Override MONGODB_DB environment variable
-    const originalDbName = (process.env.SSO_MONGODB_DB ?? process.env.MONGODB_DB)
-    process.env.SSO_MONGODB_DB = 'sso'
-    
-    const db = await getDb()
-    const usersCollection = db.collection('users')
-    
-    console.log(`✅ Connected to database: ${db.databaseName}`)
-    
-    // Check if user already exists
-    const existing = await usersCollection.findOne({ email: ADMIN_EMAIL })
-    
+    const existing = await guard.db.collection('users').findOne({ email })
     if (existing) {
-      console.log('✅ Admin user already exists:')
-      console.log({
-        id: existing.id,
-        email: existing.email,
-        name: existing.name,
-        role: existing.role,
-        createdAt: existing.createdAt
-      })
-      return
+      console.log('Admin user already exists; nothing to do')
+      console.log({ id: existing.id, email: existing.email, name: existing.name, role: existing.role })
+      return null
     }
-    
-    // Create new admin user
     const now = new Date().toISOString()
-    const adminUser = {
+    await guard.insertOne('users', {
       id: randomUUID(),
-      email: ADMIN_EMAIL,
-      name: ADMIN_NAME,
-      role: ADMIN_ROLE,
-      password: randomUUID().replace(/-/g, '').substring(0, 32), // 32-hex token (not used for Google login)
+      email,
+      name,
+      role: 'admin',
+      password: await hashAdminPassword(randomBytes(16).toString('hex')),
       createdAt: now,
       updatedAt: now,
-    }
-    
-    await usersCollection.insertOne(adminUser)
-    
-    console.log('✅ Admin user created successfully!')
-    console.log({
-      id: adminUser.id,
-      email: adminUser.email,
-      name: adminUser.name,
-      role: adminUser.role,
     })
-    console.log('\n🔐 You can now login to /admin with your Google account')
-    
-  } catch (error) {
-    console.error('❌ Error creating admin user:', error.message)
-    process.exit(1)
+    const report = await guard.apply()
+    if (report.mode === 'apply') console.log(`Admin user ${email} created; sign in to /admin with that Google account`)
+    return report
   } finally {
-    process.exit(0)
+    await guard.close()
   }
 }
 
-createGoogleAdmin()
+if (isMain(import.meta.url)) {
+  runGuarded(() => createGoogleAdmin())
+}
