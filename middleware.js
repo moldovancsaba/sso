@@ -9,7 +9,19 @@
  */
 
 import { NextResponse } from 'next/server'
-import { getSecurityHeaders } from './lib/securityHeaders.mjs'
+import { getSecurityHeaders, getNonceContentSecurityPolicy } from './lib/securityHeaders.mjs'
+
+// WHAT: 128-bit nonce per request for the nonce CSP (security-embargo issue 2).
+function createNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  let binary = ''
+  for (const b of bytes) binary += String.fromCharCode(b)
+  return btoa(binary)
+}
+
+export function isRedirectPolicyEnforced(env = process.env) {
+  return String(env.SSO_REDIRECT_POLICY || '').trim().toLowerCase() === 'enforce'
+}
 
 /**
  * middleware
@@ -22,11 +34,25 @@ import { getSecurityHeaders } from './lib/securityHeaders.mjs'
  * @returns {NextResponse} Modified response with security headers
  */
 export function middleware(request) {
+  // WHAT: The nonce travels to pages/_document.js as a request header.
+  const nonce = createNonce()
+  const requestHeaders = new Headers(request.headers)
+  requestHeaders.set('x-nonce', nonce)
+
   // Create response (continue to next middleware/route)
-  const response = NextResponse.next()
+  const response = NextResponse.next({ request: { headers: requestHeaders } })
   
   // Get security headers
   const securityHeaders = getSecurityHeaders()
+
+  // WHAT: Log mode: the existing policy stays enforced and the nonce policy is Report-Only.
+  //       Enforce mode: the nonce policy replaces it. One flag, SSO_REDIRECT_POLICY.
+  const nonceCsp = getNonceContentSecurityPolicy(nonce)
+  if (isRedirectPolicyEnforced()) {
+    securityHeaders['Content-Security-Policy'] = nonceCsp
+  } else {
+    securityHeaders['Content-Security-Policy-Report-Only'] = nonceCsp
+  }
   
   // Apply each security header to the response
   Object.entries(securityHeaders).forEach(([key, value]) => {

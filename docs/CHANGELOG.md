@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.44.6] - 2026-12-02
+
+### Security
+
+- **One redirect policy, log-only for the allowlist (security-embargo issue 2).** The login, register and logout pages each had a hostname-only `isValidRedirectUrl` that never checked the scheme, so `/login?redirect=javascript://localhost/%250aalert(1)` ran script on the sso origin; magic-link targets accepted `/\evil.com` and `http://localhost` in production; `/api/oauth/logout` followed `post_logout_redirect_uri` unchecked without a known `client_id`, and its error path redirected to the raw parameter. `lib/redirectPolicy.mjs` now decides every redirect:
+  - syntax rules (https only, no backslash or control character, no user info) are **enforced now**;
+  - the allowlist (sso origin + registered origins of active clients) runs in **log mode** (`SSO_REDIRECT_POLICY=log`): an unregistered origin is followed only where the previous rule allowed it, and logged as `sso_redirect_would_block`; `enforce` refuses it;
+  - OIDC logout follows only an exact match with the client's new `post_logout_redirect_uris` (log mode: same-origin targets still followed and logged); missing or unknown client and the error path go to `/`.
+- The three page-local checks are removed; the pages ask the new `POST /api/public/redirect-check`. A refused target lands on `/account` or `/` with a GDS notice.
+- Nonce-based Content-Security-Policy in `Content-Security-Policy-Report-Only` with reports to the new `POST /api/csp-report`; enforced together with the allowlist later.
+
+### Added
+
+- `post_logout_redirect_uris` on OAuth clients (create and update, HTTPS in production).
+
+### Fixed
+
+- `docs/THIRD_PARTY_INTEGRATION_GUIDE.md` still described registration linking a password onto an existing account (removed in 5.44.2).
+
+### Not done yet
+
+- Switching to `enforce`: earliest after seven days of logs (2026-12-09), once every `sso_redirect_would_block` origin is registered on its client and `post_logout_redirect_uris` are seeded through the write guard with the owner's yes. Statically optimized pages carry no CSP nonce and must be handled before the CSP is enforced.
+
 ## [5.44.5] - 2026-12-02
 
 ### Security

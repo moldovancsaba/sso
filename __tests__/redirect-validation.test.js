@@ -51,6 +51,26 @@ describe('isSafeRedirectTarget', () => {
   })
 })
 
+describe('isSafeRedirectTarget syntax rules', () => {
+  afterEach(() => {
+    process.env = { ...ORIGINAL_ENV }
+  })
+
+  test('refuses /\\evil.com, which browsers resolve as //evil.com', () => {
+    expect(isSafeRedirectTarget('/\\evil.com')).toBe(false)
+    expect(isSafeRedirectTarget('/%5cevil.com')).toBe(false)
+  })
+
+  test('refuses http://localhost in production', () => {
+    process.env = { ...ORIGINAL_ENV, NODE_ENV: 'production' }
+    expect(isSafeRedirectTarget('http://localhost:3000/callback')).toBe(false)
+  })
+
+  test('refuses javascript://localhost with an encoded newline', () => {
+    expect(isSafeRedirectTarget('javascript://localhost/%0aalert(1)')).toBe(false)
+  })
+})
+
 describe('resolveSafeRedirect', () => {
   beforeEach(() => {
     process.env.SSO_ALLOWED_ORIGINS = 'https://sso.doneisbetter.com'
@@ -60,11 +80,15 @@ describe('resolveSafeRedirect', () => {
     process.env = { ...ORIGINAL_ENV }
   })
 
-  test('returns the first safe candidate', () => {
-    expect(resolveSafeRedirect(['//evil.com', undefined, '/admin'], '/')).toBe('/admin')
+  test('returns the first safe candidate', async () => {
+    await expect(resolveSafeRedirect(['//evil.com', undefined, '/admin'], '/')).resolves.toBe('/admin')
   })
 
-  test('falls back when no candidate is safe', () => {
-    expect(resolveSafeRedirect(['//evil.com', 'https://evil.com'], '/fallback')).toBe('/fallback')
+  test('falls back when no candidate is safe', async () => {
+    await expect(resolveSafeRedirect(['//evil.com', 'https://evil.com'], '/fallback')).resolves.toBe('/fallback')
+  })
+
+  test('refuses a backslash path even when it starts with a slash', async () => {
+    await expect(resolveSafeRedirect(['/\\evil.com'], '/fallback')).resolves.toBe('/fallback')
   })
 })
