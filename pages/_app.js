@@ -54,10 +54,16 @@ export default function App({ Component, pageProps }) {
   }, [notificationShown, isAdminPage, router]);
 
   // Form submission handler
+  // WHAT: Only intervenes when the session has expired; otherwise leaves the submit alone.
+  // WHY: It used to preventDefault and then call form.submit() for every form. form.submit()
+  //      ignores the page's own React handler, so every form (register, login, ...) also did
+  //      a native GET reload to "<page>?" while its fetch was still running: the register
+  //      page's answer (for example "account already exists") was wiped by the reload before
+  //      the user could read it. A form without its own handler still submits natively,
+  //      exactly as before, because the default action is no longer prevented.
   const handleFormSubmit = useCallback(async (event) => {
-    event.preventDefault();
-    
     if (sessionStatus === 'expired') {
+      event.preventDefault();
       notifications.clean();
       notifications.show({
         title: 'Session expired',
@@ -66,12 +72,7 @@ export default function App({ Component, pageProps }) {
         autoClose: 2500,
       });
       router.push('/');
-      return;
     }
-
-    // Continue with form submission
-    const form = event.target;
-    form.submit();
   }, [router, sessionStatus]);
 
   // Sign-out handler
