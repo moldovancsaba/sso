@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.44.8] - 2026-12-02
+
+### Fixed
+
+- **Write guard verify no longer fails on key order.** `scripts/lib/writeGuard.mjs` compared documents with `EJSON.stringify`, which keeps insertion order, so a `$set` that added a new field next to an existing one wrote correctly but failed verify (and a restore of such a run would have skipped every document). Values are now compared with keys sorted at every level. Observed on a production run on 2026-12-02: the user fields were written as planned, verify stopped the run before its second collection, and the run was completed with the fixed guard.
+
+### Operations
+
+- 2026-12-02 20:02 UTC, owner-approved: `scripts/revoke-sessions-before.mjs --before=2026-12-02T14:28:51Z --apply` ended 49 public sessions created during the session-token log exposure (2025-10-05 to 2026-12-02T14:28:51Z), field-scoped, backup `/Users/Shared/Projects/_backups/sso-revoke-sessions-before-20261202T200211Z.ejson`; afterwards 0 live sessions created before that time.
+
 ## [5.44.7] - 2026-12-02
 
 ### Security

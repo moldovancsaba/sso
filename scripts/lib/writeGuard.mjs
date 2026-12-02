@@ -62,8 +62,21 @@ function pick(doc, fields) {
   return out
 }
 
+// WHAT: Compare by value with object keys sorted at every level.
+// WHY: EJSON.stringify keeps insertion order, so a $set that adds a new field next to an
+//      existing one produced the same values in a different key order and failed verify
+//      (observed on a production run, 2026-12-02: the write was correct, verify refused).
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.keys(value).sort().map((k) => [k, canonical(value[k])]))
+  }
+  return value
+}
+
 function same(a, b) {
-  return EJSON.stringify(a ?? null, { relaxed: false }) === EJSON.stringify(b ?? null, { relaxed: false })
+  const ser = (v) => EJSON.stringify(EJSON.serialize(v ?? null, { relaxed: false }), { relaxed: false })
+  return JSON.stringify(canonical(JSON.parse(ser(a)))) === JSON.stringify(canonical(JSON.parse(ser(b))))
 }
 
 function maskFields(obj) {
