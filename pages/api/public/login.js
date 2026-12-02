@@ -78,7 +78,7 @@ export default async function handler(req, res) {
       
       return res.status(401).json({
         error: 'Password not set',
-        message: `This account was created with ${methodsList}. Please login with ${methodsList}, or register a password using the registration form.`,
+        message: `This account was created with ${methodsList}. Please login with ${methodsList}, or use Forgot password to set a password.`,
         availableLoginMethods: loginMethods,
       })
     }
