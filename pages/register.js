@@ -6,7 +6,7 @@
  * HOW: Calls POST /api/public/register, handles validation, sets session cookie, redirects
  */
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
@@ -47,6 +47,17 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [serverError, setServerError] = useState('')
+  // WHAT: The generic "account already exists" answer (409) from the register API.
+  // WHY: Registration never changes an existing account; the user signs in, or sets a
+  //      password through the e-mailed reset link (security-embargo issue 1).
+  const [accountExists, setAccountExists] = useState(false)
+  const accountExistsRef = useRef(null)
+
+  useEffect(() => {
+    if (accountExists && accountExistsRef.current) {
+      accountExistsRef.current.focus()
+    }
+  }, [accountExists])
 
   const isValidRedirectUrl = (url) => {
     try {
@@ -70,6 +81,7 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
       setErrors((prev) => ({ ...prev, [field]: '' }))
     }
     setServerError('')
+    setAccountExists(false)
   }
 
   const validate = () => {
@@ -112,6 +124,7 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
 
     setLoading(true)
     setServerError('')
+    setAccountExists(false)
 
     try {
       const res = await fetch('/api/public/register', {
@@ -158,7 +171,9 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
           window.location.href = '/account'
         }
       } else if (res.status === 409) {
-        setErrors({ email: 'This email is already registered' })
+        setAccountExists(true)
+      } else if (res.status === 429) {
+        setServerError('Too many attempts. Try again in a few minutes.')
       } else {
         setServerError(data.message || 'Registration failed. Please try again.')
       }
@@ -205,6 +220,32 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
           {serverError ? (
             <Alert color="red" icon={<IconAlertCircle size={16} />} title="Registration failed">
               {serverError}
+            </Alert>
+          ) : null}
+
+          {accountExists ? (
+            <Alert
+              color="blue"
+              icon={<IconAlertCircle size={16} />}
+              ref={accountExistsRef}
+              role="alert"
+              tabIndex={-1}
+              title="This account already exists"
+            >
+              <Stack gap={6}>
+                <Text size="sm">
+                  An account with this e-mail already exists. Sign in, or use Forgot password to set a password.
+                </Text>
+                <Text size="sm">
+                  <Anchor component={Link} href={loginHref} fw={600}>
+                    Sign in
+                  </Anchor>
+                  {' · '}
+                  <Anchor component={Link} href="/forgot-password" fw={600}>
+                    Forgot password
+                  </Anchor>
+                </Text>
+              </Stack>
             </Alert>
           ) : null}
 

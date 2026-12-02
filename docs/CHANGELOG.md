@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.44.2] - 2026-12-02
+
+### Security
+
+- **Registration can no longer take over an existing account (security-embargo issue 1).** `POST /api/public/register` attached a password to any existing account that had none (Google-only, Facebook-only or magic-link-only) and then created a session for it, so anyone who knew such a user's e-mail could sign in as that user in every client app. Registration now creates new accounts only: any existing e-mail, whatever its login methods, answers one generic `409 {"error":"account_exists"}` with no write and no session cookie. `addPasswordToAccount` is deleted (it had no other caller). Non-string `email`, `password` or `name` answer 400 instead of 500. The response fields `isAccountLinking` and `loginMethods` are gone; the 201 shape for a new account is unchanged. Register log lines carry the user id only (`sso_register_created`, `sso_register_existing_email`, `sso_register_error`), no e-mail or IP.
+
+### Changed
+
+- The register page shows the generic "already exists" message as an announced, focused alert with "Sign in" (keeps the OAuth request) and "Forgot password" links. The password-login answer for a social-only account now points to Forgot password instead of the registration form.
+
+### Fixed
+
+- **Forms no longer reload the page while their request is still running.** `pages/_app.js` attached a submit listener to every form that called `preventDefault()` and then `form.submit()`. `form.submit()` ignores the page's own handler, so every form (register, login and the others) also fired a native GET reload to `<page>?` while its `fetch` was in flight; the register page's answer was wiped before it could be read, and success navigations raced the reload. The listener now intervenes only when the session has expired. Present since 4.8.0.
+
+### Known limitations
+
+- Social-only users cannot add a password through registration any more; the e-mailed reset link is the path. Login still tells social-only accounts apart (tracked separately). There is no unique index on `publicUsers.email`.
+
 ## [5.44.1] - 2026-12-02
 
 ### Fixed

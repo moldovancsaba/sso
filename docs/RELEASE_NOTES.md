@@ -1,6 +1,18 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.1-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.2-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.44.2] — 2026-12-02T00:00:00.000Z
+
+Registration only creates new accounts.
+
+### 🔒 No Account Takeover Through Registration
+
+Registering with the e-mail of an existing account used to add a password to that account when it had none (accounts created with Google, Facebook or a magic link) and sign the caller in. Anyone who knew such an e-mail could become that user. Registration now answers the same "An account with this e-mail already exists. Sign in, or use Forgot password to set a password." for every existing e-mail, changes nothing and signs nobody in. New accounts register exactly as before.
+
+### 🐛 Forms Keep Their Answer
+
+Submitting a form on the service's pages also reloaded the page in the background, so messages such as "account already exists" disappeared before they could be read. Forms now show their answer and stay put.
 
 ## [v5.44.1] — 2026-12-02T00:00:00.000Z
 

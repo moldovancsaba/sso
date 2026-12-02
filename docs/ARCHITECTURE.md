@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.44.1
+Version: 5.44.2
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -212,6 +212,7 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 1. User authenticates with password, magic link, PIN, Google, or Facebook
 2. Server creates a `public-session`
 3. Raw session token is stored in the cookie, hashed token is stored in `publicSessions`
+4. Registration (`POST /api/public/register`) creates new accounts only. An e-mail that already has an account, whatever its login methods, answers one generic `409 account_exists` with no write and no session; registration never attaches a password to an existing account (security-embargo issue 1)
 
 ### OAuth authorization
 1. Client starts at `/api/oauth/authorize`

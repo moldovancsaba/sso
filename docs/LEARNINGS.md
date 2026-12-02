@@ -186,9 +186,8 @@ Core Principle:
 
 Automatic Linking:
 - All authentication flows should automatically link accounts by email address
-- Registration with existing social-only account should add password (don't reject)
+- Registration must never add a password to an existing social-only account: it cannot prove the caller owns the e-mail, so it was an account takeover (removed in 5.44.2). A password is set only through the e-mailed reset link
 - Social login with existing password account should link provider (seamless UX)
-- Return `isAccountLinking: true` flag so clients know account was linked (not created)
 - Helpful error messages when password login attempted on social-only account
 
 Manual Linking (Admin):
