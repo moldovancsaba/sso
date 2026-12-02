@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.44.3
+Version: 5.44.4
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -245,6 +245,14 @@ should fail CI rather than wait for someone to notice they cannot sign out.
   3. the token endpoint: both the `authorization_code` and the `refresh_token` grant answer `400 invalid_grant` ("The authorization grant is no longer valid") for a missing or disabled user.
 - `PATCH /api/admin/public-users/{id}` with `{status:"disabled"}` writes the status, then ends the user's sessions (field-scoped `$set` of `expiresAt`, `revokedAt`, `revokeReason`) and refresh tokens, and answers the two counts. An admin cannot disable their own account (`400 cannot_disable_self`). Re-enabling restores nothing; the user signs in again. Access tokens already issued stay valid until they expire (1 h).
 - Logs: `sso_session_refused_disabled` {userId}, `sso_grant_refused_user_state` {userId, clientId, grantType, reason}, `sso_user_disabled` {adminId, userId, revokedSessions, revokedRefreshTokens}; the disable is also written to the audit log as `user.disabled`.
+
+### Logging rule: no tokens
+- No session token, cookie value or `Set-Cookie` header is ever logged. `setPublicSessionCookie` logs `sso_session_cookie_set` {cookieDomain, isProduction, sameSite} only.
+- As a safety net, every logger format first runs `redactSecrets` (`lib/logger.mjs`): any 64-character hex value and any `public-session=` / `admin-session=` value, in the message or any nested field, becomes `[redacted]`. Shorter prefixes (the 16-character refresh-token hash prefix, 8-character code prefixes) stay readable. The redaction works on copies and never changes the caller's objects.
+- Until 5.44.4 the cookie log line carried the whole token (from 2025-10-05). `scripts/revoke-sessions-before.mjs` ends, once and with the owner's approval, every session created before the fix deployment.
+
+### Operations tooling: guarded writes
+- Maintenance scripts that write to MongoDB use `scripts/lib/writeGuard.mjs`: dry run by default; `--apply` needs the typed database name; an EJSON backup (mode 600) is written before the first write; only field-scoped `$set` / `$unset` and `insertOne` exist; every touched document is re-read and verified; `restoreFromBackup` undoes a run field by field where the value is still the one written. Runs are logged as `sso_write_guard_applied` / `sso_write_guard_refused` to the console and `_backups/sso-write-guard.log`.
 
 ### Public session cookies
 - Development: `SameSite=Lax`

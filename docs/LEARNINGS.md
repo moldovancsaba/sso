@@ -12,6 +12,7 @@ Process:
 - Removing legacy endpoints sharply reduces ambiguity for integrators
 
 Security:
+- Never log a cookie, even "truncated": `public-session=` is 15 characters, so the first 100 characters of a Set-Cookie value are the whole 64-character token. The logger now redacts 64-hex values and session cookie pairs as a safety net (security-embargo issue 34).
 - Strict CORS per domain is essential for public SSO services
 - Avoid embedding secrets in source (deprecated duplicate routes were neutralized)
 - Admin-bypass for resource passwords must be server-side only
