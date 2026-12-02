@@ -1,6 +1,18 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.3-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.4-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.44.4] — 2026-12-02T00:00:00.000Z
+
+Sign-in tokens are no longer written to the service logs.
+
+### 🔐 No Tokens In Logs
+
+Since October 2025, every sign-in wrote the user's full session token to the service log, so anyone who could read the logs could sign in as that user. The log line now records only the cookie settings, and the logger blanks out anything that looks like a token as a second line of defence. Sessions created before this release will be ended once, at a time agreed with the owner, after which affected users simply sign in again.
+
+### 🧰 Safer Maintenance Scripts
+
+A shared safety layer for database maintenance scripts previews every change first, asks for the database name before writing, keeps a backup and checks the result.
 
 ## [v5.44.3] — 2026-12-02T00:00:00.000Z
 

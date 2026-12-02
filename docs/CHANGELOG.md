@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.44.4] - 2026-12-02
+
+### Security
+
+- **The session token is no longer written to the log (security-embargo issue 34).** `setPublicSessionCookie` logged `cookiePreview`, the first 100 characters of the `Set-Cookie` value: `public-session=` plus all 64 characters of the raw session token, on every sign-in by every method, at the `info` level that production writes. Anyone with access to the logs or a log drain could sign in as that user, admins included. The line now logs `sso_session_cookie_set` {cookieDomain, isProduction, sameSite}. Exposure window: 2025-10-05 (commit `0d03386a`) until this release's production deployment is Ready.
+- **Logger safety net.** Every logger format now starts with `redactSecrets`: 64-hex values and `public-session=` / `admin-session=` values are replaced with `[redacted]` in the message and in nested fields, on copies (callers' objects are untouched).
+
+### Added
+
+- `scripts/lib/writeGuard.mjs`, the shared write guard for maintenance scripts (dry run by default, typed database name, EJSON backup before the first write, field-scoped `$set` / `$unset` only, verify, field-scoped restore), and `scripts/restore-write-backup.mjs`.
+- `scripts/revoke-sessions-before.mjs`: ends every public session created before a given time with a field-scoped `$set` of `expiresAt`, `revokedAt`, `revokeReason: "ss005_log_exposure"`; the backup holds `_id` and those three fields only. **Not run yet:** the revocation signs every sso user out and runs only after the owner's yes on the dry-run count, outside live events. Its time and count will be recorded here when it runs.
+
+### Known limitations
+
+- Log lines already written stay in Vercel (and any log drain) until their retention ends; the owner checks retention and drains in Vercel. OAuth refresh tokens were never logged and are not revoked.
+
 ## [5.44.3] - 2026-12-02
 
 ### Security
