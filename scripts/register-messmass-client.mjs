@@ -10,54 +10,42 @@
  * HOW: registerClient() from lib/oauth/clients.mjs -- same helper the admin API
  *      (pages/api/admin/oauth-clients) uses, not a raw collection insert.
  *
- * Usage: node scripts/register-messmass-client.mjs
- * Requires .env.local with MONGODB_URI (this project's own DB).
+ * Runs through the write guard: a dry run unless --apply; --apply shows the target host and
+ * database and asks for the database name before registering.
+ *
+ *   node scripts/register-messmass-client.mjs            # dry run
+ *   node scripts/register-messmass-client.mjs --apply    # register
+ *
  * Idempotent: exits early if a client named "messmass" already exists.
  */
 
-import { MongoClient } from 'mongodb';
-import * as dotenv from 'dotenv';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
+import { openWriteGuard, runGuarded, GuardError } from './lib/writeGuard.mjs'
+import { isMain, secretFileFor, writeSecretFile } from './lib/scriptCli.mjs'
+import { registerClient } from '../lib/oauth/clients.mjs'
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: join(__dirname, '..', '.env.local') });
-
-const uri = (process.env.SSO_MONGODB_URI ?? process.env.MONGODB_URI);
-const dbName = (process.env.SSO_MONGODB_DB ?? process.env.MONGODB_DB) || 'sso';
-
-if (!uri) {
-  console.error('MONGODB_URI not found in environment variables');
-  process.exit(1);
+export async function main({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const guard = await openWriteGuard({ script: 'register-messmass-client', argv, ...guardOptions })
+  try {
+    return await register(guard)
+  } finally {
+    await guard.close()
+  }
 }
 
-const client = new MongoClient(uri);
-
-try {
-  await client.connect();
-  const db = client.db(dbName);
-  const oauthClients = db.collection('oauthClients');
-  const users = db.collection('users');
-
-  const existing = await oauthClients.findOne({ name: 'messmass' });
+async function register(guard) {
+  const existing = await guard.db.collection('oauthClients').findOne({ name: 'messmass' })
   if (existing) {
-    console.log('messmass client already exists:');
-    console.log(`  client_id: ${existing.client_id}`);
-    console.log(`  redirect_uris: ${(existing.redirect_uris || []).join(', ')}`);
-    console.log('  (client_secret is hashed and not shown; regenerate via the admin UI if it was lost)');
-    process.exit(0);
+    console.log('messmass client already exists; nothing to do')
+    console.log(`  client_id: ${existing.client_id}`)
+    console.log(`  redirect_uris: ${(existing.redirect_uris || []).join(', ')}`)
+    console.log('  (client_secret is hashed and not shown; rotate it with scripts/regenerate-client-secret.mjs if it was lost)')
+    return null
   }
 
-  const owner = await users.findOne({ role: { $in: ['admin', 'super-admin', 'superadmin'] } });
-  if (!owner) {
-    console.error('No admin user found in SSO to own this client. Create one first.');
-    process.exit(1);
-  }
+  const owner = await guard.db.collection('users').findOne({ role: { $in: ['admin', 'super-admin', 'superadmin'] } })
+  if (!owner) throw new GuardError('No admin user found in SSO to own this client. Create one first.', 1, 'not_found')
 
-  // Local import to reuse the exact same registration path the admin UI uses.
-  const { registerClient } = await import('../lib/oauth/clients.mjs');
-
-  const { client: newClient, client_secret } = await registerClient({
+  const spec = {
     name: 'messmass',
     description: 'messmass event analytics platform',
     redirect_uris: [
@@ -72,18 +60,23 @@ try {
     require_pkce: false, // confidential client: server-side token exchange only
     owner_user_id: owner.id,
     homepage_uri: 'https://messmass.com',
-  });
+  }
 
-  console.log('messmass OAuth client registered.');
-  console.log('');
-  console.log('  SSO_CLIENT_ID=' + newClient.client_id);
-  console.log('  SSO_CLIENT_SECRET=' + client_secret);
-  console.log('');
-  console.log('This secret is shown ONCE -- copy it into messmass\'s env now');
-  console.log('(Vercel project + local .env.local), it cannot be retrieved again.');
-} catch (error) {
-  console.error('Error:', error);
-  process.exit(1);
-} finally {
-  await client.close();
+  if (guard.dryRun) {
+    console.log(`oauthClients: would register 'messmass' (redirect URIs: ${spec.redirect_uris.join(', ')}; owner ${owner.id})`)
+    return guard.apply()
+  }
+
+  const { client: newClient, client_secret } = await registerClient(spec)
+  // Written to an owner-only file, never to stdout (it used to be printed).
+  const secretOut = (process.env.SSO_SECRET_OUT ?? process.env.SECRET_OUT) || secretFileFor('messmass')
+  writeSecretFile(secretOut, `SSO_CLIENT_ID=${newClient.client_id}\nSSO_CLIENT_SECRET=${client_secret}\n`)
+  console.log('messmass OAuth client registered: SSO_CLIENT_ID=' + newClient.client_id)
+  console.log(`Secret written to ${secretOut} (mode 600). Copy it into messmass's env (Vercel + local),`)
+  console.log('then delete the file; it cannot be retrieved again.')
+  return newClient
+}
+
+if (isMain(import.meta.url)) {
+  runGuarded(() => main())
 }

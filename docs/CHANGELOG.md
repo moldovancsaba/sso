@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.44.5] - 2026-12-02
+
+### Security
+
+- **Committed passwords removed from `scripts/`, and every write script is guarded (security-embargo issue 36).** `scripts/reset-password.mjs` held the owner's admin password in plain text and wrote it to production whenever the stored hash differed; `scripts/create-public-user.mjs` held a default password. Both are deleted, as are `fix-permissions.mjs` (deleted every admin grant but one hardcoded account's) and 21 other one-off, hardcoded-identity or credential-carrying scripts (`fix-*`, `sync-launchmass-client-id`, `approve-launchmass-access`, `update-launchmass-permission`, `check-automation-user-permissions`, `create-prod-google-admin`, `migrations/fix-superadmin-access`, and the dev probes `test-magic-link`, `test-magic-link-production`, `test-oauth-flow`, `test-local-token-generation`, `test-password-reset`, `test-token-endpoint`, `debug-oauth-request`). The literals remain in git history; the owner's password change is a separate owner step.
+- Every remaining script that writes to MongoDB, directly or through a `lib/` writer, now runs through `scripts/lib/writeGuard.mjs`: a dry run by default, writes only with `--apply` and the typed database name, an EJSON backup before the first write, field-scoped `$set` / `$unset` only, then a verify. No identity is hardcoded any more; e-mails and client ids are arguments.
+- `merge-duplicate-users.mjs` and `merge-duplicate-accounts.mjs` no longer delete accounts: duplicates are marked `status: 'disabled'`, `mergedInto`, `mergedAt` (and the disabled-user rule of 5.44.3 blocks them from signing in); `merge-duplicate-users` re-points app permissions to the kept account.
+- New client secrets go to a mode-600 file instead of stdout; `add-launchmass-prod-client` now stores the client secret bcrypt-hashed (it stored plain text, which `verifyClient` can never match), and the admin bootstrap scripts store the admin token hashed.
+- `npm run guard:repo` (CI) now fails when a file in `scripts/` writes to the database without importing the guard, uses `deleteMany(`, `.drop(` or `replaceOne(`, or contains a password-shaped literal (`bcrypt.hash('…'`, `bcrypt.compare('…'`, `password = '…'`).
+
+### Changed
+
+- `SSO_DRY_RUN` is no longer read; `--apply` replaces it. Running a guarded script with `--apply` against production needs the owner's yes on the dry-run counts (`CLAUDE.md` section 5).
+- **Everyone with a local checkout: pull main and delete any local copies of the removed scripts.**
+
 ## [5.44.4] - 2026-12-02
 
 ### Security

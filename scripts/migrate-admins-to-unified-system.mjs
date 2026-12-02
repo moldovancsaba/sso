@@ -4,25 +4,25 @@
  * 
  * WHAT: Converts existing admin users from 'users' collection to unified system
  * WHY: Unify admin and public user systems using appPermissions for access control
- * HOW: For each admin user, create/link publicUser entry and add appPermissions
- * 
- * Usage: node scripts/migrate-admins-to-unified-system.mjs
+ * HOW: For each admin user, create/link publicUser entry and add appPermissions, through the
+ *      write guard: dry run by default; --apply asks for the database name, then inserts.
+ *      Existing records are never modified.
+ *
+ *   node scripts/migrate-admins-to-unified-system.mjs            # dry run
+ *   node scripts/migrate-admins-to-unified-system.mjs --apply    # write
  */
 
-import dotenv from 'dotenv'
-import { getDb } from '../lib/db.mjs'
-import { randomUUID } from 'crypto'
-
-// Load environment variables
-dotenv.config()
+import { randomUUID } from 'node:crypto'
+import { openWriteGuard, runGuarded, GuardError } from './lib/writeGuard.mjs'
+import { isMain } from './lib/scriptCli.mjs'
 
 const ADMIN_CLIENT_ID = 'sso-admin-dashboard'
 
-async function migrateAdmins() {
+export async function migrateAdmins({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
   console.log('🔄 Migrating admin users to unified system...\n')
-  
+  const guard = await openWriteGuard({ script: 'migrate-admins-to-unified-system', argv, ...guardOptions })
   try {
-    const db = await getDb()
+    const db = guard.db
     const usersCollection = db.collection('users')
     const publicUsersCollection = db.collection('publicUsers')
     const appPermissionsCollection = db.collection('appPermissions')
@@ -32,9 +32,7 @@ async function migrateAdmins() {
     // WHY: Cannot create permissions without the client
     const adminClient = await oauthClientsCollection.findOne({ client_id: ADMIN_CLIENT_ID })
     if (!adminClient) {
-      console.error('❌ SSO Admin OAuth client not found!')
-      console.error('Run: node scripts/bootstrap-admin-client.mjs first')
-      process.exit(1)
+      throw new GuardError('SSO Admin OAuth client not found; run node scripts/bootstrap-admin-client.mjs first', 1, 'not_found')
     }
     
     console.log('✅ SSO Admin OAuth client found\n')
@@ -44,7 +42,7 @@ async function migrateAdmins() {
     
     if (adminUsers.length === 0) {
       console.log('ℹ️  No admin users found in users collection')
-      process.exit(0)
+      return null
     }
     
     console.log(`📊 Found ${adminUsers.length} admin users to migrate\n`)
@@ -58,6 +56,10 @@ async function migrateAdmins() {
     }
     
     const now = new Date().toISOString()
+    // WHAT: Users planned for insert in this run, so a second admin record with the same
+    //       e-mail links to it instead of planning a duplicate.
+    const plannedUsers = new Map()
+    const plannedPermissions = new Set()
     
     // WHAT: Process each admin user
     for (const adminUser of adminUsers) {
@@ -65,8 +67,8 @@ async function migrateAdmins() {
       
       try {
         // WHAT: Check if user already exists in publicUsers
-        let publicUser = await publicUsersCollection.findOne({ 
-          email: adminUser.email.toLowerCase() 
+        let publicUser = plannedUsers.get(adminUser.email.toLowerCase()) || await publicUsersCollection.findOne({
+          email: adminUser.email.toLowerCase()
         })
         
         if (publicUser) {
@@ -91,8 +93,9 @@ async function migrateAdmins() {
             loginCount: 0,
           }
           
-          await publicUsersCollection.insertOne(publicUser)
-          console.log('   ✓ Created new publicUser entry')
+          await guard.insertOne('publicUsers', publicUser)
+          plannedUsers.set(publicUser.email, publicUser)
+          console.log('   ✓ publicUser entry planned')
           results.created++
         }
         
@@ -102,7 +105,7 @@ async function migrateAdmins() {
           clientId: ADMIN_CLIENT_ID,
         })
         
-        if (existingPermission) {
+        if (existingPermission || plannedPermissions.has(publicUser.id)) {
           console.log('   ✓ Permission already exists')
           results.skipped++
           continue
@@ -122,8 +125,9 @@ async function migrateAdmins() {
           revokedBy: null,
         }
         
-        await appPermissionsCollection.insertOne(permission)
-        console.log(`   ✓ Granted ${adminUser.role} permission for SSO Admin`)
+        await guard.insertOne('appPermissions', permission)
+        plannedPermissions.add(publicUser.id)
+        console.log(`   ✓ ${adminUser.role} permission for SSO Admin planned`)
         results.permissions_added++
         
       } catch (error) {
@@ -139,29 +143,24 @@ async function migrateAdmins() {
     console.log('\n' + '='.repeat(60))
     console.log('📋 Migration Summary')
     console.log('='.repeat(60))
+    if (results.errors.length > 0) {
+      results.errors.forEach((err) => console.log(`   - ${err.email}: ${err.error}`))
+      throw new GuardError(`${results.errors.length} admin user(s) could not be planned; nothing written`, 1, 'plan_failed')
+    }
+    const report = await guard.apply()
+    console.log(`Mode: ${report.mode}`)
     console.log(`✅ New publicUsers created:     ${results.created}`)
     console.log(`🔗 Existing publicUsers linked: ${results.linked}`)
     console.log(`🔑 Permissions added:           ${results.permissions_added}`)
     console.log(`⏭️  Skipped (already migrated): ${results.skipped}`)
-    
-    if (results.errors.length > 0) {
-      console.log(`\n❌ Errors (${results.errors.length}):`)
-      results.errors.forEach(err => {
-        console.log(`   - ${err.email}: ${err.error}`)
-      })
-    }
-    
-    console.log('\n✅ Migration completed!')
+
     console.log('\nℹ️  Note: Old users collection is preserved for backward compatibility')
-    console.log('ℹ️  Admin sessions will be handled by publicSessions after code deployment')
-    
-  } catch (error) {
-    console.error('\n❌ Migration failed:', error.message)
-    console.error(error.stack)
-    process.exit(1)
+    return report
+  } finally {
+    await guard.close()
   }
-  
-  process.exit(0)
 }
 
-migrateAdmins()
+if (isMain(import.meta.url)) {
+  runGuarded(() => migrateAdmins())
+}

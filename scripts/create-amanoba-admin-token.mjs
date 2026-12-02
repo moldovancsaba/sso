@@ -1,146 +1,73 @@
 #!/usr/bin/env node
 /**
  * scripts/create-amanoba-admin-token.mjs
- * WHAT: Creates admin API token for Amanoba quiz automation
- * WHY: Quiz-item QA automation needs admin access to GET /api/admin/questions
+ * WHAT: Creates (or reuses) an automation user, grants it admin on the Amanoba OAuth client,
+ *       and issues a one-year access token for Amanoba quiz automation.
+ * WHY: Quiz-item QA automation needs admin access to GET /api/admin/questions. To be retired by
+ *      a machine client (audit plan P1-26); until then it runs through the write guard.
+ * HOW: Through the write guard: dry run by default (plans the user and permission writes and
+ *      mints nothing); --apply asks for the database name, writes with a backup, verifies, and
+ *      only then mints the token. The automation identity and the client are arguments.
+ *
+ *   node scripts/create-amanoba-admin-token.mjs --email=<automation e-mail> --client=<client name or id>            # dry run
+ *   node scripts/create-amanoba-admin-token.mjs --email=<automation e-mail> --client=<client name or id> --apply    # write + token
  */
-import dotenv from 'dotenv'
-import { getDb } from '../lib/db.mjs'
+import { randomUUID } from 'node:crypto'
+import { openWriteGuard, runGuarded, GuardError } from './lib/writeGuard.mjs'
+import { argValue, isMain, loadLocalEnv, planUpsert, requireArg, requireEmail } from './lib/scriptCli.mjs'
 import { generateAccessToken } from '../lib/oauth/tokens.mjs'
 
-dotenv.config({ path: '.env.local' })
+const USAGE = 'usage: node scripts/create-amanoba-admin-token.mjs --email=<automation e-mail> --client=<client name or id> [--name="<display name>"] [--apply]'
 
-// Configuration
-const AUTOMATION_USER = {
-  email: 'quiz-automation@amanoba.com',
-  name: 'Quiz Item QA Automation',
-  role: 'admin'
-}
+export async function createAmanobaAdminToken({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const email = requireEmail(argValue(argv, 'email'), USAGE)
+  const clientRef = requireArg(argValue(argv, 'client'), USAGE)
+  const name = argValue(argv, 'name') || 'Quiz Item QA Automation'
 
-const AMANOBA_CLIENT_ID = 'amanoba-quiz-automation' // You'll need the actual client ID
+  const guard = await openWriteGuard({ script: 'create-amanoba-admin-token', argv, ...guardOptions })
+  try {
+    loadLocalEnv() // token signing keys
+    const client = await guard.db.collection('oauthClients').findOne({ $or: [{ client_id: clientRef }, { name: clientRef }] })
+    if (!client) throw new GuardError(`OAuth client not found: ${clientRef} (register it with scripts/register-amanoba-client.mjs)`, 1, 'not_found')
+    console.log(`client ${client.name} (${client.client_id})`)
 
-async function main() {
-  console.log('🤖 Creating admin API token for Amanoba quiz automation...\n')
-  
-  const db = await getDb()
-  
-  // Step 1: Find or create automation user
-  console.log('1. Setting up automation user...')
-  let user = await db.collection('publicUsers').findOne({ 
-    email: AUTOMATION_USER.email 
-  })
-  
-  if (!user) {
-    console.log('   Creating new automation user...')
     const now = new Date().toISOString()
-    user = {
-      id: crypto.randomUUID(),
-      email: AUTOMATION_USER.email,
-      name: AUTOMATION_USER.name,
-      role: AUTOMATION_USER.role,
-      status: 'active',
-      emailVerified: true,
-      createdAt: now,
-      updatedAt: now,
+    let user = await guard.db.collection('publicUsers').findOne({ email })
+    if (user) {
+      console.log(`existing user ${user.id}`)
+    } else {
+      user = { id: randomUUID(), email, name, role: 'admin', status: 'active', emailVerified: true, createdAt: now, updatedAt: now }
+      await guard.insertOne('publicUsers', user)
     }
-    await db.collection('publicUsers').insertOne(user)
-    console.log('   ✅ Created automation user:', user.id)
-  } else {
-    console.log('   ✅ Found existing user:', user.id)
+
+    await planUpsert(guard, {
+      collection: 'appPermissions',
+      filter: { userId: user.id, clientId: client.client_id },
+      set: { appName: client.name, hasAccess: true, role: 'admin', status: 'approved', grantedAt: now, grantedBy: 'automation-script', updatedAt: now },
+      insert: { userId: user.id, clientId: client.client_id },
+    })
+
+    const report = await guard.apply()
+    if (report.mode !== 'apply') {
+      console.log('No token minted in a dry run.')
+      return report
+    }
+
+    const tokenResult = await generateAccessToken({
+      userId: user.id,
+      clientId: client.client_id,
+      scope: 'openid profile email admin manage_permissions',
+      expiresIn: 365 * 24 * 60 * 60, // 1 year
+    })
+    console.log(`User ${user.email} (${user.id}); token jti ${tokenResult.jti}, expires ${tokenResult.expiresAt}`)
+    console.log('Access token (store it as SSO_QUIZ_ITEM_ADMIN_TOKEN in the automation environment; it is shown once):')
+    console.log(tokenResult.token)
+    return report
+  } finally {
+    await guard.close()
   }
-  
-  // Step 2: Find Amanoba OAuth client
-  console.log('\n2. Finding Amanoba OAuth client...')
-  const client = await db.collection('oauthClients').findOne({ 
-    name: 'amanoba' 
-  })
-  
-  if (!client) {
-    console.error('   ❌ Amanoba OAuth client not found!')
-    console.log('   You need to create an OAuth client for Amanoba first.')
-    console.log('   Run: node scripts/register-amanoba-client.mjs')
-    process.exit(1)
-  }
-  
-  console.log('   ✅ Found Amanoba client:', client.client_id)
-  
-  // Step 3: Grant admin permissions to Amanoba
-  console.log('\n3. Granting admin permissions...')
-  const now = new Date().toISOString()
-  
-  await db.collection('appPermissions').updateOne(
-    { userId: user.id, clientId: client.client_id },
-    {
-      $set: {
-        userId: user.id,
-        clientId: client.client_id,
-        appName: 'amanoba',
-        hasAccess: true,
-        role: 'admin',
-        status: 'approved',
-        grantedAt: now,
-        grantedBy: 'automation-script',
-        updatedAt: now,
-      }
-    },
-    { upsert: true }
-  )
-  
-  console.log('   ✅ Granted admin access to Amanoba')
-  
-  // Step 4: Generate long-lived access token
-  console.log('\n4. Generating access token...')
-  
-  const tokenResult = await generateAccessToken({
-    userId: user.id,
-    clientId: client.client_id,
-    scope: 'openid profile email admin manage_permissions',
-    expiresIn: 365 * 24 * 60 * 60, // 1 year
-  })
-  
-  const accessToken = tokenResult.token
-  
-  console.log('   ✅ Generated access token')
-  
-  // Step 5: Display results
-  console.log('\n' + '='.repeat(60))
-  console.log('🎉 ADMIN API TOKEN CREATED SUCCESSFULLY')
-  console.log('='.repeat(60))
-  console.log()
-  console.log('User Details:')
-  console.log(`  Email: ${user.email}`)
-  console.log(`  ID: ${user.id}`)
-  console.log(`  Role: ${user.role}`)
-  console.log()
-  console.log('Access Token:')
-  console.log(`  ${accessToken}`)
-  console.log()
-  console.log('Token Details:')
-  console.log(`  JTI: ${tokenResult.jti}`)
-  console.log(`  Expires: ${tokenResult.expiresAt}`)
-  console.log()
-  console.log('Environment Variable:')
-  console.log(`  export QUIZ_ITEM_ADMIN_TOKEN="${accessToken}"`)
-  console.log()
-  console.log('Vercel Environment Variable:')
-  console.log(`  QUIZ_ITEM_ADMIN_TOKEN = ${accessToken}`)
-  console.log()
-  console.log('Usage in API calls:')
-  console.log(`  curl -H "Authorization: Bearer ${accessToken}" \\`)
-  console.log(`    https://amanoba.com/api/admin/questions`)
-  console.log()
-  console.log('Next Steps:')
-  console.log('1. Add the token to your local environment')
-  console.log('2. Add the token to Vercel environment variables')
-  console.log('3. Test the token against https://amanoba.com/api/admin/questions')
-  console.log('4. Run your quiz automation: cli.ts loop:run --items 1')
-  console.log()
-  
-  process.exit(0)
 }
 
-main().catch((err) => {
-  console.error('❌ Error:', err.message)
-  console.error(err.stack)
-  process.exit(1)
-})
+if (isMain(import.meta.url)) {
+  runGuarded(() => createAmanobaAdminToken())
+}

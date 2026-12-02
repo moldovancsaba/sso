@@ -26,20 +26,20 @@ npm run test-connection
 npm run sync:version
 ```
 
-Operational commands in active use:
+Operational commands in active use (write scripts are a dry run unless `--apply`; see `AGENTS.md`):
 
 ```bash
-NEW_ADMIN_TOKEN=<32-hex-token> node scripts/bootstrap-admin.mjs
+SSO_NEW_ADMIN_TOKEN=<32-hex-token> node scripts/bootstrap-admin.mjs --email=<admin e-mail>
 node scripts/bootstrap-admin-client.mjs
 node scripts/migrate-admins-to-unified-system.mjs
-NEW_MAGIC_EMAIL=<email> node scripts/generate-magic-link.mjs
+SSO_NEW_MAGIC_EMAIL=<email> node scripts/generate-magic-link.mjs
 node scripts/check-user.mjs <email>
 node scripts/grant-admin-access.mjs <email> [admin|super-admin]
-EMAIL=<email> node scripts/grant-admin-permission.mjs
-node scripts/grant-app-access.mjs <userEmail> [clientId] [role]
+SSO_EMAIL=<email> node scripts/grant-admin-permission.mjs
+node scripts/grant-app-access.mjs <userEmail> <clientId> [role]
 node scripts/verify-oauth-client.mjs <client_id>
 node scripts/verify-client-secret.mjs <client_id> <plaintext_secret>
-DRY_RUN=true node scripts/merge-duplicate-accounts.mjs
+node scripts/merge-duplicate-accounts.mjs
 ```
 
 ## Current Runtime Model

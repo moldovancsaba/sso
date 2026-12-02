@@ -33,17 +33,18 @@
  * the file. If it is lost, rotate with scripts/regenerate-client-secret.mjs rather than
  * re-registering.
  *
- *   node scripts/register-openclaw-worker-client.mjs
+ * Runs through the write guard: a dry run unless --apply; --apply shows the target host and
+ * database and asks for the database name before registering.
+ *
+ *   node scripts/register-openclaw-worker-client.mjs            # dry run
+ *   node scripts/register-openclaw-worker-client.mjs --apply    # register
  */
 
 import { writeFileSync, chmodSync } from 'fs'
-import { config } from 'dotenv'
+import { openWriteGuard, runGuarded, GuardError } from './lib/writeGuard.mjs'
+import { isMain, loadLocalEnv } from './lib/scriptCli.mjs'
 import { registerClient, getClient } from '../lib/oauth/clients.mjs'
 import { SCOPE_DEFINITIONS } from '../lib/oauth/scopes.mjs'
-
-config({ path: '.env.production.local' })
-config({ path: '.env.local' })
-config()
 
 const CLIENT_NAME = 'openclaw-worker'
 // Both applications OpenClaw writes to. A client may HOLD scopes for several resources;
@@ -57,11 +58,17 @@ const SCOPES = [
 ]
 const SECRET_OUT = (process.env.SSO_SECRET_OUT ?? process.env.SECRET_OUT) || '.openclaw-worker-client-secret.local'
 
-async function main() {
-  if (!(process.env.SSO_MONGODB_URI ?? process.env.MONGODB_URI)) {
-    console.error('MONGODB_URI is not set.')
-    process.exit(1)
+export async function main({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const guard = await openWriteGuard({ script: 'register-openclaw-worker-client', argv, ...guardOptions })
+  try {
+    return await register(guard)
+  } finally {
+    await guard.close()
   }
+}
+
+async function register(guard) {
+  loadLocalEnv()
 
   // WHAT: Refuse to run against a build that predates these scopes.
   // WHY: allowed_scopes is not validated against SCOPE_DEFINITIONS at registration time, so
@@ -70,16 +77,13 @@ async function main() {
   //      obtain a token.
   const unknown = SCOPES.filter((s) => !SCOPE_DEFINITIONS[s])
   if (unknown.length > 0) {
-    console.error(`Scope(s) not registered in lib/oauth/scopes.mjs on this checkout: ${unknown.join(', ')}`)
-    console.error('Update to 5.34.0 or later before running this script.')
-    process.exit(1)
+    throw new GuardError(`Scope(s) not registered in lib/oauth/scopes.mjs on this checkout: ${unknown.join(', ')}. ` + 'Update to 5.34.0 or later before running this script.', 1, 'unknown_scope')
   }
 
   // WHAT: Refuse to create a second registration for the same caller.
   // WHY: Duplicate clients mean two live secrets for one service, and revoking one would
   //      leave the other working - a silent gap when withdrawing access.
-  const { getDb } = await import('../lib/db.mjs')
-  const db = await getDb()
+  const db = guard.db
   const existing = await db.collection('oauthClients').findOne({ name: CLIENT_NAME })
 
   if (existing) {
@@ -88,7 +92,7 @@ async function main() {
     console.log('Scopes:', (existing.allowed_scopes || []).join(', ') || 'none')
     console.log('\nNothing created. To rotate its secret use scripts/regenerate-client-secret.mjs;')
     console.log('to adjust its grants use scripts/enable-m2m-clients.mjs.')
-    process.exit(0)
+    return null
   }
 
   // WHAT: Every client record needs an owning admin user.
@@ -97,9 +101,11 @@ async function main() {
   const owner = await db.collection('users').findOne({
     role: { $in: ['admin', 'super-admin', 'superadmin'] },
   })
-  if (!owner) {
-    console.error('No admin user found in SSO to own this client. Create one first.')
-    process.exit(1)
+  if (!owner) throw new GuardError('No admin user found in SSO to own this client. Create one first.', 1, 'not_found')
+
+  if (guard.dryRun) {
+    console.log(`oauthClients: would register '${CLIENT_NAME}' (grants: client_credentials; scopes: ${SCOPES.join(', ')}; owner ${owner.id}); the secret would go to ${SECRET_OUT}`)
+    return guard.apply()
   }
 
   const { client, client_secret } = await registerClient({
@@ -138,9 +144,6 @@ async function main() {
   console.log('\nverified in database:', !!check && check.status === 'active')
 }
 
-main()
-  .then(() => process.exit(0))
-  .catch((error) => {
-    console.error('Failed:', error.message)
-    process.exit(1)
-  })
+if (isMain(import.meta.url)) {
+  runGuarded(() => main())
+}

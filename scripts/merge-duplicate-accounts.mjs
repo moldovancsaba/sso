@@ -1,267 +1,77 @@
 #!/usr/bin/env node
 /**
  * scripts/merge-duplicate-accounts.mjs - Merge duplicate public user accounts
- * 
- * WHAT: One-time migration script to merge duplicate accounts with same email
- * WHY: Before account linking was implemented, users could create multiple accounts
- *      with the same email (one via email+password, one via Facebook, one via Google)
- * HOW: Finds duplicates by email, merges social providers, keeps oldest account
- * 
- * Usage:
- *   DRY_RUN=true node scripts/merge-duplicate-accounts.mjs  # Preview only
- *   node scripts/merge-duplicate-accounts.mjs               # Actually merge
+ *
+ * WHAT: For every e-mail address with more than one public account: keeps the oldest account,
+ *       copies the duplicates' social providers (and a password hash, if the kept account has
+ *       none) onto it, moves the duplicates' sessions, authorization codes and tokens to it, and
+ *       disables the duplicates with a merge marker ({ status: 'disabled', mergedInto, mergedAt }).
+ * WHY: Before account linking existed, one person could end up with several accounts (password,
+ *      Google, Facebook). The old version deleted the duplicates outright; now nothing is
+ *      deleted, a disabled account cannot sign in, and a run can be undone from its backup.
+ *      App permissions are not moved here; merge-duplicate-users.mjs does that.
+ * HOW: Through the write guard: dry run by default; --apply asks for the database name, backs up
+ *      the touched fields, writes field-scoped $set only, then verifies.
+ *
+ *   node scripts/merge-duplicate-accounts.mjs                 # dry run
+ *   node scripts/merge-duplicate-accounts.mjs --apply         # write
+ *   node scripts/restore-write-backup.mjs --restore=<backup.ejson>   # undo (dry run first)
  */
 
-import { getDb } from '../lib/db.mjs'
-import logger from '../lib/logger.mjs'
+import { openWriteGuard, runGuarded } from './lib/writeGuard.mjs'
+import { isMain } from './lib/scriptCli.mjs'
+import { findDuplicateGroups } from './merge-duplicate-users.mjs'
 
-// WHAT: Check if running in dry-run mode (preview only, no changes)
-// WHY: Allow admin to review changes before applying them
-const DRY_RUN = (process.env.SSO_DRY_RUN ?? process.env.DRY_RUN) === 'true'
+const MOVED_COLLECTIONS = ['publicSessions', 'authorizationCodes', 'accessTokens', 'refreshTokens']
 
-/**
- * WHAT: Find all accounts that have duplicate emails
- * WHY: Need to identify which accounts to merge
- * @returns {Array<{email: string, count: number, accounts: Array}>}
- */
-async function findDuplicateAccounts(db) {
-  logger.info('Searching for duplicate accounts...')
-  
-  // WHAT: Aggregate to find emails with multiple accounts
-  const duplicates = await db.collection('publicUsers').aggregate([
-    {
-      $group: {
-        _id: '$email',
-        count: { $sum: 1 },
-        accounts: { $push: '$$ROOT' }
-      }
-    },
-    {
-      $match: {
-        count: { $gt: 1 }
-      }
-    },
-    {
-      $sort: { count: -1 }
-    }
-  ]).toArray()
-  
-  return duplicates.map(dup => ({
-    email: dup._id,
-    count: dup.count,
-    accounts: dup.accounts
-  }))
-}
-
-/**
- * WHAT: Merge duplicate accounts for a single email
- * WHY: Consolidate all login methods into one account
- * @param {Object} db - MongoDB database instance
- * @param {string} email - Email address to merge accounts for
- * @param {Array} accounts - List of accounts with this email
- * @returns {Object} - Merge result summary
- */
-async function mergeAccountsForEmail(db, email, accounts) {
-  logger.info(`Merging ${accounts.length} accounts for ${email}`)
-  
-  // WHAT: Sort accounts by createdAt to keep the oldest
-  // WHY: Oldest account is likely the "primary" account
-  accounts.sort((a, b) => {
-    const aDate = a.createdAt ? new Date(a.createdAt) : new Date(0)
-    const bDate = b.createdAt ? new Date(b.createdAt) : new Date(0)
-    return aDate - bDate
-  })
-  
-  const primaryAccount = accounts[0]
-  const duplicateAccounts = accounts.slice(1)
-  
-  logger.info(`Primary account: ${primaryAccount.id} (created ${primaryAccount.createdAt})`)
-  
-  // WHAT: Collect all social providers from all accounts
-  // WHY: Need to preserve all login methods
-  const mergedSocialProviders = { ...(primaryAccount.socialProviders || {}) }
-  const duplicateIds = []
-  
-  for (const duplicate of duplicateAccounts) {
-    logger.info(`  Merging duplicate: ${duplicate.id} (created ${duplicate.createdAt})`)
-    duplicateIds.push(duplicate.id)
-    
-    // WHAT: Merge social providers
-    if (duplicate.socialProviders) {
-      for (const [provider, data] of Object.entries(duplicate.socialProviders)) {
-        if (!mergedSocialProviders[provider]) {
-          mergedSocialProviders[provider] = data
-          logger.info(`    + Adding ${provider} provider`)
-        }
-      }
-    }
-    
-    // WHAT: Copy passwordHash if primary doesn't have one but duplicate does
-    if (!primaryAccount.passwordHash && duplicate.passwordHash) {
-      logger.info(`    + Copying passwordHash from duplicate`)
-      if (!DRY_RUN) {
-        await db.collection('publicUsers').updateOne(
-          { _id: primaryAccount._id },
-          { $set: { passwordHash: duplicate.passwordHash } }
-        )
-      }
-    }
-  }
-  
-  // WHAT: Update primary account with merged social providers
-  if (!DRY_RUN) {
-    await db.collection('publicUsers').updateOne(
-      { _id: primaryAccount._id },
-      { 
-        $set: { 
-          socialProviders: mergedSocialProviders,
-          updatedAt: new Date().toISOString()
-        }
-      }
-    )
-  }
-  
-  // WHAT: Transfer sessions from duplicates to primary
-  for (const duplicateId of duplicateIds) {
-    const sessionCount = await db.collection('publicSessions').countDocuments({ userId: duplicateId })
-    if (sessionCount > 0) {
-      logger.info(`  Transferring ${sessionCount} sessions from ${duplicateId}`)
-      if (!DRY_RUN) {
-        await db.collection('publicSessions').updateMany(
-          { userId: duplicateId },
-          { $set: { userId: primaryAccount.id } }
-        )
-      }
-    }
-  }
-  
-  // WHAT: Transfer OAuth authorizations from duplicates to primary
-  for (const duplicateId of duplicateIds) {
-    const authCount = await db.collection('authorizationCodes').countDocuments({ userId: duplicateId })
-    if (authCount > 0) {
-      logger.info(`  Transferring ${authCount} authorization codes from ${duplicateId}`)
-      if (!DRY_RUN) {
-        await db.collection('authorizationCodes').updateMany(
-          { userId: duplicateId },
-          { $set: { userId: primaryAccount.id } }
-        )
-      }
-    }
-    
-    const tokenCount = await db.collection('accessTokens').countDocuments({ userId: duplicateId })
-    if (tokenCount > 0) {
-      logger.info(`  Transferring ${tokenCount} access tokens from ${duplicateId}`)
-      if (!DRY_RUN) {
-        await db.collection('accessTokens').updateMany(
-          { userId: duplicateId },
-          { $set: { userId: primaryAccount.id } }
-        )
-      }
-    }
-    
-    const refreshCount = await db.collection('refreshTokens').countDocuments({ userId: duplicateId })
-    if (refreshCount > 0) {
-      logger.info(`  Transferring ${refreshCount} refresh tokens from ${duplicateId}`)
-      if (!DRY_RUN) {
-        await db.collection('refreshTokens').updateMany(
-          { userId: duplicateId },
-          { $set: { userId: primaryAccount.id } }
-        )
-      }
-    }
-  }
-  
-  // WHAT: Delete duplicate accounts
-  if (!DRY_RUN) {
-    for (const duplicate of duplicateAccounts) {
-      logger.info(`  Deleting duplicate account: ${duplicate.id}`)
-      await db.collection('publicUsers').deleteOne({ _id: duplicate._id })
-    }
-  }
-  
-  return {
-    email,
-    primaryAccountId: primaryAccount.id,
-    mergedCount: duplicateAccounts.length,
-    mergedAccountIds: duplicateIds,
-    loginMethods: Object.keys(mergedSocialProviders).concat(primaryAccount.passwordHash ? ['password'] : [])
-  }
-}
-
-/**
- * WHAT: Main migration function
- * WHY: Entry point for the script
- */
-async function main() {
+export async function mergeDuplicateAccounts({ argv = process.argv.slice(2), guardOptions = {}, now = () => new Date() } = {}) {
+  const print = guardOptions.io?.print ?? ((line) => console.log(line))
+  const guard = await openWriteGuard({ script: 'merge-duplicate-accounts', argv, ...guardOptions })
   try {
-    logger.info('=== Merge Duplicate Accounts Migration ===')
-    logger.info(`Mode: ${DRY_RUN ? 'DRY RUN (preview only)' : 'LIVE (will make changes)'}`)
-    
-    // WHAT: Connect to database
-    const db = await getDb()
-    
-    // WHAT: Find all duplicate accounts
-    const duplicates = await findDuplicateAccounts(db)
-    
-    if (duplicates.length === 0) {
-      logger.info('✅ No duplicate accounts found!')
-      process.exit(0)
+    const users = await guard.db.collection('publicUsers').find({ mergedInto: { $exists: false } }).toArray()
+    const groups = findDuplicateGroups(users)
+    if (groups.length === 0) {
+      print('No duplicate accounts found; nothing to do.')
+      return await guard.apply()
     }
-    
-    logger.info(`Found ${duplicates.length} email addresses with duplicate accounts`)
-    
-    // WHAT: Show summary
-    let totalAccounts = 0
-    for (const dup of duplicates) {
-      totalAccounts += dup.count
-      logger.info(`  ${dup.email}: ${dup.count} accounts`)
+    print(`${groups.length} e-mail address(es) with duplicate accounts`)
+    const stamp = now().toISOString()
+
+    for (const { email, keep: primary, duplicates } of groups) {
+      const dupIds = duplicates.map((d) => d.id)
+      print(`${email}: keep ${primary.id}; disable ${dupIds.join(', ')}`)
+
+      // WHAT: One plan for the kept account, so its fields are written and verified together.
+      const mergedSocialProviders = { ...(primary.socialProviders || {}) }
+      let passwordHash = null
+      for (const duplicate of duplicates) {
+        for (const [provider, data] of Object.entries(duplicate.socialProviders || {})) {
+          if (!mergedSocialProviders[provider]) mergedSocialProviders[provider] = data
+        }
+        if (!primary.passwordHash && !passwordHash && duplicate.passwordHash) passwordHash = duplicate.passwordHash
+      }
+      const set = { socialProviders: mergedSocialProviders, updatedAt: stamp }
+      if (passwordHash) set.passwordHash = passwordHash
+      await guard.plan({ collection: 'publicUsers', filter: { _id: primary._id }, update: { $set: set } })
+
+      for (const collection of MOVED_COLLECTIONS) {
+        if ((await guard.db.collection(collection).countDocuments({ userId: { $in: dupIds } })) === 0) continue
+        await guard.plan({ collection, filter: { userId: { $in: dupIds } }, update: { $set: { userId: primary.id } } })
+      }
+
+      await guard.plan({
+        collection: 'publicUsers',
+        filter: { id: { $in: dupIds }, mergedInto: { $exists: false } },
+        update: { $set: { status: 'disabled', mergedInto: primary.id, mergedAt: stamp } },
+      })
     }
-    
-    logger.info(`Total accounts to merge: ${totalAccounts}`)
-    logger.info(`Will keep: ${duplicates.length} primary accounts`)
-    logger.info(`Will delete: ${totalAccounts - duplicates.length} duplicate accounts`)
-    
-    if (DRY_RUN) {
-      logger.info('')
-      logger.info('This is a DRY RUN - no changes will be made')
-      logger.info('Run without DRY_RUN=true to apply changes')
-      logger.info('')
-    }
-    
-    // WHAT: Process each email's duplicates
-    const results = []
-    for (const dup of duplicates) {
-      const result = await mergeAccountsForEmail(db, dup.email, dup.accounts)
-      results.push(result)
-    }
-    
-    // WHAT: Print summary
-    logger.info('')
-    logger.info('=== Migration Summary ===')
-    for (const result of results) {
-      logger.info(`${result.email}:`)
-      logger.info(`  Primary account: ${result.primaryAccountId}`)
-      logger.info(`  Merged ${result.mergedCount} duplicate(s)`)
-      logger.info(`  Login methods: ${result.loginMethods.join(', ')}`)
-    }
-    
-    logger.info('')
-    if (DRY_RUN) {
-      logger.info('✅ Dry run complete - no changes made')
-      logger.info('Run without DRY_RUN=true to apply changes')
-    } else {
-      logger.info('✅ Migration complete!')
-    }
-    
-    process.exit(0)
-  } catch (error) {
-    logger.error('Migration failed', {
-      error: error.message,
-      stack: error.stack
-    })
-    process.exit(1)
+
+    return await guard.apply()
+  } finally {
+    await guard.close()
   }
 }
 
-// Run the script
-main()
+if (isMain(import.meta.url)) {
+  runGuarded(() => mergeDuplicateAccounts())
+}
