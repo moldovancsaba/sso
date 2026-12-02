@@ -46,7 +46,10 @@ export default function ApiErrors() {
           <Text size="sm">Standard password-login failure.</Text>
 
           <Title mb="xs" mt="lg" order={3}><code>401 Password not set</code></Title>
-          <Text size="sm">The account exists but only has social login methods linked.</Text>
+          <Text size="sm">The account exists but only has social login methods linked. The user signs in with that provider, or uses Forgot password to set a password; registration never adds a password to an existing account.</Text>
+
+          <Title mb="xs" mt="lg" order={3}><code>409 account_exists</code></Title>
+          <Text size="sm">Returned by <code>POST /api/public/register</code> for any e-mail that already has an account, whatever its login methods. No session is created and the account is not changed.</Text>
 
           <Title mb="xs" mt="lg" order={3}><code>403 Please verify your email address before logging in</code></Title>
           <Text size="sm">The public user exists but email verification is not complete.</Text>

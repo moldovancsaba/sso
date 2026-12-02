@@ -26,12 +26,11 @@ Regardless of which login method a user chooses, if they use the same email addr
 1. User logs in with Facebook using email `user@example.com`
 2. Account is created with Facebook provider only
 3. User later tries to register with email+password using the same email
-4. System **adds password** to existing Facebook account instead of rejecting
-5. User can now login with either Facebook or email+password
+4. Registration **refuses**: it answers one generic `409 account_exists` and changes nothing (since 5.44.2, security-embargo issue 1). Registration never writes to an existing account, because it cannot prove the caller owns it.
+5. To add a password, the user signs in with Facebook, or uses **Forgot password**, which proves ownership of the e-mail inbox through a single-use link.
 
 **What the user sees:**
-- Registration form shows success message: "Password added to your account successfully. You can now login with email+password or your social account."
-- Account dashboard shows both Facebook and Email+Password as linked methods
+- Registration form shows: "An account with this e-mail already exists. Sign in, or use Forgot password to set a password.", with "Sign in" and "Forgot password" links
 
 ### Scenario 2: Social Login After Registration
 
@@ -66,7 +65,7 @@ Regardless of which login method a user chooses, if they use the same email addr
 3. System detects password is not set and provides helpful guidance
 
 **What the user sees:**
-- Error message: "This account was created with Google. Please login with Google, or register a password using the registration form."
+- Error message: "This account was created with Google. Please login with Google, or use Forgot password to set a password."
 - Clear indication of which login methods are available
 
 ---
@@ -94,12 +93,6 @@ Centralized account linking logic with the following functions:
 - Returns boolean
 - Used in login validation
 
-**`addPasswordToAccount(userId, password)`**
-- Adds password to existing social-only account
-- Hashes password with bcrypt
-- Updates user record with passwordHash
-- Enables account linking during registration
-
 **`linkLoginMethod(user, provider, providerData)`**
 - Links social provider to existing account
 - Merges provider data into socialProviders object
@@ -111,24 +104,21 @@ Centralized account linking logic with the following functions:
 - Returns all linked methods and account details
 - Useful for debugging and admin tools
 
-#### 2. Enhanced Registration (`pages/api/public/register.js`)
+#### 2. Registration creates accounts only (`pages/api/public/register.js`)
 
-**New behavior:**
-- Checks if email already exists with `findUserByEmail()`
-- If user has password → Returns 409 error "Account already exists"
-- If user has social-only → Adds password with `addPasswordToAccount()`
-- Returns success with `isAccountLinking: true` flag
+**Behavior (since 5.44.2):**
+- Checks if the e-mail already exists with `findUserByEmail()`
+- Existing e-mail, whatever its login methods → `409` with one generic body, no write and no session:
 
-**Response format:**
 ```json
 {
-  "success": true,
-  "message": "Password added to your account successfully...",
-  "isAccountLinking": true,
-  "loginMethods": ["facebook", "password"],
-  "user": { ... }
+  "error": "account_exists",
+  "message": "An account with this e-mail already exists. Sign in, or use Forgot password to set a password."
 }
 ```
+
+- New e-mail → `201` with `{ success, message, user }` and a session cookie
+- The former "add a password to a social-only account" branch (`addPasswordToAccount`) is removed: it let anyone who knew a social-only user's e-mail attach a password and sign in as that user.
 
 #### 3. Enhanced Login (`pages/api/public/login.js`)
 
@@ -141,7 +131,7 @@ Centralized account linking logic with the following functions:
 ```json
 {
   "error": "Password not set",
-  "message": "This account was created with Facebook. Please login with Facebook, or register a password using the registration form.",
+  "message": "This account was created with Facebook. Please login with Facebook, or use Forgot password to set a password.",
   "availableLoginMethods": ["facebook"]
 }
 ```
@@ -291,10 +281,8 @@ The script is **idempotent** — safe to run multiple times. If no duplicates ar
 2. Check account dashboard — should show Facebook as linked
 3. Go to registration page
 4. Register with `test1@example.com` and a password
-5. Should see success message about password being added
-6. Logout
-7. Login with email+password — should succeed
-8. Check account dashboard — should show both Facebook and Email+Password
+5. Should see the generic "account already exists" message; the account is unchanged
+6. Use Forgot password to set a password through the e-mailed link
 
 ### Scenario 2: Email+Password → Social
 
@@ -327,7 +315,7 @@ The script is **idempotent** — safe to run multiple times. If no duplicates ar
 1. Register with email+password using `test5@example.com`
 2. Logout
 3. Try to register again with `test5@example.com`
-4. Should see error: "An account with this email already exists. Please login instead."
+4. Should see the generic message: "An account with this e-mail already exists. Sign in, or use Forgot password to set a password."
 
 ---
 
@@ -337,17 +325,9 @@ The script is **idempotent** — safe to run multiple times. If no duplicates ar
 
 #### `POST /api/public/register`
 
-**New behavior:**
-- Adds password to social-only accounts instead of rejecting
-- Returns `isAccountLinking: true` and `loginMethods` in response
-
-**New response fields:**
-```json
-{
-  "isAccountLinking": true,
-  "loginMethods": ["facebook", "password"]
-}
-```
+**Behavior since 5.44.2:**
+- Creates new accounts only. Any existing e-mail answers `409 {"error": "account_exists", "message": ...}` with no write and no session.
+- The former `isAccountLinking` and `loginMethods` response fields are removed.
 
 #### `POST /api/public/login`
 
@@ -372,16 +352,10 @@ For new public-account UIs, prefer `GET /api/public/session`.
 
 ### Registration Events
 
-**Social account → Email+Password:**
-```javascript
-{
-  event: 'account_linking_success',
-  userId: 'uuid',
-  email: 'user@example.com',
-  isAccountLinking: true,
-  loginMethods: ['facebook', 'password']
-}
-```
+Registration logs carry the user id only, never the e-mail:
+- `sso_register_created` {userId}
+- `sso_register_existing_email` {userId}; a spike means someone is probing e-mails
+- `sso_register_error` {errorName}
 
 ### Login Events
 

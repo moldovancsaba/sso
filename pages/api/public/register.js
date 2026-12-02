@@ -1,15 +1,52 @@
 // WHAT: Public user registration API endpoint
 // WHY: Enable users to create accounts on the SSO service
 // Strategic: This is the entry point for new users to join the SSO system
-// Enhanced: Supports adding password to existing social accounts (account linking)
+//
+// Security (security-embargo issue 1): registration creates NEW accounts only. It used to
+// attach a password to any existing account that had none (Google, Facebook or magic-link
+// accounts) and then sign the caller in, which let anyone who knew such a user's e-mail
+// become that user in every client app. An existing e-mail now gets one generic 409,
+// whatever login methods the account has, with no write and no session.
 
 import { createPublicUser } from '../../../lib/publicUsers.mjs'
-import { createPublicSession, setPublicSessionCookie } from '../../../lib/publicSessions.mjs'
+import { createPublicSession, setPublicSessionCookie, getSessionRequestMetadata } from '../../../lib/publicSessions.mjs'
 import { runCors } from '../../../lib/cors.mjs'
 import logger from '../../../lib/logger.mjs'
-import { findUserByEmail, addPasswordToAccount, getUserLoginMethods } from '../../../lib/accountLinking.mjs'
+import { findUserByEmail } from '../../../lib/accountLinking.mjs'
 import { loginRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
+
+export const ACCOUNT_EXISTS = Object.freeze({
+  error: 'account_exists',
+  message: 'An account with this e-mail already exists. Sign in, or use Forgot password to set a password.',
+})
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/**
+ * validateRegistration
+ * WHAT: Field checks for the register body; returns a 400 body or null.
+ * WHY: Non-string JSON values (numbers, objects) used to reach `.length` / `.trim()` and
+ *      answer 500; they are a client error.
+ */
+function validateRegistration({ email, password, name }) {
+  if (!email || !password || !name) {
+    return { error: 'Missing required fields', message: 'Email, password, and name are required' }
+  }
+  if (typeof email !== 'string' || typeof password !== 'string' || typeof name !== 'string') {
+    return { error: 'Invalid input', message: 'Email, password, and name must be text' }
+  }
+  if (!EMAIL_RE.test(email.trim())) {
+    return { error: 'Invalid email', message: 'Please provide a valid email address' }
+  }
+  if (password.length < 8) {
+    return { error: 'Password too weak', message: 'Password must be at least 8 characters long' }
+  }
+  if (name.trim().length < 2) {
+    return { error: 'Invalid name', message: 'Name must be at least 2 characters long' }
+  }
+  return null
+}
 
 export default async function handler(req, res) {
   // WHAT: Enable CORS for cross-domain requests
@@ -24,116 +61,41 @@ export default async function handler(req, res) {
   if (res.writableEnded) return
 
   try {
-    const { email, password, name } = req.body
-    
-    // WHAT: Validate required fields
-    if (!email || !password || !name) {
-      return res.status(400).json({
-        error: 'Missing required fields',
-        message: 'Email, password, and name are required',
-      })
+    const { email, password, name } = req.body ?? {}
+
+    const invalid = validateRegistration({ email, password, name })
+    if (invalid) return res.status(400).json(invalid)
+
+    const normalizedEmail = email.trim().toLowerCase()
+
+    // WHAT: An existing e-mail never changes the existing account.
+    // WHY: Proof of ownership is never asked here, so this route may only create.
+    const existing = await findUserByEmail(normalizedEmail)
+    if (existing) {
+      logger.info('register existing email', { event: 'sso_register_existing_email', userId: existing.id || null })
+      return res.status(409).json(ACCOUNT_EXISTS)
     }
-    
-    // WHAT: Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({
-        error: 'Invalid email',
-        message: 'Please provide a valid email address',
-      })
-    }
-    
-    // WHAT: Validate password strength (minimum 8 characters)
-    if (password.length < 8) {
-      return res.status(400).json({
-        error: 'Password too weak',
-        message: 'Password must be at least 8 characters long',
-      })
-    }
-    
-    // WHAT: Validate name length
-    if (name.trim().length < 2) {
-      return res.status(400).json({
-        error: 'Invalid name',
-        message: 'Name must be at least 2 characters long',
-      })
-    }
-    
-    // WHAT: Check if user already exists (account linking flow)
-    // WHY: Allow adding password to existing social accounts instead of rejecting
-    const existingUser = await findUserByEmail(email)
-    
+
     let user
-    let isAccountLinking = false
-    
-    if (existingUser) {
-      // WHAT: User exists - check if they have password or only social login
-      const loginMethods = getUserLoginMethods(existingUser)
-      
-      if (loginMethods.includes('password')) {
-        // WHAT: User already has password - they should login instead
-        // WHY: Prevent duplicate accounts and guide user to correct action
-        logger.warn('Registration attempted for existing email+password account', {
-          email: email.toLowerCase(),
-          existingMethods: loginMethods,
-        })
-        
-        return res.status(409).json({
-          error: 'Account already exists',
-          message: 'An account with this email already exists. Please login instead.',
-          loginMethods: loginMethods,
-        })
+    try {
+      user = await createPublicUser({ email: normalizedEmail, password, name })
+    } catch (err) {
+      // WHAT: Race: another request created the same e-mail between lookup and insert.
+      if (/already exists/i.test(err?.message || '')) {
+        logger.info('register existing email', { event: 'sso_register_existing_email', userId: null, race: true })
+        return res.status(409).json(ACCOUNT_EXISTS)
       }
-      
-      // WHAT: User has social login only - add password to existing account
-      // WHY: Enable account linking - same person can use multiple login methods
-      logger.info('Adding password to existing social account', {
-        userId: existingUser.id,
-        email: existingUser.email,
-        existingMethods: loginMethods,
-      })
-      
-      // WHAT: Add password to existing social account
-      await addPasswordToAccount(existingUser.id, password)
-      
-      // WHAT: Fetch updated user
-      user = await findUserByEmail(email)
-      isAccountLinking = true
-      
-      logger.info('Password successfully added to social account', {
-        userId: user.id,
-        email: user.email,
-        newMethods: getUserLoginMethods(user),
-      })
-    } else {
-      // WHAT: New user - create account normally
-      user = await createPublicUser({ email, password, name })
+      throw err
     }
-    
-    // WHAT: Create session and set cookie
-    const token = await createPublicSession(user.id, {
-      ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-      userAgent: req.headers['user-agent'],
-    })
-    
+
+    const token = await createPublicSession(user.id, getSessionRequestMetadata(req))
     setPublicSessionCookie(res, token)
-    
-    logger.info(isAccountLinking ? 'Account linking successful' : 'User registration successful', {
-      userId: user.id,
-      email: user.email,
-      isAccountLinking,
-      loginMethods: getUserLoginMethods(user),
-      ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-    })
-    
-    // WHAT: Return success with user data (no password)
-    return res.status(isAccountLinking ? 200 : 201).json({
+
+    logger.info('register created', { event: 'sso_register_created', userId: user.id })
+
+    return res.status(201).json({
       success: true,
-      message: isAccountLinking 
-        ? 'Password added to your account successfully. You can now login with email+password or your social account.'
-        : 'Registration successful',
-      isAccountLinking,
-      loginMethods: getUserLoginMethods(user),
+      message: 'Registration successful',
       user: {
         id: user.id,
         email: user.email,
@@ -143,25 +105,7 @@ export default async function handler(req, res) {
       },
     })
   } catch (err) {
-    logger.error('Registration error', { error: err.message, stack: err.stack })
-    
-    // WHAT: Handle duplicate email error
-    if (err.message.includes('already exists')) {
-      return res.status(409).json({
-        error: 'Email already registered',
-        message: 'An account with this email already exists. Please login instead.',
-      })
-    }
-    
-    // WHAT: Handle password strength error
-    if (err.message.includes('Password must be at least')) {
-      return res.status(400).json({
-        error: 'Weak password',
-        message: err.message,
-      })
-    }
-    
-    // WHAT: Generic error response
+    logger.error('register error', { event: 'sso_register_error', errorName: err?.name || 'Error' })
     return res.status(500).json({
       error: 'Registration failed',
       message: 'An error occurred during registration. Please try again.',

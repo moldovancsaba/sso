@@ -82,8 +82,6 @@ export default function ApiResponses() {
             {`{
   "success": true,
   "message": "Registration successful",
-  "isAccountLinking": false,
-  "loginMethods": ["password"],
   "user": {
     "id": "user-uuid",
     "email": "user@example.com",
@@ -93,7 +91,7 @@ export default function ApiResponses() {
   }
 }`}
           </Code>
-          <Text size="sm">If the email already belongs to a social-only account, the endpoint can return a successful password-linking response instead of creating a new record.</Text>
+          <Text size="sm">Returned with status <code>201</code> for a new e-mail. Registration only creates accounts: an e-mail that already exists, whatever its login methods, answers <code>409</code> with <code>{'{"error": "account_exists", "message": "An account with this e-mail already exists. Sign in, or use Forgot password to set a password."}'}</code>, sets no session and changes nothing.</Text>
         </Box>
 
         <Box>
