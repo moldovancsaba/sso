@@ -35,6 +35,21 @@ deprecation dates behind it.
 
 ## Verified Operational Commands
 
+### Guarded database writes (`scripts/lib/writeGuard.mjs`)
+
+Scripts built on the write guard are a dry run by default. `--apply` prints the target host and
+database and asks for the database name to be typed (or `--confirm-db=<name>` when stdin is not a
+terminal), writes an EJSON backup (mode 600, `/Users/Shared/Projects/_backups/`, override with
+`SSO_BACKUP_DIR`) before the first write, allows field-scoped `$set` / `$unset` only, and verifies
+every touched document afterwards. Exit codes: 0 ok, 1 refused or verify mismatch, 2 usage, 3
+target unreachable. Running one with `--apply` against production needs the owner's yes on the
+dry-run counts first.
+
+- End every public session created before a time (once, after the session-token log exposure): `node scripts/revoke-sessions-before.mjs --before=<ISO Ready time of the fix deployment>` (dry run), then add `--apply`. Undo: `node scripts/revoke-sessions-before.mjs --restore=<backup.ejson> --apply`.
+- Undo any guarded run from its backup: `node scripts/restore-write-backup.mjs --restore=<backup.ejson>` (dry run), then add `--apply`.
+
+### Other scripts
+
 - Bootstrap the legacy admin user: `SSO_NEW_ADMIN_TOKEN=<32-hex-token> node scripts/bootstrap-admin.mjs`
 - Bootstrap the internal admin OAuth client: `node scripts/bootstrap-admin-client.mjs`
 - Migrate legacy admin users into the unified permission system: `node scripts/migrate-admins-to-unified-system.mjs`
