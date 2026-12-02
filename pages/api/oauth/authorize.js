@@ -22,6 +22,7 @@ import { getAuthenticatedUser } from '../../../lib/unifiedAuth.mjs'
 import { validateAuthorizationRequest, checkInternalClientAccess } from '../../../lib/oauth/authorizationValidation.mjs'
 import { getInitiatingOrigin, resolveRedirectUriForOrigin } from '../../../lib/oauth/redirectOrigin.mjs'
 import { createAuthorizationCode } from '../../../lib/oauth/codes.mjs'
+import { createAuthorizationRequest } from '../../../lib/oauth/authorizationRequests.mjs'
 import { getDb } from '../../../lib/db.mjs'
 import logger from '../../../lib/logger.mjs'
 import { runCors } from '../../../lib/cors.mjs'
@@ -295,24 +296,31 @@ export default async function handler(req, res) {
         scope: finalScope,
       })
 
-      const authRequest = {
-        response_type,
-        client_id,
+      // WHAT: Store the validated request on the server, bound to this user, for 10 minutes,
+      //       and send the browser to the consent page with only its id.
+      // WHY: The consent page used to receive the whole request as an unsigned blob it decoded
+      //      and trusted (app name, logo, redirect_uri); it now reads and decides this record
+      //      only (security-embargo issue 3). redirect_uri is the validated, possibly
+      //      origin-re-pointed value; nonce and PKCE values travel with the record.
+      const stored = await createAuthorizationRequest({
+        user_id: user.id,
+        client_id: client.client_id,
         redirect_uri,
         scope: finalScope,
         state,
-        nonce, // Include nonce in consent request
+        nonce,
         code_challenge,
         code_challenge_method,
-        client_name: client.name,
-        client_homepage: client.homepage_uri,
-        client_logo: client.logo_uri,
-      }
+      })
 
-      const encodedRequest = Buffer.from(JSON.stringify(authRequest)).toString('base64url')
-      const consentUrl = `/oauth/consent?request=${encodedRequest}`
+      logger.info('authorization request stored', {
+        event: 'sso_authz_request_stored',
+        client_id: client.client_id,
+        scope_count: finalScope.split(' ').filter(Boolean).length,
+        has_nonce: typeof nonce === 'string' && nonce.length > 0,
+      })
 
-      return res.redirect(302, consentUrl)
+      return res.redirect(302, `/oauth/consent?request_id=${encodeURIComponent(stored.id)}`)
     }
 
     // User has already consented - generate authorization code
