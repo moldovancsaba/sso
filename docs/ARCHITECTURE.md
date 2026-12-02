@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.44.2
+Version: 5.44.3
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -236,6 +236,15 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - Google and Facebook login flows use a shared encoded callback state contract
 - Callback processing validates state parsing and CSRF binding before continuing login
 - Login initiation endpoints are simple `GET` handlers that should return a provider `302` immediately; if they time out in production, treat that as a broader API runtime failure before assuming a provider credential problem
+
+### Account status (disabled users)
+- One rule, in `lib/userStatus.mjs`: a public user is blocked exactly when `status === 'disabled'`. Users without a `status` field, and any other value, are not blocked (some creation paths never set `status`).
+- It is enforced at three choke points that every sign-in path passes through:
+  1. session creation: `createPublicSession` loads the user and throws `AccountDisabledError` (password, PIN, magic link, Google, Facebook, register and admin OAuth completion). JSON routes answer `403 {"error":"account_disabled"}`; redirect routes send the user to `/login?error=account_disabled` (keeping `oauth_request`). Password login answers 403 only after the password matched, so the status is not revealed without the password.
+  2. session read: `getPublicSessionFromRequest` treats a disabled user's session as no session, so `/api/oauth/authorize`, consent, admin checks and the account APIs see a signed-out user.
+  3. the token endpoint: both the `authorization_code` and the `refresh_token` grant answer `400 invalid_grant` ("The authorization grant is no longer valid") for a missing or disabled user.
+- `PATCH /api/admin/public-users/{id}` with `{status:"disabled"}` writes the status, then ends the user's sessions (field-scoped `$set` of `expiresAt`, `revokedAt`, `revokeReason`) and refresh tokens, and answers the two counts. An admin cannot disable their own account (`400 cannot_disable_self`). Re-enabling restores nothing; the user signs in again. Access tokens already issued stay valid until they expire (1 h).
+- Logs: `sso_session_refused_disabled` {userId}, `sso_grant_refused_user_state` {userId, clientId, grantType, reason}, `sso_user_disabled` {adminId, userId, revokedSessions, revokedRefreshTokens}; the disable is also written to the audit log as `user.disabled`.
 
 ### Public session cookies
 - Development: `SameSite=Lax`

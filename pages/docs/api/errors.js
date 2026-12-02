@@ -33,7 +33,7 @@ export default function ApiErrors() {
           <Text size="sm">Requested scope is not allowed for the client.</Text>
 
           <Title mb="xs" mt="lg" order={3}><code>invalid_grant</code></Title>
-          <Text size="sm">Expired, reused, or invalid authorization code or refresh token.</Text>
+          <Text size="sm">Expired, reused, or invalid authorization code or refresh token. Also returned, with <code>error_description</code> &quot;The authorization grant is no longer valid&quot;, when the user behind a code or refresh token is disabled or no longer exists.</Text>
 
           <Title mb="xs" mt="lg" order={3}><code>access_denied</code></Title>
           <Text size="sm">User denied the flow or the authorization request could not proceed.</Text>
@@ -53,6 +53,9 @@ export default function ApiErrors() {
 
           <Title mb="xs" mt="lg" order={3}><code>403 Please verify your email address before logging in</code></Title>
           <Text size="sm">The public user exists but email verification is not complete.</Text>
+
+          <Title mb="xs" mt="lg" order={3}><code>403 account_disabled</code></Title>
+          <Text size="sm">The account is disabled by an administrator. Password and PIN sign-in answer this only after the password matched; Google, Facebook and magic-link sign-in redirect to <code>/login?error=account_disabled</code>. A disabled user&apos;s existing session counts as no session.</Text>
 
           <Title mb="xs" mt="lg" order={3}><code>401 No active session found</code></Title>
           <Text size="sm">Returned by <code>GET /api/public/session</code> when the cookie is missing or invalid.</Text>

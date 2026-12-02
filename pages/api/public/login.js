@@ -16,6 +16,7 @@ import bcrypt from 'bcryptjs'
 import { getUserLoginMethods, canLoginWithPassword } from '../../../lib/accountLinking.mjs'
 import { loginRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
+import { isUserDisabled, isAccountDisabledError, accountDisabledBody } from '../../../lib/userStatus.mjs'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -105,6 +106,14 @@ export default async function handler(req, res) {
       return res.status(403).json({ 
         error: 'Please verify your email address before logging in'
       })
+    }
+
+    // WHAT: A disabled account gets no session (and no PIN e-mail).
+    // WHY: Answered only after the password matched, so the status is not revealed to
+    //      someone without the password (security-embargo issue 35).
+    if (isUserDisabled(user)) {
+      logger.warn('session refused', { event: 'sso_session_refused_disabled', userId: user.id || null })
+      return res.status(403).json(accountDisabledBody())
     }
 
     // WHAT: Increment login count and check if PIN should be triggered
@@ -200,6 +209,9 @@ export default async function handler(req, res) {
     })
 
   } catch (error) {
+    if (isAccountDisabledError(error)) {
+      return res.status(403).json(accountDisabledBody())
+    }
     logger.error('Public login error', {
       event: 'public_login_error',
       error: error.message,
