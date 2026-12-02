@@ -22,6 +22,7 @@ Security:
 - Always log security events with ISO 8601 UTC timestamps for auditability
 
 Backend (Stability):
+- Never memoise a rejected promise. The Mongo connect promise used to be cached forever, so one failed connect (an Atlas blip or a rotated password) kept a warm function answering 500 until Vercel recycled it. A rejection must clear the cache (issue 173).
 - Avoid import-time DB client instantiation in serverless environments; lazily create the Mongo client inside getDb() to prevent function cold-start crashes and "Empty reply from server".
 - Next.js Pages Router API trees must use one canonical slug name per dynamic path level. Mixing names such as `pages/api/admin/orgs/[id].js` and `pages/api/admin/orgs/[orgId]/...` can crash the production server runtime with `You cannot use different slug names for the same dynamic path`, even when `next build` succeeds.
 - When production OAuth endpoints time out before redirecting, do not assume the provider setup is the first problem. Verify unrelated lightweight API routes like `GET /api/auth/login` and `GET /api/public/session`; if they also hang, reproduce with local `next start` before debugging Google or Facebook settings.

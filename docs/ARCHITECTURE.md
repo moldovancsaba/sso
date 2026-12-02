@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.44.0
+Version: 5.44.1
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -223,6 +223,13 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 7. ID token returns identity claims; app-specific authorization remains a separate permission concern
 
 ## Security-Relevant Behavior
+
+### Database connection cache
+- `lib/db.mjs` creates one `MongoClient` per function instance, lazily on the first `getDb()` call, and shares the connect promise between concurrent callers (`globalThis.__ssoMongo`).
+- A failed connect is never memoised: the rejection clears the cache, closes the failed client and records the failure time. The next `getDb()` at least 1 s later makes a fresh attempt; a call inside that second throws `DbUnavailableError` (`code: 'db_unavailable'`, `retryAfterMs`) instead of starting another connect. After the database recovers, the instance serves normally without a redeploy.
+- Log events carry the host only, never the URI's user info: `sso_db_connected` {host, ms}, `sso_db_connect_failed` {host, errorName, ms}, `sso_db_unavailable_fastfail` {retryAfterMs} (sampled 1 in 20).
+- `pingDb({ timeoutMs })` returns `{ ok, latencyMs, error? }` within the timeout and never throws; it is the building block for a later health endpoint.
+
 
 ### Social callback state validation
 - Google and Facebook login flows use a shared encoded callback state contract

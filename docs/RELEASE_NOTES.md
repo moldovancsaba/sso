@@ -1,6 +1,16 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.0-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.1-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.44.1] — 2026-12-02T00:00:00.000Z
+
+Login keeps working after a short database interruption.
+
+### 🔁 Self-Healing Database Connection
+
+Before this release, one failed database connect left a running server instance failing every login, consent and token request until the hosting platform replaced it, which could take minutes to hours. A failed connect is now forgotten: the next request at least one second later connects again, and the instance recovers on its own as soon as the database is reachable. Logs name the database host only, never credentials.
+
+### 🛡️ Development Dependencies
 
 Security: Dependabot alerts 87, 94, 96 and 97 are fixed in the lockfile. `glob` 13.0.6 (used by Jest) is overridden to `^14.0.6`, `minimatch` 10.2.6 (under `test-exclude` and `@typescript-eslint/typescript-estree`) to `^11.0.8`, and `cross-spawn` is updated from 7.0.6 to 7.1.2 within its existing range. These are development and test tools only; nothing in the deployed app changed. The `minimatch` 3.1.5 used by ESLint is outside the alert ranges.
 

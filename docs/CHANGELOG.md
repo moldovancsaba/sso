@@ -9,7 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.44.1] - 2026-12-02
+
+### Fixed
+
+- **A failed database connect no longer sticks.** `lib/db.mjs` cached the MongoDB connect promise on `globalThis` and never cleared it, so after one failed connect (an Atlas blip, a DNS hiccup, a rotated password) every later request on that warm function re-threw the same error: login, consent, token and userinfo answered 500 for every app until Vercel recycled the instance. A rejected connect now clears the cache and closes the failed client; the next call at least 1 s later tries again, and a call inside that second fails fast with `DbUnavailableError` instead of starting a connect storm. Concurrent callers still share one attempt. Connect logs (`sso_db_connected`, `sso_db_connect_failed`) carry the host only. New `pingDb()` for a later health endpoint. (sso#173)
+
+### Documentation
+
 - Documentation review (2026-11-15): added the read-only Project 13 / issue review and manual owner movement journal. No authentication behavior, account data, scope policy or board state changed.
+
+### Security
+
+- Dependabot alerts 87, 94, 96 and 97 fixed in the lockfile (`glob`, `minimatch`, `cross-spawn`; development and test tools only).
 
 ## [5.44.0] - 2026-10-23
 
