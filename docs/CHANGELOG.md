@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.44.3] - 2026-12-02
+
+### Security
+
+- **Disabling a user now removes access (security-embargo issue 35).** The admin console could set a public user's `status` to `disabled`, but nothing read it: a disabled user kept signing in by every method, kept existing sessions and refreshed tokens for 30 days. One predicate, `isUserDisabled` (`status === 'disabled'`, users without a status are unaffected), in the new `lib/userStatus.mjs`, is now enforced at session creation (`createPublicSession`), session read (`getPublicSessionFromRequest`) and both user grants of the token endpoint (`invalid_grant`). The seven session-creating routes answer `403 account_disabled` (JSON) or redirect to `/login?error=account_disabled` (Google, Facebook, magic link); password login says so only after the password matched. Disabling through `PATCH /api/admin/public-users/{id}` ends the user's sessions and refresh tokens at once and answers both counts; an admin cannot disable themself. `findUserByUUID` returns `status`. `revokeAllUserSessions` now ends sessions with a field-scoped `$set` (`expiresAt`, `revokedAt`, `revokeReason`) instead of deleting them.
+- Before deploy, a read-only count of production `publicUsers` by status showed 156 `active` and no other value, so nobody loses access at deploy.
+
+### Changed
+
+- The login page shows "This account is disabled. Contact the service that invited you." for the 403 and for `?error=account_disabled`, as a focused alert. Other 403 answers (for example an unverified e-mail) now show their own message instead of always saying "disabled". The admin users page reports how many sessions and app sign-ins a disable ended.
+
+### Known limitations
+
+- Access tokens already issued stay valid until they expire (1 h). Values of `status` other than `disabled` are not blocked. Legacy `users` / `admin-session` accounts are not covered.
+
 ## [5.44.2] - 2026-12-02
 
 ### Security

@@ -16,6 +16,7 @@
 
 import { exchangeCodeForToken, getGoogleUserProfile, linkOrCreateUser } from '../../../../lib/google.mjs'
 import { createPublicSession, setPublicSessionCookie } from '../../../../lib/publicSessions.mjs'
+import { isAccountDisabledError, accountDisabledLoginPath } from '../../../../lib/userStatus.mjs'
 import { findUserByEmail } from '../../../../lib/users.mjs'
 import { createSession } from '../../../../lib/sessions.mjs'
 import { setAdminSessionCookie } from '../../../../lib/auth.mjs'
@@ -175,7 +176,14 @@ export default async function handler(req, res) {
       loginMethod: 'google',
     }
 
-    const sessionToken = await createPublicSession(user.id, metadata)
+    let sessionToken
+    try {
+      sessionToken = await createPublicSession(user.id, metadata)
+    } catch (sessionError) {
+      // WHAT: A disabled account is sent to the login page with the plain message.
+      if (isAccountDisabledError(sessionError)) return res.redirect(302, accountDisabledLoginPath(oauthRequest))
+      throw sessionError
+    }
 
     // WHAT: Set session cookie with Domain attribute for subdomain sharing
     // WHY: Enable SSO across *.doneisbetter.com

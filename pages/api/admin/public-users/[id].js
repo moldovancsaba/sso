@@ -8,6 +8,9 @@
 import { requireUnifiedAdmin } from '../../../../lib/auth.mjs'
 import { getDb } from '../../../../lib/db.mjs'
 import logger from '../../../../lib/logger.mjs'
+import { revokeAllUserSessions } from '../../../../lib/publicSessions.mjs'
+import { revokeUserRefreshTokens } from '../../../../lib/oauth/tokens.mjs'
+import { logAuditEvent, AuditAction } from '../../../../lib/auditLog.mjs'
 
 export default async function handler(req, res) {
   const { id } = req.query
@@ -34,6 +37,13 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Valid status required (active or disabled)' })
       }
 
+      // WHAT: An admin cannot disable their own account.
+      // WHY: Disabling ends the admin's own sessions at once; the last admin would lock
+      //      everyone out of the console.
+      if (status === 'disabled' && admin.id === id) {
+        return res.status(400).json({ error: 'cannot_disable_self', message: 'You cannot disable your own account.' })
+      }
+
       const result = await db.collection('publicUsers').findOneAndUpdate(
         { id },
         { 
@@ -55,6 +65,59 @@ export default async function handler(req, res) {
         userId: id,
         newStatus: status
       })
+
+      // WHAT: Disabling ends the user's sessions and refresh tokens at once.
+      // WHY: The status is written first; a session created in between is refused at
+      //      session read anyway. Re-enabling restores nothing: the user signs in again.
+      //      Idempotent, so an admin can retry after a partial failure.
+      if (status === 'disabled') {
+        let revokedSessions
+        let revokedRefreshTokens
+        try {
+          revokedSessions = await revokeAllUserSessions(id, 'account_disabled')
+          revokedRefreshTokens = await revokeUserRefreshTokens(id, null, 'account_disabled')
+        } catch (revokeError) {
+          logger.error('user disable revocation incomplete', {
+            event: 'sso_user_disable_revocation_failed',
+            adminId: admin.id,
+            userId: id,
+            errorName: revokeError?.name || 'Error',
+          })
+          return res.status(500).json({
+            error: 'revocation_incomplete',
+            message: 'Status saved, but sign-out failed; try again.',
+          })
+        }
+
+        logger.info('user disabled', {
+          event: 'sso_user_disabled',
+          adminId: admin.id,
+          userId: id,
+          revokedSessions,
+          revokedRefreshTokens,
+        })
+        try {
+          await logAuditEvent({
+            action: AuditAction.USER_DISABLED,
+            userId: admin.id,
+            userEmail: admin.email,
+            userRole: admin.role,
+            resource: 'public_user',
+            resourceId: id,
+            afterState: { status: 'disabled' },
+            metadata: { revokedSessions, revokedRefreshTokens },
+          })
+        } catch (auditError) {
+          logger.error('audit write failed', { event: 'sso_audit_write_failed', action: 'user.disabled', errorName: auditError?.name || 'Error' })
+        }
+
+        return res.status(200).json({
+          success: true,
+          message: 'User disabled',
+          revokedSessions,
+          revokedRefreshTokens,
+        })
+      }
 
       return res.status(200).json({
         success: true,
