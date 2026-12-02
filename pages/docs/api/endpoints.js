@@ -38,6 +38,13 @@ export default function ApiEndpoints() {
   &code_challenge_method=S256`}
           </Code>
           <Text size="sm">Optional parameters currently supported include <code>prompt</code>, <code>provider</code>, and <code>login_hint</code>.</Text>
+          <Text size="sm">
+            When the user has not yet agreed to your app&apos;s scopes, sso keeps the validated request on the
+            server for 10 minutes and shows its consent screen. After Allow, the user returns to your registered{' '}
+            <code>redirect_uri</code> with <code>code</code> and <code>state</code>; after Deny, with{' '}
+            <code>error=access_denied</code> and <code>state</code>. The <code>nonce</code> you sent is in the
+            ID token on every login, the first one after consent included.
+          </Text>
 
           <Title mb="xs" mt="lg" order={3}>POST /api/oauth/token</Title>
           <Text size="sm">Exchanges an authorization code or refresh token for new tokens.</Text>

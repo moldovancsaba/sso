@@ -1,6 +1,14 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.6-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.7-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.44.7] — 2026-12-02T00:00:00.000Z
+
+The "allow access" screen can no longer be faked.
+
+### ✅ Trustworthy Consent Screen
+
+The screen that asks "Allow this app to access your account?" used to take the app's name, logo and return address from the link itself, so a crafted link could show the wrong app or run code when "Deny" was pressed. The screen now shows only what the service has on record for the app, and the service decides where to send the user next. Apps that check the sign-in `nonce` no longer see a failed first sign-in after consent. Old consent links simply restart the sign-in.
 
 ## [v5.44.6] — 2026-12-02T00:00:00.000Z
 

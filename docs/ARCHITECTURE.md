@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.44.6
+Version: 5.44.7
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -219,7 +219,7 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 2. Server validates client and request shape
 3. User authenticates if needed
 4. Server checks or creates per-app permission state
-5. Approved users continue through consent and code issuance
+5. Approved users continue through consent and code issuance. Without a stored consent covering the scopes (or with `prompt=consent` / `select_account`), authorize stores the validated request in `authorizationRequests` and redirects to `/oauth/consent?request_id=<id>` (see "Consent from a stored request")
 6. Client exchanges code at `/api/oauth/token`
 7. ID token returns identity claims; app-specific authorization remains a separate permission concern
 
@@ -268,6 +268,15 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - Logs carry origins only, never paths, query strings, tokens or e-mails: `sso_redirect_blocked`, `sso_redirect_would_block`, `sso_redirect_policy_error`.
 - Content-Security-Policy: `middleware.js` creates a 128-bit nonce per request and passes it to `pages/_document.js` (`x-nonce`), which puts it on every Next.js and Mantine script. In log mode the existing policy stays enforced and the nonce policy (no `'unsafe-inline'` for scripts, `'strict-dynamic'`) is sent as `Content-Security-Policy-Report-Only` with reports to `POST /api/csp-report` (`sso_csp_report` {directive, blocked_origin}, body capped at 8 KB). In enforce mode the nonce policy is enforced. Known gap before enforcing: statically optimized pages are rendered at build time without a request and carry no nonce; the Report-Only reports show them.
 
+### Consent from a stored request
+- `/api/oauth/authorize` stores the validated request (`lib/oauth/authorizationRequests.mjs`): `{id, user_id, client_id, redirect_uri, scope, state, nonce, code_challenge, code_challenge_method, created_at, expires_at, consumed_at, decision}`. `id` is 32 random bytes in base64url; the record is bound to the signed-in user (`user.id`, admin or public), lives 10 minutes and holds no e-mail. `redirect_uri` is the exact-matched (and, for `preserve_initiating_origin` clients, re-pointed) value; `scope` is the final scope. The browser gets only `/oauth/consent?request_id=<id>`.
+- The consent page (`pages/oauth/consent.js`, GDS `AuthShell` + `StateBlock`) reads `GET /api/oauth/authorization-requests/{id}` (`200` view: client name, https-only logo and homepage from `oauthClients`, scopes with categories, the user's name, expiry, a same-origin switch-account restart path; `401 login_required`, `403 wrong_user`, `404 request_not_found` for unknown, expired or no-longer-active client, `409 request_used`) and posts only `{decision}` to `POST /api/oauth/authorization-requests/{id}/decision` (`validateRequestOrigin`; `400 invalid_request` for another decision; same `401/403/404/409`). Neither endpoint sends CORS headers.
+- The decision consumes the record atomically (`findOneAndUpdate` on `consumed_at: null`, user and expiry in the filter), so one decision wins and the other gets `409`; a miss is explained by a follow-up read. Deny returns the stored `redirect_uri` with `error=access_denied&state`. Approve re-runs `validateAuthorizationRequest` (`400 invalid_scope` / `invalid_client` / `unauthorized_client`) and `checkInternalClientAccess` (denied: the registered URI with `error=access_denied`), stores the consent with the validated client id and final scope (`lib/oauth/consents.mjs`), and mints the code with the stored `nonce` and PKCE values. **Nonce guarantee:** the ID token from a code minted after consent carries the original `nonce`, the same as for a returning user.
+- Second check: the stored `redirect_uri` goes through `evaluateRedirect` before any URL is returned (and before anything is written on approve); a refusal answers `400 invalid_request` and logs `sso_consent_redirect_refused`. The page navigates only to the `redirect_url` the server returned.
+- Old `?request=<blob>` links: the page's `getServerSideProps` (`lib/oauth/consentPage.mjs`) decodes the blob on the server, copies only `response_type, client_id, redirect_uri, scope, state, nonce, code_challenge, code_challenge_method` and answers `302 /api/oauth/authorize?…`, which validates everything again; over 8 KB or malformed answers a `400` "This link is not valid" page. Nothing from the blob is rendered. The login page's own `oauth_request` blob is unchanged; it re-enters authorize.
+- `POST /api/oauth/consent` (kept for cached pages) stores `approved:true` only for an active client and scopes that client may request (`400 invalid_client` / `invalid_scope`, `sso_consent_write_rejected`). `POST /api/oauth/authorize/approve` stays one more release for cached pages; it re-validates and passes `nonce`.
+- Logs (never e-mail, code, state or nonce values): `sso_authz_request_stored` {client_id, scope_count, has_nonce}, `sso_consent_decision` {client_id, decision, outcome: ok|invalid|expired|used|wrong_user}, `sso_consent_legacy_restart` {client_id_present}, `sso_consent_redirect_refused` {client_id, reason}, `sso_consent_write_rejected` {reason}.
+
 ### Public session cookies
 - Development: `SameSite=Lax`
 - Production cross-subdomain mode: `SameSite=None`, `Secure`, and `Domain=<configured cookie domain>`
@@ -286,7 +295,7 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 `lib/middleware/csrf.mjs` implements two independent CSRF mechanisms for two different contexts.
 
 **Origin/Referer allowlist** — the primary mechanism for cookie-authenticated admin and public-session routes:
-- `validateRequestOrigin(req)` runs inside `requireAdmin()` and `requireUnifiedAdmin()` (`lib/auth.mjs`), which gate the admin API routes, and is also called directly by cookie-authenticated public-session routes (e.g. `pages/api/public/account.js`, `pages/api/public/change-password.js`, `pages/api/public/logout.js`, `pages/api/public/profile.js`, `pages/api/oauth/consent.js`, `pages/api/resource-passwords/index.js`)
+- `validateRequestOrigin(req)` runs inside `requireAdmin()` and `requireUnifiedAdmin()` (`lib/auth.mjs`), which gate the admin API routes, and is also called directly by cookie-authenticated public-session routes (e.g. `pages/api/public/account.js`, `pages/api/public/change-password.js`, `pages/api/public/logout.js`, `pages/api/public/profile.js`, `pages/api/oauth/consent.js`, `pages/api/oauth/authorization-requests/[id]/decision.js`, `pages/api/resource-passwords/index.js`)
 - Safe methods (`GET`, `HEAD`, `OPTIONS`) always pass; other methods must present an `Origin` (or, failing that, `Referer`) header that matches a trusted-origin allowlist, or the request is rejected before session/auth logic runs
 - Requests with no `Origin`/`Referer` header at all are allowed through this check, since browsers always attach one of these headers on cross-origin state-changing requests; a request missing both has no ambient browser authority to forge
 - Trusted origins come from `getTrustedOrigins()`, seeded from the service's own canonical origin plus any explicitly configured additional origins
@@ -380,7 +389,10 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - Short-lived OAuth authorization codes pending exchange at `/api/oauth/token` (`lib/oauth/codes.mjs`)
 
 ### `userConsents`
-- Per-user, per-client OAuth consent grants recorded during the authorize flow (`pages/api/oauth/authorize.js`)
+- Per-user, per-client OAuth consent grants, written only with a validated client id and scope (`lib/oauth/consents.mjs`, from the consent decision and `POST /api/oauth/consent`); read by `pages/api/oauth/authorize.js`
+
+### `authorizationRequests`
+- Server-stored authorization requests waiting for the user's consent decision (`lib/oauth/authorizationRequests.mjs`): user-bound, single use, `expires_at` a BSON Date with a TTL index (`expireAfterSeconds: 0`), `{id:1}` unique; no e-mail
 
 ### `adminSessions`
 - Legacy admin session records (see Canonical Runtime Model, "Legacy session storage") (`lib/sessions.mjs`)

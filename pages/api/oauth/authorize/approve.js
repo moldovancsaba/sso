@@ -3,8 +3,10 @@
  * 
  * POST /api/oauth/authorize/approve - Generate authorization code after user consent
  * 
- * This endpoint is called by the consent UI after the user approves access.
- * It generates an authorization code that the client can exchange for tokens.
+ * Legacy: consent pages cached before the stored-request change post here. The current consent
+ * page decides through POST /api/oauth/authorization-requests/{id}/decision instead. This
+ * endpoint still re-validates everything and passes `nonce` through; it is removed in the next
+ * release (security-embargo issue 3).
  */
 
 import { getAuthenticatedUser } from '../../../../lib/unifiedAuth.mjs'
@@ -45,7 +47,7 @@ export default async function handler(req, res) {
     nonce, // OIDC nonce parameter
     code_challenge,
     code_challenge_method,
-  } = req.body
+  } = req.body || {}
 
   // WHAT: Validate required parameters (code_challenge is optional)
   // WHY: Confidential clients may not use PKCE if require_pkce is false

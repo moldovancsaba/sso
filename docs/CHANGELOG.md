@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.44.7] - 2026-12-02
+
+### Security
+
+- **Consent is decided from a server-stored authorization request (security-embargo issue 3).** `/api/oauth/authorize` sent the browser to `/oauth/consent?request=<unsigned base64 blob>`; the page showed the app name and logo from the blob, stored consent for whatever `client_id`/`scope` it posted, and on Deny navigated to the blob's `redirect_uri` unchecked, so a crafted link could show "Messmass wants access" for another client and run script on the sso origin. Authorize now stores the validated request in `authorizationRequests` (user-bound, single use, 10 minutes, TTL index on a BSON Date) and redirects to `/oauth/consent?request_id=<id>`. The page (rebuilt on GDS `AuthShell` and `StateBlock`) reads the display data from the client record (`GET /api/oauth/authorization-requests/{id}`) and sends only the decision (`POST /api/oauth/authorization-requests/{id}/decision`); the server re-validates, stores consent with the validated client and scope, mints the code with the stored `nonce` and PKCE values, and returns the redirect URL it built (Deny: `error=access_denied` to the registered URI). A second decision answers 409, another user 403.
+- **The ID token after first consent now carries the original `nonce`.**
+- `POST /api/oauth/consent` refuses an unknown or inactive client (`invalid_client`) and a scope the client may not request (`invalid_scope`).
+- Old `?request=` links restart through `/api/oauth/authorize` with only the OAuth parameters; nothing from the blob is rendered. `/api/oauth/authorize/approve` stays one more release for cached pages.
+
+### Known limitations
+
+- The redirect policy refuses `http://localhost` in production, so a consent decision for a client redirecting to localhost (registered on `cardmass` and `SSO Admin Dashboard` for local development) answers 400 against the production service.
+
 ## [5.44.6] - 2026-12-02
 
 ### Security

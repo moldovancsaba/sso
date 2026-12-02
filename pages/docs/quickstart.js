@@ -57,6 +57,12 @@ SSO_REDIRECT_URI=https://yourapp.com/auth/callback`}
   &code_challenge_method=S256`}
             </Code>
             <Text size="sm">Users can authenticate there with password, magic link, PIN, Google, or Facebook.</Text>
+            <Text size="sm">
+              On a first login the user also sees a consent screen. Allow returns <code>code</code> and{' '}
+              <code>state</code> to your registered <code>redirect_uri</code>; Deny returns{' '}
+              <code>error=access_denied</code> and <code>state</code>. The ID token always carries your{' '}
+              <code>nonce</code>.
+            </Text>
         </Box>
 
         <Box>
