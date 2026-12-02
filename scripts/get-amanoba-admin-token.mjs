@@ -17,8 +17,8 @@ async function main() {
   if (ADMIN_EMAIL === 'your-admin@email.com') {
     console.error('❌ Please set AMANOBA_ADMIN_EMAIL and AMANOBA_ADMIN_PASSWORD environment variables')
     console.log('Example:')
-    console.log('export AMANOBA_ADMIN_EMAIL="admin@amanoba.com"')
-    console.log('export AMANOBA_ADMIN_PASSWORD="your-password"')
+    console.log('export SSO_AMANOBA_ADMIN_EMAIL="admin@amanoba.com"')
+    console.log('export SSO_AMANOBA_ADMIN_PASSWORD=<the admin password>')
     process.exit(1)
   }
   

@@ -1,58 +1,55 @@
+#!/usr/bin/env node
 // scripts/upsert-admin-user.mjs
-// WHAT: Upserts an admin user with provided email, name, role, and password.
-// HOW: Reads configuration from environment (and .env.local). Idempotent via upsert.
-// SECURITY: Does not print secrets; requires password via env. Avoids storing plaintext in repo.
+// WHAT: Creates or updates a legacy admin user (users collection) with the given e-mail, name,
+//       role and password, through lib/users.mjs (the password is stored bcrypt-hashed there).
+// HOW: Opens the write guard first (target shown; a dry run unless --apply, and --apply asks for
+//      the database name). The e-mail is required; it used to default to a fixed account.
+// SECURITY: Never prints the password. Reads it from SSO_UPSERT_PASSWORD only.
+//
+//   SSO_UPSERT_EMAIL=<e-mail> SSO_UPSERT_PASSWORD=... node scripts/upsert-admin-user.mjs            # dry run
+//   SSO_UPSERT_EMAIL=<e-mail> SSO_UPSERT_PASSWORD=... node scripts/upsert-admin-user.mjs --apply    # write
+//   (optional: SSO_UPSERT_NAME, SSO_UPSERT_ROLE)
 
-import dotenv from 'dotenv'
-import { randomUUID } from 'crypto'
+import { openWriteGuard, runGuarded, GuardError } from './lib/writeGuard.mjs'
+import { isMain, loadLocalEnv, requireEmail } from './lib/scriptCli.mjs'
 import { getUsersCollection, findUserByEmail, createUser, ensureUserUuid, updateUserPassword, updateUser } from '../lib/users.mjs'
 
-// Load local env (ignored by git)
-dotenv.config({ path: '.env.local' })
-
-async function main() {
+export async function upsertAdminUser({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const guard = await openWriteGuard({ script: 'upsert-admin-user', argv, ...guardOptions })
   try {
-    const email = ((process.env.SSO_UPSERT_EMAIL ?? process.env.UPSERT_EMAIL) || 'nimdasuper@doneisbetter.com').trim().toLowerCase()
-    const name = ((process.env.SSO_UPSERT_NAME ?? process.env.UPSERT_NAME) || 'Nimda Super').toString().trim()
+    loadLocalEnv()
+    const email = requireEmail((process.env.SSO_UPSERT_EMAIL ?? process.env.UPSERT_EMAIL), 'usage: SSO_UPSERT_EMAIL=<e-mail> SSO_UPSERT_PASSWORD=... node scripts/upsert-admin-user.mjs [--apply]')
+    const name = ((process.env.SSO_UPSERT_NAME ?? process.env.UPSERT_NAME) || email.split('@')[0]).toString().trim()
     const requestedRole = ((process.env.SSO_UPSERT_ROLE ?? process.env.UPSERT_ROLE) || 'admin').toString().trim().toLowerCase()
     const role = requestedRole === 'super-admin' ? 'admin' : requestedRole
-    const password = ((process.env.SSO_UPSERT_PASSWORD ?? process.env.UPSERT_PASSWORD) || '').toString().trim()
+    const secret = ((process.env.SSO_UPSERT_PASSWORD ?? process.env.UPSERT_PASSWORD) || '').toString().trim()
+    if (!secret) throw new GuardError('set SSO_UPSERT_PASSWORD (it is never printed)', 2, 'usage')
 
-    if (!email || !email.includes('@')) {
-      console.error('ERR: UPSERT_EMAIL must be a valid email (default nimdasuper@doneisbetter.com)')
-      process.exit(2)
+    if (guard.dryRun) {
+      const existing = await guard.db.collection('users').findOne({ email })
+      console.log(existing
+        ? `users: would update ${email} (id ${existing.id || existing._id}): password, name, role=${role}`
+        : `users: would create ${email} (name ${name}, role ${role})`)
+      return await guard.apply()
     }
-    if (!password) {
-      console.error('ERR: Set UPSERT_PASSWORD in your environment (will not be printed).')
-      process.exit(3)
-    }
 
-    // Ensure collection and indexes exist
-    await getUsersCollection()
-
+    await getUsersCollection() // ensures the collection's indexes
     let user = await findUserByEmail(email)
     if (!user) {
-      // Create new user
-      user = await createUser({ email, name, role, password })
-      user = await ensureUserUuid(user)
-      // Do not print secrets
+      user = await ensureUserUuid(await createUser({ email, name, role, password: secret }))
       console.log(JSON.stringify({ status: 'CREATED', email: user.email, id: user.id, role: user.role }, null, 2))
-      process.exit(0)
+      return user
     }
-
-    // Ensure UUID id exists
     user = await ensureUserUuid(user)
-
-    // Apply updates
-    await updateUserPassword(user.id || user._id?.toString(), password)
+    await updateUserPassword(user.id || user._id?.toString(), secret)
     const updated = await updateUser(user.id || user._id?.toString(), { name, role })
-
     console.log(JSON.stringify({ status: 'UPDATED', email: updated.email, id: updated.id || updated._id?.toString(), role: updated.role }, null, 2))
-    process.exit(0)
-  } catch (err) {
-    console.error('ERR: Upsert admin user failed:', err?.message || err)
-    process.exit(1)
+    return updated
+  } finally {
+    await guard.close()
   }
 }
 
-main()
+if (isMain(import.meta.url)) {
+  runGuarded(() => upsertAdminUser())
+}

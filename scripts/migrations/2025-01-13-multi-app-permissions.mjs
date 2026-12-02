@@ -2,158 +2,75 @@
 
 /**
  * scripts/migrations/2025-01-13-multi-app-permissions.mjs
- * 
+ *
  * WHAT: Historical migration that introduced the multi-app permission architecture
- * WHY: Captured the original setup of SSO superadmin flags and launchmass migration state
- * HOW: 
- *   1. Add isSsoSuperadmin field to publicUsers
- *   2. Set designated SSO superadmins
- *   3. Add appName to OAuth clients
- *   4. Migrate existing launchmass users to appPermissions collection
+ * WHY: Captured the original setup of SSO superadmin flags and app names on OAuth clients
+ * HOW: Through the write guard (dry run by default; --apply asks for the database name, backs up
+ *      the touched fields, writes, and verifies):
+ *   1. isSsoSuperadmin: false on publicUsers without the field, true on the named accounts
+ *   2. appName on the named OAuth clients, null on the rest without the field
+ *   3. the isSsoSuperadmin index
+ * The accounts and the client-to-app mapping are arguments; they used to be hardcoded. The
+ * appPermissions and appAccessLogs indexes are created by lib/appPermissions.mjs and
+ * lib/appAccessLogs.mjs at runtime (this migration used to insert a dummy access-log entry to
+ * trigger that; it no longer does).
+ *
+ *   node scripts/migrations/2025-01-13-multi-app-permissions.mjs \
+ *     --superadmin=<e-mail> [--superadmin=<e-mail> ...] [--app=<client_id>:<app name> ...] [--apply]
  */
 
-import 'dotenv/config'
-import { getDb } from '../../lib/db.mjs'
-import logger from '../../lib/logger.mjs'
+import { openWriteGuard, runGuarded, GuardError } from '../lib/writeGuard.mjs'
+import { argValues, ensureIndex, isMain } from '../lib/scriptCli.mjs'
 
-// WHAT: Configuration for the original SSO superadmin bootstrap
-// WHY: Preserved here for historical migration reproducibility
-const SSO_SUPERADMINS = [
-  'moldovancsaba@gmail.com',
-  'sso@doneisbetter.com',
-]
+export async function migrate({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const superadmins = argValues(argv, 'superadmin').map((e) => e.trim().toLowerCase()).filter(Boolean)
+  const apps = argValues(argv, 'app').map((pair) => {
+    const i = pair.lastIndexOf(':')
+    if (i <= 0 || i === pair.length - 1) throw new GuardError(`--app expects <client_id>:<app name>, got ${pair}`, 2, 'usage')
+    return [pair.slice(0, i), pair.slice(i + 1)]
+  })
+  if (superadmins.length === 0 && apps.length === 0) {
+    throw new GuardError('usage: --superadmin=<e-mail> [...] and/or --app=<client_id>:<app name> [...] [--apply]', 2, 'usage')
+  }
 
-// WHAT: OAuth client to app name mapping
-// WHY: Enables display of app names in admin UI
-const APP_NAME_MAPPING = {
-  '6e85956d-5d80-4dcc-afe0-6f53e5c58316': 'launchmass', // Production launchmass client
-}
-
-async function migrate() {
-  console.log('🔄 Starting multi-app permissions migration...\n')
-  
+  const guard = await openWriteGuard({ script: 'migration-2025-01-13-multi-app-permissions', argv, ...guardOptions })
   try {
-    const db = await getDb()
-    
-    // ========================================
-    // Step 1: Add isSsoSuperadmin to publicUsers
-    // ========================================
-    console.log('📝 Step 1: Adding isSsoSuperadmin field to publicUsers...')
-    const usersCol = db.collection('publicUsers')
-    
-    // WHAT: Set isSsoSuperadmin to false for all users by default
-    // WHY: Explicit default prevents undefined behavior
-    const usersUpdateResult = await usersCol.updateMany(
-      { isSsoSuperadmin: { $exists: false } },
-      { $set: { isSsoSuperadmin: false } }
-    )
-    console.log(`   ✅ Updated ${usersUpdateResult.modifiedCount} users with default isSsoSuperadmin: false`)
-    
-    // WHAT: Set designated SSO superadmin flags
-    // WHY: This historical migration encoded the original bootstrap list
-    for (const email of SSO_SUPERADMINS) {
-      const result = await usersCol.updateOne(
-        { email: email.toLowerCase() },
-        { $set: { isSsoSuperadmin: true, updatedAt: new Date().toISOString() } }
-      )
-      
-      if (result.matchedCount > 0) {
-        console.log(`   ✅ Set isSsoSuperadmin=true for ${email}`)
-      } else {
-        console.log(`   ⚠️  User ${email} not found - will be set when they register`)
-      }
+    const now = new Date().toISOString()
+
+    // Step 1. The two plans never touch the same document (a document in two plans of one run
+    // would fail the guard's verify).
+    await guard.plan({
+      collection: 'publicUsers',
+      filter: { isSsoSuperadmin: { $exists: false }, email: { $nin: superadmins } },
+      update: { $set: { isSsoSuperadmin: false } },
+    })
+    if (superadmins.length > 0) {
+      await guard.plan({
+        collection: 'publicUsers',
+        filter: { email: { $in: superadmins } },
+        update: { $set: { isSsoSuperadmin: true, updatedAt: now } },
+      })
     }
-    
-    // WHAT: Create index on isSsoSuperadmin for efficient historical queries
-    // WHY: Older admin flows filtered these flagged records directly
-    await usersCol.createIndex({ isSsoSuperadmin: 1 })
-    console.log('   ✅ Created index on isSsoSuperadmin\n')
-    
-    // ========================================
-    // Step 2: Add appName to OAuth clients
-    // ========================================
-    console.log('📝 Step 2: Adding appName to OAuth clients...')
-    const clientsCol = db.collection('oauthClients')
-    
-    // WHAT: Add appName field to known clients
-    // WHY: UI displays app names instead of UUIDs
-    for (const [clientId, appName] of Object.entries(APP_NAME_MAPPING)) {
-      const result = await clientsCol.updateOne(
-        { client_id: clientId },
-        { $set: { appName, updatedAt: new Date().toISOString() } }
-      )
-      
-      if (result.matchedCount > 0) {
-        console.log(`   ✅ Set appName="${appName}" for client ${clientId}`)
-      } else {
-        console.log(`   ⚠️  Client ${clientId} not found`)
-      }
+
+    // Step 2.
+    for (const [clientId, appName] of apps) {
+      await guard.plan({ collection: 'oauthClients', filter: { client_id: clientId }, update: { $set: { appName, updatedAt: now } } })
     }
-    
-    // WHAT: Set appName to null for clients without mapping
-    // WHY: Allows manual configuration via admin UI
-    const unmappedResult = await clientsCol.updateMany(
-      { appName: { $exists: false } },
-      { $set: { appName: null } }
-    )
-    console.log(`   ✅ Set appName=null for ${unmappedResult.modifiedCount} unmapped clients\n`)
-    
-    // ========================================
-    // Step 3: Migrate launchmass users to appPermissions
-    // ========================================
-    console.log('📝 Step 3: Migrating existing launchmass users to appPermissions...')
-    
-    // WHAT: This step handled by separate launchmass migration
-    // WHY: Launchmass needs to connect to its own DB and SSO DB
-    console.log('   ℹ️  Launchmass user migration will be done via launchmass migration script')
-    console.log('   ℹ️  Run: cd launchmass && node scripts/migrations/2025-01-13-app-permissions.mjs\n')
-    
-    // ========================================
-    // Step 4: Create indexes for new collections
-    // ========================================
-    console.log('📝 Step 4: Creating indexes for appPermissions and appAccessLogs...')
-    
-    // WHAT: Indexes for appPermissions
-    // WHY: Import functions to ensure indexes are created
-    const { getAppPermission } = await import('../../lib/appPermissions.mjs')
-    const { logAccessAttempt } = await import('../../lib/appAccessLogs.mjs')
-    
-    // WHAT: Trigger index creation by calling functions
-    // WHY: Functions internally call ensureIndexes()
-    await getAppPermission('dummy-user', 'dummy-client').catch(() => {})
-    await logAccessAttempt({
-      userId: 'dummy',
-      clientId: 'dummy',
-      appName: 'test',
-      accessGranted: false,
-      message: 'Index creation test'
-    }).catch(() => {})
-    
-    console.log('   ✅ Indexes created for appPermissions')
-    console.log('   ✅ Indexes created for appAccessLogs\n')
-    
-    // ========================================
-    // Summary
-    // ========================================
-    console.log('✅ Migration completed successfully!\n')
-    console.log('Summary:')
-    console.log(`  • Added isSsoSuperadmin to publicUsers`)
-    console.log(`  • Set ${SSO_SUPERADMINS.length} SSO superadmins`)
-    console.log(`  • Added appName to ${Object.keys(APP_NAME_MAPPING).length} OAuth clients`)
-    console.log(`  • Created indexes for appPermissions and appAccessLogs`)
-    console.log('\nNext steps:')
-    console.log('  1. Run launchmass migration: cd launchmass && node scripts/migrations/2025-01-13-app-permissions.mjs')
-    console.log('  2. Deploy SSO with new endpoints')
-    console.log('  3. Deploy launchmass with permission checking')
-    console.log('  4. Test user flow end-to-end\n')
-    
-    process.exit(0)
-  } catch (error) {
-    console.error('❌ Migration failed:', error)
-    logger.error('Migration failed', { error: error.message, stack: error.stack })
-    process.exit(1)
+    await guard.plan({
+      collection: 'oauthClients',
+      filter: { appName: { $exists: false }, client_id: { $nin: apps.map(([id]) => id) } },
+      update: { $set: { appName: null } },
+    })
+
+    const report = await guard.apply()
+    // Step 3.
+    await ensureIndex(guard, 'publicUsers', { isSsoSuperadmin: 1 })
+    return report
+  } finally {
+    await guard.close()
   }
 }
 
-// Run migration
-migrate()
+if (isMain(import.meta.url)) {
+  runGuarded(() => migrate())
+}

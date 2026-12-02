@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { findScriptSafetyViolations } from './lib/scriptSafetyRules.mjs'
 
 const ROOT = process.cwd()
 
@@ -159,6 +160,18 @@ function findLegacyAdminGates(files) {
   return offenders
 }
 
+// WHAT: scripts/ safety rules (write guard required, deleteMany/drop/replaceOne banned, no
+//       password literals). The rules live in scripts/lib/scriptSafetyRules.mjs so a test can
+//       run them on fixture text without git.
+// WHY:  security-embargo issue 36: a committed admin password and dozens of unguarded write
+//       scripts, including deleteMany on accounts and admin grants.
+function findScriptViolations(files) {
+  return findScriptSafetyViolations(files, (file) => {
+    const absolutePath = path.join(ROOT, file)
+    return existsSync(absolutePath) ? readFileSync(absolutePath, 'utf8') : null
+  })
+}
+
 function failWithReport(title, offenders) {
   console.error(`\n[repo-guardrails] ${title}`)
   for (const offender of offenders) {
@@ -172,6 +185,7 @@ function main() {
   const duplicateRouteFiles = findDuplicateRouteFiles(files)
   const designSsotViolations = findDesignSsotViolations(files)
   const legacyAdminGates = findLegacyAdminGates(files)
+  const scriptViolations = findScriptViolations(files)
 
   if (hardcodedMongoUriFiles.length > 0) {
     failWithReport('Hardcoded MongoDB credential-bearing URI found in tracked source files:', hardcodedMongoUriFiles)
@@ -195,7 +209,15 @@ function main() {
     )
   }
 
+  if (scriptViolations.length > 0) {
+    failWithReport(
+      'Unsafe maintenance script under scripts/. Database writes go through scripts/lib/writeGuard.mjs (dry run by default, --apply, backup, field-scoped $set); deleteMany(, .drop( and replaceOne( are banned; no password literals:',
+      scriptViolations,
+    )
+  }
+
   if (
+    scriptViolations.length > 0 ||
     hardcodedMongoUriFiles.length > 0 ||
     duplicateRouteFiles.length > 0 ||
     designSsotViolations.length > 0 ||

@@ -16,52 +16,41 @@
  * Next.js deployment -- PKCE is the simpler, equally secure choice, matching
  * camera's registration (also public+PKCE).
  *
- * Usage: node scripts/register-fanmass-client.mjs
- * Requires .env.local with MONGODB_URI (this project's own DB).
+ * Runs through the write guard: a dry run unless --apply; --apply shows the target host and
+ * database and asks for the database name before registering.
+ *
+ *   node scripts/register-fanmass-client.mjs            # dry run
+ *   node scripts/register-fanmass-client.mjs --apply    # register
+ *
  * Idempotent: exits early if a client named "fanmass" already exists.
  */
 
-import { MongoClient } from 'mongodb';
-import * as dotenv from 'dotenv';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
+import { openWriteGuard, runGuarded, GuardError } from './lib/writeGuard.mjs'
+import { isMain } from './lib/scriptCli.mjs'
+import { registerClient } from '../lib/oauth/clients.mjs'
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: join(__dirname, '..', '.env.local') });
-
-const uri = (process.env.SSO_MONGODB_URI ?? process.env.MONGODB_URI);
-const dbName = (process.env.SSO_MONGODB_DB ?? process.env.MONGODB_DB) || 'sso';
-
-if (!uri) {
-  console.error('MONGODB_URI not found in environment variables');
-  process.exit(1);
+export async function main({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const guard = await openWriteGuard({ script: 'register-fanmass-client', argv, ...guardOptions })
+  try {
+    return await register(guard)
+  } finally {
+    await guard.close()
+  }
 }
 
-const client = new MongoClient(uri);
-
-try {
-  await client.connect();
-  const db = client.db(dbName);
-  const oauthClients = db.collection('oauthClients');
-  const users = db.collection('users');
-
-  const existing = await oauthClients.findOne({ name: 'fanmass' });
+async function register(guard) {
+  const existing = await guard.db.collection('oauthClients').findOne({ name: 'fanmass' })
   if (existing) {
-    console.log('fanmass client already exists:');
-    console.log(`  client_id: ${existing.client_id}`);
-    console.log(`  redirect_uris: ${(existing.redirect_uris || []).join(', ')}`);
-    process.exit(0);
+    console.log('fanmass client already exists; nothing to do')
+    console.log(`  client_id: ${existing.client_id}`)
+    console.log(`  redirect_uris: ${(existing.redirect_uris || []).join(', ')}`)
+    return null
   }
 
-  const owner = await users.findOne({ role: { $in: ['admin', 'super-admin', 'superadmin'] } });
-  if (!owner) {
-    console.error('No admin user found in SSO to own this client. Create one first.');
-    process.exit(1);
-  }
+  const owner = await guard.db.collection('users').findOne({ role: { $in: ['admin', 'super-admin', 'superadmin'] } })
+  if (!owner) throw new GuardError('No admin user found in SSO to own this client. Create one first.', 1, 'not_found')
 
-  const { registerClient } = await import('../lib/oauth/clients.mjs');
-
-  const { client: newClient } = await registerClient({
+  const spec = {
     name: 'fanmass',
     description: 'fanmass image analytics dashboard',
     redirect_uris: [
@@ -76,18 +65,21 @@ try {
     token_endpoint_auth_method: 'none',
     require_pkce: true,
     owner_user_id: owner.id,
-  });
+  }
 
-  console.log('fanmass OAuth client registered.');
-  console.log('');
-  console.log('  SSO_CLIENT_ID=' + newClient.client_id);
-  console.log('');
-  console.log('Public client -- no secret. Set SSO_BASE_URL + SSO_CLIENT_ID in fanmass');
-  console.log('(.config/settings.json ssoBaseUrl/ssoClientId, or env vars).');
-  console.log('Add any additional real redirect URIs via the admin UI before relying on them.');
-} catch (error) {
-  console.error('Error:', error);
-  process.exit(1);
-} finally {
-  await client.close();
+  if (guard.dryRun) {
+    console.log(`oauthClients: would register 'fanmass' (redirect URIs: ${spec.redirect_uris.join(', ')}; owner ${owner.id})`)
+    return guard.apply()
+  }
+
+  const { client: newClient } = await registerClient(spec)
+  console.log('fanmass OAuth client registered: SSO_CLIENT_ID=' + newClient.client_id)
+  console.log('Public client -- no secret. Set SSO_BASE_URL + SSO_CLIENT_ID in fanmass')
+  console.log('(.config/settings.json ssoBaseUrl/ssoClientId, or env vars).')
+  console.log('Add any additional real redirect URIs via the admin UI before relying on them.')
+  return newClient
+}
+
+if (isMain(import.meta.url)) {
+  runGuarded(() => main())
 }

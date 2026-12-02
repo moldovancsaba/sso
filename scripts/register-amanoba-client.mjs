@@ -3,15 +3,20 @@
  * scripts/register-amanoba-client.mjs
  * WHAT: Registers Amanoba as an OAuth client in the SSO system
  * WHY: Amanoba needs to be registered before we can create admin tokens for it
+ * HOW: Through the write guard: dry run by default; --apply asks for the database name and
+ *      inserts the client. The generated secret goes to .amanoba-client-secret.local (or
+ *      SSO_SECRET_OUT), mode 600, never to stdout.
+ *
+ *   node scripts/register-amanoba-client.mjs            # dry run
+ *   node scripts/register-amanoba-client.mjs --apply    # write
  */
-import dotenv from 'dotenv'
-import { getDb } from '../lib/db.mjs'
+import { randomUUID } from 'node:crypto'
 import bcrypt from 'bcryptjs'
-
-dotenv.config({ path: '.env.local' })
+import { openWriteGuard, runGuarded } from './lib/writeGuard.mjs'
+import { isMain, secretFileFor, writeSecretFile } from './lib/scriptCli.mjs'
 
 const AMANOBA_CLIENT = {
-  client_id: crypto.randomUUID(),
+  client_id: randomUUID(),
   name: 'amanoba',
   description: 'Amanoba Quiz Platform',
   redirect_uris: [
@@ -40,73 +45,35 @@ const AMANOBA_CLIENT = {
   status: 'active'
 }
 
-async function main() {
-  console.log('🔧 Registering Amanoba as OAuth client...\n')
-  
-  const db = await getDb()
-  
-  // Check if client already exists
-  const existing = await db.collection('oauthClients').findOne({ 
-    name: 'amanoba' 
-  })
-  
-  if (existing) {
-    console.log('✅ Amanoba client already exists:')
-    console.log(`   Client ID: ${existing.client_id}`)
-    console.log(`   Name: ${existing.name}`)
-    console.log(`   Status: ${existing.status}`)
-    console.log('\nYou can now run: node scripts/create-amanoba-admin-token.mjs')
-    process.exit(0)
+export async function registerAmanobaClient({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const guard = await openWriteGuard({ script: 'register-amanoba-client', argv, ...guardOptions })
+  try {
+    const existing = await guard.db.collection('oauthClients').findOne({ name: AMANOBA_CLIENT.name })
+    if (existing) {
+      console.log(`Amanoba client already exists (client_id ${existing.client_id}, status ${existing.status}); nothing to do`)
+      return null
+    }
+
+    const clientSecret = randomUUID()
+    const now = new Date().toISOString()
+    const client = { ...AMANOBA_CLIENT, client_secret: await bcrypt.hash(clientSecret, 12), created_at: now, updated_at: now }
+    await guard.insertOne('oauthClients', client)
+
+    // Written before the insert, so a failed file write changes nothing in the database.
+    const secretOut = (process.env.SSO_SECRET_OUT ?? process.env.SECRET_OUT) || secretFileFor(client.name)
+    if (!guard.dryRun) writeSecretFile(secretOut, `SSO_CLIENT_ID=${client.client_id}\nSSO_CLIENT_SECRET=${clientSecret}\n`)
+    const report = await guard.apply()
+    if (report.mode === 'apply') {
+      console.log(`Amanoba OAuth client registered: client_id ${client.client_id}`)
+      console.log(`Scopes: ${client.allowed_scopes.join(', ')}; grants: ${client.grant_types.join(', ')}`)
+      console.log(`Secret written to ${secretOut} (mode 600). Move it into Amanoba's environment, then delete the file.`)
+    }
+    return report
+  } finally {
+    await guard.close()
   }
-  
-  // Generate client secret
-  const clientSecret = crypto.randomUUID()
-  const hashedSecret = await bcrypt.hash(clientSecret, 12)
-  
-  // Create client record
-  const now = new Date().toISOString()
-  const client = {
-    ...AMANOBA_CLIENT,
-    client_secret: hashedSecret,
-    created_at: now,
-    updated_at: now,
-  }
-  
-  await db.collection('oauthClients').insertOne(client)
-  
-  console.log('✅ Amanoba OAuth client registered successfully!')
-  console.log()
-  console.log('Client Details:')
-  console.log(`  Client ID: ${client.client_id}`)
-  console.log(`  Client Secret: ${clientSecret}`)
-  console.log(`  Name: ${client.name}`)
-  console.log(`  Status: ${client.status}`)
-  console.log()
-  console.log('Allowed Scopes:')
-  client.allowed_scopes.forEach(scope => {
-    console.log(`  - ${scope}`)
-  })
-  console.log()
-  console.log('Grant Types:')
-  client.grant_types.forEach(type => {
-    console.log(`  - ${type}`)
-  })
-  console.log()
-  console.log('⚠️  IMPORTANT: Save the client secret securely!')
-  console.log('   It will not be shown again.')
-  console.log()
-  console.log('Next Steps:')
-  console.log('1. Save client credentials in Amanoba environment:')
-  console.log(`   OAUTH_CLIENT_ID="${client.client_id}"`)
-  console.log(`   OAUTH_CLIENT_SECRET="${clientSecret}"`)
-  console.log('2. Run: node scripts/create-amanoba-admin-token.mjs')
-  console.log()
-  
-  process.exit(0)
 }
 
-main().catch((err) => {
-  console.error('❌ Error:', err.message)
-  console.error(err.stack)
-  process.exit(1)
-})
+if (isMain(import.meta.url)) {
+  runGuarded(() => registerAmanobaClient())
+}

@@ -1,54 +1,43 @@
 #!/usr/bin/env node
 /**
  * Bootstrap SSO Admin OAuth Client
- * 
+ *
  * WHAT: Creates the internal 'sso-admin-dashboard' OAuth client
  * WHY: Treat SSO Admin as a regular OAuth app with permission-based access
- * HOW: Insert into oauthClients collection with special internal flag
- * 
- * Usage: node scripts/bootstrap-admin-client.mjs
+ * HOW: Through the write guard: dry run by default; --apply asks for the database name and
+ *      inserts the client. The generated secret is written to an owner-only file
+ *      (.sso-admin-dashboard-client-secret.local, or SSO_SECRET_OUT), never to stdout.
+ *
+ *   node scripts/bootstrap-admin-client.mjs            # dry run
+ *   node scripts/bootstrap-admin-client.mjs --apply    # write
  */
 
-import dotenv from 'dotenv'
-import { getDb } from '../lib/db.mjs'
+import crypto from 'node:crypto'
 import bcrypt from 'bcryptjs'
-
-// Load environment variables
-dotenv.config()
+import { openWriteGuard, runGuarded } from './lib/writeGuard.mjs'
+import { isMain, secretFileFor, writeSecretFile } from './lib/scriptCli.mjs'
 
 const ADMIN_CLIENT_ID = 'sso-admin-dashboard'
 
-async function bootstrapAdminClient() {
-  console.log('🔧 Bootstrapping SSO Admin OAuth Client...')
-  
+export async function bootstrapAdminClient({ argv = process.argv.slice(2), guardOptions = {} } = {}) {
+  const guard = await openWriteGuard({ script: 'bootstrap-admin-client', argv, ...guardOptions })
   try {
-    const db = await getDb()
-    const clientsCollection = db.collection('oauthClients')
-    
+    const clientsCollection = guard.db.collection('oauthClients')
+
     // WHAT: Check if admin client already exists
     // WHY: Prevent duplicate creation
     const existingClient = await clientsCollection.findOne({ client_id: ADMIN_CLIENT_ID })
-    
     if (existingClient) {
-      console.log('✅ SSO Admin client already exists')
-      console.log(JSON.stringify({
-        client_id: existingClient.client_id,
-        name: existingClient.name,
-        status: existingClient.status,
-      }, null, 2))
-      return
+      console.log('SSO Admin client already exists; nothing to do')
+      console.log(JSON.stringify({ client_id: existingClient.client_id, name: existingClient.name, status: existingClient.status }, null, 2))
+      return null
     }
-    
-    // WHAT: Generate secure client secret
-    // WHY: Used for server-to-server authentication if needed
-    const clientSecret = Array.from({ length: 32 }, () => 
-      Math.floor(Math.random() * 16).toString(16)
-    ).join('')
-    
+
+    // WHAT: Cryptographically random secret (the old Math.random one was guessable).
+    const clientSecret = crypto.randomBytes(16).toString('hex')
     const hashedSecret = await bcrypt.hash(clientSecret, 12)
-    
     const now = new Date().toISOString()
-    
+
     // WHAT: Create internal SSO Admin OAuth client
     // WHY: Manage admin access through appPermissions like any other OAuth client
     const adminClient = {
@@ -80,31 +69,31 @@ async function bootstrapAdminClient() {
       created_at: now,
       updated_at: now,
     }
-    
-    await clientsCollection.insertOne(adminClient)
-    
-    console.log('✅ SSO Admin OAuth client created successfully!')
-    console.log('\nClient Details:')
+
+    await guard.insertOne('oauthClients', adminClient)
+    // WHAT: The secret file is written before the insert, so a failed file write leaves the
+    //       database untouched instead of creating a client whose secret nobody has.
+    const secretOut = (process.env.SSO_SECRET_OUT ?? process.env.SECRET_OUT) || secretFileFor(ADMIN_CLIENT_ID)
+    if (!guard.dryRun) writeSecretFile(secretOut, `SSO_CLIENT_ID=${ADMIN_CLIENT_ID}\nSSO_CLIENT_SECRET=${clientSecret}\n`)
+    const report = await guard.apply()
+    if (report.mode !== 'apply') return report
+
+    console.log('SSO Admin OAuth client created')
     console.log(JSON.stringify({
       client_id: adminClient.client_id,
       name: adminClient.name,
-      description: adminClient.description,
       internal: adminClient.internal,
       redirect_uris: adminClient.redirect_uris,
       allowed_scopes: adminClient.allowed_scopes,
       status: adminClient.status,
     }, null, 2))
-    
-    console.log('\n⚠️  Important: Client secret (save this, it will not be shown again):')
-    console.log(clientSecret)
-    
-  } catch (error) {
-    console.error('❌ Bootstrap failed:', error.message)
-    console.error(error.stack)
-    process.exit(1)
+    console.log(`Client secret written to ${secretOut} (mode 600). It cannot be recovered later.`)
+    return report
+  } finally {
+    await guard.close()
   }
-  
-  process.exit(0)
 }
 
-bootstrapAdminClient()
+if (isMain(import.meta.url)) {
+  runGuarded(() => bootstrapAdminClient())
+}
