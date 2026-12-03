@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.44.9] - 2026-12-03
+
+### Security
+
+- **Session-token log exposure: closing record (security-embargo issue 34).** From 2025-10-05 until the 5.44.4 production deployment on 2026-12-02 (14:28:51 UTC), each sign-in wrote the user's session token to the service log, so a person with access to those logs could have used it to act as that user. The log line was fixed in 5.44.4. On 2026-12-02 at 20:02 UTC, with the owner's approval, the 49 sessions still valid from that window were ended once (see 5.44.8); affected users sign in again. Sessions created after the fix were not affected. Log lines written during the window remain in Vercel until their retention ends.
+
+### Removed
+
+- `scripts/test-new-session.mjs` and `scripts/test-session-token.mjs`: one-off debugging scripts that each held a hardcoded session token. Nothing referenced them. Both were committed on 2025-12-25, before the fix above, so their sessions had either expired or were ended by the revocation on 2026-12-02; they no longer sign anyone in. History is not rewritten.
+
 ## [5.44.8] - 2026-12-02
 
 ### Fixed
