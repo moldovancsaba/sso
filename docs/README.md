@@ -1,6 +1,6 @@
 # SSO Service
 
-Version: 5.44.8
+Version: 5.44.9
 
 Last updated: 2026-10-23T15:36:00.000Z
 

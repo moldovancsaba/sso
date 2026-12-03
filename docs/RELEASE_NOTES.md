@@ -1,6 +1,18 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.8-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.9-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.44.9] — 2026-12-03T00:00:00.000Z
+
+A closing note on the sign-in token issue fixed in 5.44.4, and a small clean-up.
+
+### 🔐 Sign-in Token Exposure Closed
+
+Between 5 October 2025 and 2 December 2026, the service log recorded a secret that could be used to stay signed in as the user. The log was fixed on 2 December 2026, and the same evening all 49 sign-ins still active from that period were ended once. Anyone affected was simply asked to sign in again. Nothing else changed for users or apps.
+
+### 🧹 Two Old Test Scripts Removed
+
+Two leftover test scripts that contained old sign-in values were deleted. Those values date from before the fix and no longer work.
 
 ## [v5.44.8] — 2026-12-02T00:00:00.000Z
 
