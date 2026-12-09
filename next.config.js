@@ -38,6 +38,10 @@ const nextConfig = {
   async rewrites() {
     return [
       {
+        source: '/sovereigncode-callback.html',
+        destination: '/api/oauth/sovereigncode-callback',
+      },
+      {
         source: '/.well-known/jwks.json',
         destination: '/api/.well-known/jwks.json',
       },
