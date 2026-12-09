@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.45.0] - 2026-12-09
+
+### Added
+
+- Public client registration in the admin form, public-client discovery metadata, and a fixed HTTPS callback for SovereignCode Desktop.
+
 ## [5.44.9] - 2026-12-03
 
 ### Security

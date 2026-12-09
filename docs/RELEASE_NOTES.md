@@ -1,6 +1,10 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.44.9-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.45.0-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.45.0] — 2026-12-09
+
+Admins can register a public desktop client from the Clients page. SovereignCode can return from browser sign-in to the Mac that initiated the request.
 
 ## [v5.44.9] — 2026-12-03T00:00:00.000Z
 

@@ -46,6 +46,7 @@ function initialClientForm() {
     allowed_scopes: 'openid profile email offline_access',
     homepage_uri: '',
     logo_uri: '',
+    token_endpoint_auth_method: 'client_secret_post',
     require_pkce: false,
     preserve_initiating_origin: false,
     grant_types: ['authorization_code', 'refresh_token'],
@@ -90,7 +91,7 @@ function ClientActions({ admin, client, onDelete, onEdit, onRegenerateSecret, on
   )
 }
 
-function ClientForm({ formData, loading, onChange, onSubmit, submitLabel, onCancel }) {
+function ClientForm({ formData, loading, onChange, onSubmit, submitLabel, onCancel, creating = false }) {
   return (
     <Stack component="form" gap="md" onSubmit={onSubmit}>
       <TextInput
@@ -141,7 +142,16 @@ function ClientForm({ formData, loading, onChange, onSubmit, submitLabel, onCanc
         value={formData.logo_uri}
       />
 
+      {creating && (
+        <Checkbox
+          label="Public native or browser client"
+          description="Use authorization code with PKCE. The app does not store a client secret."
+          checked={formData.token_endpoint_auth_method === 'none'}
+          onChange={(event) => onChange('token_endpoint_auth_method', event.currentTarget.checked ? 'none' : 'client_secret_post')}
+        />
+      )}
       <Checkbox
+        disabled={formData.token_endpoint_auth_method === 'none'}
         checked={formData.require_pkce}
         description="Enable this for public clients such as SPAs or mobile apps."
         label="Require PKCE"
@@ -160,6 +170,7 @@ function ClientForm({ formData, loading, onChange, onSubmit, submitLabel, onCanc
         {GRANT_TYPE_OPTIONS.map((option) => (
           <Checkbox
             key={option.value}
+            disabled={formData.token_endpoint_auth_method === 'none' && option.value === 'client_credentials'}
             checked={formData.grant_types.includes(option.value)}
             description={option.description}
             label={option.label}
@@ -221,7 +232,13 @@ export default function OAuthClientsPage() {
   }, [initializePage])
 
   function updateForm(key, value) {
-    setFormData((current) => ({ ...current, [key]: value }))
+    setFormData((current) => {
+      if (key === 'token_endpoint_auth_method' && value === 'none') {
+        return { ...current, token_endpoint_auth_method: value, require_pkce: true,
+          grant_types: ['authorization_code'] }
+      }
+      return { ...current, [key]: value }
+    })
   }
 
   function resetEditorState() {
@@ -258,6 +275,7 @@ export default function OAuthClientsPage() {
         .filter(Boolean),
       homepage_uri: formData.homepage_uri.trim() || null,
       logo_uri: formData.logo_uri.trim() || null,
+      ...(!editingClientId && { token_endpoint_auth_method: formData.token_endpoint_auth_method }),
       require_pkce: formData.require_pkce,
       preserve_initiating_origin: formData.preserve_initiating_origin,
       grant_types: formData.grant_types,
@@ -276,8 +294,9 @@ export default function OAuthClientsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(parseFormPayload()),
       })
-      setNewClientSecret(data.client_secret)
-      setMessage('Client created successfully. Save the secret now.')
+      const publicClient = formData.token_endpoint_auth_method === 'none'
+      setNewClientSecret(publicClient ? null : data.client_secret)
+      setMessage(publicClient ? 'Public client created. Copy its client ID for your app.' : 'Client created successfully. Save the secret now.')
       resetEditorState()
       await loadClients()
     } catch (err) {
@@ -386,6 +405,7 @@ export default function OAuthClientsPage() {
       allowed_scopes: client.allowed_scopes.join(' '),
       homepage_uri: client.homepage_uri || '',
       logo_uri: client.logo_uri || '',
+      token_endpoint_auth_method: client.token_endpoint_auth_method || 'client_secret_post',
       require_pkce: client.require_pkce || false,
       preserve_initiating_origin: client.preserve_initiating_origin || false,
       grant_types: client.grant_types && client.grant_types.length > 0
@@ -549,6 +569,7 @@ export default function OAuthClientsPage() {
               onCancel={() => setShowCreateForm(false)}
               onChange={updateForm}
               onSubmit={handleCreateClient}
+              creating
               submitLabel="Create Client"
             />
           </Stack>
