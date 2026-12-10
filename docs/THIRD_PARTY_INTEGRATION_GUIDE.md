@@ -1,6 +1,6 @@
 # Third-Party Integration Guide — SSO Service
 
-**Version**: 5.45.0
+**Version**: 5.46.0
 
 For SovereignCode Desktop select **Public native or browser client**, **Authorization Code**, and scopes `openid profile`. Register `https://sso.doneisbetter.com/sovereigncode-callback.html`. This callback forwards the one-time authorization response to the fixed listener on the initiating Mac. The app exchanges its code using S256 PKCE and its public client ID.
 

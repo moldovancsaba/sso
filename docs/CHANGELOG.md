@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.46.0] - 2026-12-10
+
+SovereignCode Desktop can discover signed-in computers on the same account. Device-signed presence expires after one minute. Project contents travel directly between approved computers.
+
 ## [5.45.0] - 2026-12-09
 
 ### Added
