@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.46.2] - 2026-12-11
+
+### Security
+
+- MongoDB Node.js driver 6.21.0 → 7.10.0 (BSON 6 → 7), closing three published advisories on the driver (one critical, one high, one medium). No application code changed.
+
 ### Operations
 
 - 2026-12-11: sso.doneisbetter.com refuses redirects to unregistered origins and enforces the nonce content-security policy (`SSO_REDIRECT_POLICY=enforce`). The integration guide says what apps must register and send.
