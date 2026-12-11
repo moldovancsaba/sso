@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Operations
+
+- 2026-12-11: sso.doneisbetter.com refuses redirects to unregistered origins and enforces the nonce content-security policy (`SSO_REDIRECT_POLICY=enforce`). The integration guide says what apps must register and send.
+
 ## [5.46.1] - 2026-12-11
 
 ### Fixed
