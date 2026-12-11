@@ -1,6 +1,7 @@
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import { useState, useEffect, useCallback } from 'react';
+import NextApp from 'next/app';
 import { notifications } from '@mantine/notifications';
 import { GdsProvider } from '@sovereignsquad/gds-theme/client';
 import { useRouter } from 'next/router';
@@ -119,3 +120,8 @@ export default function App({ Component, pageProps }) {
     </GdsProvider>
   );
 }
+
+// WHAT: Every page is rendered per request.
+// WHY: A page built in advance has no request, so its scripts carry no CSP nonce and the nonce
+//      policy (SSO_REDIRECT_POLICY=enforce) would block all of them (security-embargo issue 2).
+App.getInitialProps = (context) => NextApp.getInitialProps(context);

@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.46.0
+Version: 5.46.1
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -266,7 +266,7 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - OIDC logout: exact match against the named active client's `post_logout_redirect_uris` (new optional client field, HTTPS in production); missing or unknown client, or any mismatch, goes to `/`; the error path never follows the parameter. In log mode a target on one of that client's registered origins (or, without a known client, any active client's) is still followed and logged.
 - A refused page redirect lands on `/account` (or `/` after logout) with `?redirect_notice=1` and a GDS notice (`role="status"`, focused).
 - Logs carry origins only, never paths, query strings, tokens or e-mails: `sso_redirect_blocked`, `sso_redirect_would_block`, `sso_redirect_policy_error`.
-- Content-Security-Policy: `middleware.js` creates a 128-bit nonce per request and passes it to `pages/_document.js` (`x-nonce`), which puts it on every Next.js and Mantine script. In log mode the existing policy stays enforced and the nonce policy (no `'unsafe-inline'` for scripts, `'strict-dynamic'`) is sent as `Content-Security-Policy-Report-Only` with reports to `POST /api/csp-report` (`sso_csp_report` {directive, blocked_origin}, body capped at 8 KB). In enforce mode the nonce policy is enforced. Known gap before enforcing: statically optimized pages are rendered at build time without a request and carry no nonce; the Report-Only reports show them.
+- Content-Security-Policy: `middleware.js` creates a 128-bit nonce per request and passes it to `pages/_document.js` (`x-nonce`), which puts it on every Next.js and Mantine script. In log mode the existing policy stays enforced and the nonce policy (no `'unsafe-inline'` for scripts, `'strict-dynamic'`) is sent as `Content-Security-Policy-Report-Only` with reports to `POST /api/csp-report` (`sso_csp_report` {directive, blocked_origin}, body capped at 8 KB). In enforce mode the nonce policy is enforced. Every page is rendered per request (`App.getInitialProps` in `pages/_app.js`), because a page built at build time has no request and so no nonce; do not add `getStaticProps` to a page.
 
 ### Consent from a stored request
 - `/api/oauth/authorize` stores the validated request (`lib/oauth/authorizationRequests.mjs`): `{id, user_id, client_id, redirect_uri, scope, state, nonce, code_challenge, code_challenge_method, created_at, expires_at, consumed_at, decision}`. `id` is 32 random bytes in base64url; the record is bound to the signed-in user (`user.id`, admin or public), lives 10 minutes and holds no e-mail. `redirect_uri` is the exact-matched (and, for `preserve_initiating_origin` clients, re-pointed) value; `scope` is the final scope. The browser gets only `/oauth/consent?request_id=<id>`.
