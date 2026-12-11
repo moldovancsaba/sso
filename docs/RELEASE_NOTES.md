@@ -1,6 +1,10 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.46.0-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.46.1-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.46.1] - 2026-12-11
+
+Preparation for the stricter browser security rule: every page can now run under it. Nothing changes for users.
 
 ## [v5.46.0] - 2026-12-10
 

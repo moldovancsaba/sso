@@ -3,8 +3,8 @@ import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
 
 // WHAT: Passes the per-request CSP nonce from middleware.js (x-nonce) to every script Next.js
 //       and Mantine render, so the nonce policy can allow exactly these scripts.
-// NOTE: Statically optimized pages are rendered at build time without a request, so they carry
-//       no nonce; the Report-Only week shows them before the policy is enforced.
+// NOTE: A page rendered at build time has no request and so no nonce. pages/_app.js renders every
+//       page per request; do not add getStaticProps to a page.
 export default function SsoDocument({ nonce }) {
   return (
     <Html lang="en" {...mantineHtmlProps}>

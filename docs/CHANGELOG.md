@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.46.1] - 2026-12-11
+
+### Fixed
+
+- Every page is rendered per request (`pages/_app.js`), so each script carries the content-security-policy nonce. Pages built in advance had none, and the nonce policy would have blocked all of their scripts (sign-out, password reset and the admin pages among them) once switched to enforce.
+
 ## [5.46.0] - 2026-12-10
 
 SovereignCode Desktop can discover signed-in computers on the same account. Device-signed presence expires after one minute. Project contents travel directly between approved computers.
