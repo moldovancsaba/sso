@@ -1,6 +1,10 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.46.1-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.46.2-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.46.2] - 2026-12-11
+
+Security update of the database library. Nothing changes for users.
 
 ## [v5.46.1] - 2026-12-11
 
