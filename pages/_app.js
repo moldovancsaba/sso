@@ -1,5 +1,4 @@
-import '@mantine/core/styles.css';
-import '@mantine/notifications/styles.css';
+import '@sovereignsquad/gds-theme/styles.css';
 import { useState, useEffect, useCallback } from 'react';
 import NextApp from 'next/app';
 import { notifications } from '@mantine/notifications';

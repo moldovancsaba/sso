@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The design-system packages move from 6.8.0 to 7.1.0 and now install from the public npm registry. The design-system stylesheet is loaded, so icon badges and labels on the sign-in and home pages take their intended light blue tint, and buttons and inputs are slightly taller.
+
 ## [v5.46.2] - 2026-12-11
 
 Security update of the database library. Nothing changes for users.
