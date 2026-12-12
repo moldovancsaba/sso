@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **GDS design-system packages updated from 6.8.0 to 7.1.0** (`gds-core`, `gds-theme`, `gds-admin`, `gds-compliance`, `gds-eslint-config`), installed from the npm public registry. The vendored tarballs under `vendor/gds/` are removed. `gdsVersion` in `gds-adoption.json` follows, and `docs/DESIGN_SYSTEM.md` states the new version and install source.
+- **The GDS stylesheet is loaded.** `pages/_app.js` imports `@sovereignsquad/gds-theme/styles.css` in place of the two Mantine sheets it already contains. The `--gds-*` roles the components read were undefined before, so light-variant `ThemeIcon`s fell back to a solid blue fill and light `Badge`s had no background. Both now render as a light brand tint with body text. Controls take the 7.x control sizing and are slightly taller.
+
 ## [5.46.2] - 2026-12-11
 
 ### Security

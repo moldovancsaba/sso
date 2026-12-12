@@ -1,7 +1,7 @@
 # Design System Adapter
 
 Status: Direct package adoption — no local UI authority remains  
-Last updated: 2026-08-24
+Last updated: 2026-12-12
 
 Design / UI / UX SSOT (authoritative):
 - [GDS README](https://github.com/sovereignsquad/general-design-system/blob/main/README.md)
@@ -11,7 +11,7 @@ Design / UI / UX SSOT (authoritative):
 - [Adoption & Migration Playbook](https://github.com/sovereignsquad/general-design-system/blob/main/ADOPTION_AND_MIGRATION_PLAYBOOK.md)
 - [Compliance Toolkit](https://github.com/sovereignsquad/general-design-system/blob/main/COMPLIANCE_TOOLKIT.md)
 
-Aligned SSOT version/date: `6.8.0 / 2026-10-07`
+Aligned SSOT version/date: `7.1.0 / 2026-12-12`
 
 This file records only local adapter state, migration blockers, validation commands, and approved exceptions. The shared GDS repo is authoritative for design rules, runtime contracts, and package usage.
 
@@ -35,35 +35,25 @@ This file records only local adapter state, migration blockers, validation comma
 
 - Current UI foundation: direct GDS runtime packages only. No local UI adapter, no local stylesheet, no local token authority.
 - Current root provider wiring: [pages/_app.js](../pages/_app.js) via direct `@sovereignsquad/gds-theme/client`
+- Current stylesheet: `@sovereignsquad/gds-theme/styles.css`, imported once in [pages/_app.js](../pages/_app.js). It loads the Mantine core and notifications sheets and defines every `--gds-*` role the components read.
 - Current token/theme authority: [lib/theme/mantineTheme.js](../lib/theme/mantineTheme.js) via `createPublicBrandTheme` from `@sovereignsquad/gds-theme/server` (migrated off the now consumer-prohibited `extendGdsTheme` as part of the 6.0.0 upgrade)
 - Current app root wiring: [pages/_app.js](../pages/_app.js)
 - Current manifest: [gds-adoption.json](../gds-adoption.json)
 - Installed runtime packages:
-  - `@sovereignsquad/gds-theme@6.8.0`
-  - `@sovereignsquad/gds-core@6.8.0`
-  - `@sovereignsquad/gds-admin@6.8.0`
+  - `@sovereignsquad/gds-theme@7.1.0`
+  - `@sovereignsquad/gds-core@7.1.0`
+  - `@sovereignsquad/gds-admin@7.1.0`
 
 ## Install Source
 
-Vendored release tarballs, since 5.41.0 (2026-09-28). All five consumed
-`@sovereignsquad/gds-*@6.8.0` packages are the upstream `gds-v6.8.0` release assets,
-checked in under `vendor/gds/` and referenced through `file:` dependencies, with
-`overrides` pinning the transitive `gds-core`/`gds-theme`/`gds-admin` references to the
-same tarballs. `.npmrc` has no GitHub Packages block and CI needs no token. Each tarball
-is byte-identical to the registry package it replaced (the lockfile `integrity` hashes
-did not change), so this changes how GDS installs, not what installs.
+The npm public registry, since the 7.1.0 upgrade (2026-12-12). Every
+`@sovereignsquad/gds-*` dependency, devDependency and override is the exact version
+`7.1.0`, resolved from `registry.npmjs.org`; `.npmrc` has no scoped registry and CI
+needs no token. The vendored tarballs under `vendor/gds/`, used since sso 5.41.0, are removed.
 
-Why back to vendoring: GDS publishes only to GitHub Packages (`npm.pkg.github.com`), and
-the sovereignsquad organisation's Packages quota ran out (`403 ... Account has reached
-its billing limit` on `npm ci`), first on 2026-09-07 and again by 2026-09-28. messmass
-and camera switched to vendored tarballs on 2026-09-08 for the same reason; SSO was
-still on the registry install of 2026-08-25 (`GDS_PACKAGES_TOKEN`), so every new CI run
-here failed at install. The `GDS_PACKAGES_TOKEN` secret and the Vercel `GITHUB_TOKEN`
-variable are no longer read by anything and can be removed.
-
-To upgrade GDS: `gh release download gds-v<V> --repo sovereignsquad/general-design-system
---pattern 'sovereignsquad-gds-*-<V>.tgz' --dir vendor/gds`, point the `file:` specs and
-`overrides` at the new files, `npm install`, and commit the tarballs.
+To upgrade GDS: set the new version on every `@sovereignsquad/gds-*` entry in
+`dependencies`, `devDependencies` and `overrides`, run `npm install`, update
+`gdsVersion` and `lastReviewedAt` in `gds-adoption.json`, and run `npm run verify`.
 
 ## Current Direct Consumption
 
