@@ -270,11 +270,7 @@ export default function ActivityDashboard({ admin }) {
           ) : (
             <Stack gap="md">
               {logs.map((log) => (
-                <Card
-                  key={log._id}
-                  onClick={() => setExpandedLog(expandedLog === log._id ? null : log._id)}
-                  style={{ cursor: 'pointer' }}
-                >
+                <Card key={log._id}>
                   <Stack gap="sm">
                     <Group justify="space-between" align="flex-start">
                       <Stack gap={6}>
@@ -307,8 +303,20 @@ export default function ActivityDashboard({ admin }) {
                       </Text>
                     </Group>
 
+                    <Group justify="flex-start">
+                      <Button
+                        aria-controls={expandedLog === log._id ? `activity-log-details-${log._id}` : undefined}
+                        aria-expanded={expandedLog === log._id}
+                        onClick={() => setExpandedLog(expandedLog === log._id ? null : log._id)}
+                        size="xs"
+                        variant="subtle"
+                      >
+                        {expandedLog === log._id ? 'Hide details' : 'Show details'}
+                      </Button>
+                    </Group>
+
                     {expandedLog === log._id ? (
-                      <Grid>
+                      <Grid id={`activity-log-details-${log._id}`}>
                         <Grid.Col span={{ base: 12, sm: 4 }}>
                           <Text fw={600} size="sm">User ID</Text>
                           <Text ff="monospace" size="sm">{log.userId}</Text>

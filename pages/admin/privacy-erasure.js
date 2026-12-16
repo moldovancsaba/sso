@@ -302,7 +302,8 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                   aria-label="Search cases by ID or confirmation code"
                   placeholder="Search by Request ID..."
                   size="sm"
-                  style={{ flex: 1, minWidth: 200 }}
+                  flex={1}
+                  miw={200}
                   value={search}
                   onChange={(e) => setSearch(e.currentTarget.value)}
                 />
@@ -510,7 +511,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                       </Button>
                     </>
                   ) : (
-                    <Stack gap="xs" style={{ width: '100%' }}>
+                    <Stack gap="xs" w="100%">
                       <TextInput
                         label="Refusal reason"
                         placeholder="e.g. Legal obligation to retain audit trail"
