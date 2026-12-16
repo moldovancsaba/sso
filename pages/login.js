@@ -531,7 +531,7 @@ export default function LoginPage({
       <Box maw={520} mx="auto">
         <AuthShell
           brand={
-            <ThemeIcon color="brand" radius="xl" size={56} variant="light">
+            <ThemeIcon radius="xl" size={56} variant="light">
               <IconLock size={28} stroke={1.8} />
             </ThemeIcon>
           }

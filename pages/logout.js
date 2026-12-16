@@ -59,7 +59,7 @@ export default function LogoutPage() {
       <Box maw={520} mx="auto">
         <AuthShell
           brand={
-            <ThemeIcon color="brand" radius="xl" size={56} variant="light">
+            <ThemeIcon radius="xl" size={56} variant="light">
               <IconLogout size={28} stroke={1.8} />
             </ThemeIcon>
           }

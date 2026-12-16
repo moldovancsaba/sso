@@ -1,5 +1,6 @@
 import { Head, Html, Main, NextScript } from 'next/document';
 import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
+import { SSO_COLOR_SCHEME, ssoThemeDocument } from '../lib/theme/mantineTheme';
 
 // WHAT: Passes the per-request CSP nonce from middleware.js (x-nonce) to every script Next.js
 //       and Mantine render, so the nonce policy can allow exactly these scripts.
@@ -7,28 +8,23 @@ import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
 //       page per request; do not add getStaticProps to a page.
 export default function SsoDocument({ nonce }) {
   return (
-    <Html lang="en" {...mantineHtmlProps}>
+    <Html lang="en" {...mantineHtmlProps} {...ssoThemeDocument.htmlAttributes}>
       <Head nonce={nonce}>
-        <ColorSchemeScript defaultColorScheme="light" nonce={nonce} />
+        <ColorSchemeScript defaultColorScheme={SSO_COLOR_SCHEME} nonce={nonce} />
         {/*
-          WHAT: Load the two families lib/theme/mantineTheme.js names as fontFamily and
-                fontFamilyMonospace.
-          WHY: These used to arrive via an `@import url(...)` at the top of
-               styles/globals.css. That file was deleted (every selector in it was dead),
-               and the import was its only living part - dropping it silently would have
-               fallen the whole product back to system fonts. A <link> here is also
-               strictly better than the CSS @import it replaces: an @import cannot start
-               downloading until the stylesheet containing it has itself been fetched and
-               parsed, so the fonts were serialized behind it.
-          NOTE: Both hosts are already permitted by the CSP in lib/securityHeaders.mjs
-                (fonts.googleapis.com in style-src, fonts.gstatic.com in font-src).
+          WHAT: The cobalt preset, rendered on the server: its CSS variables for both schemes and
+                the stylesheets of its font lanes other than Inter (which the GDS stylesheet loads).
+          WHY: The preset rules in the GDS stylesheet are keyed on the html attributes above, so the
+               first paint is already cobalt; nothing is applied after hydration.
+          NOTE: fonts.googleapis.com and fonts.gstatic.com are permitted by the CSP in
+                lib/securityHeaders.mjs (style-src and font-src).
         */}
+        <style nonce={nonce} dangerouslySetInnerHTML={{ __html: ssoThemeDocument.css }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
-        />
+        {ssoThemeDocument.fontStylesheetUrls.map((href) => (
+          <link key={href} rel="stylesheet" href={href} />
+        ))}
       </Head>
       <body>
         <Main />

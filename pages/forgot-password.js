@@ -59,7 +59,7 @@ export default function ForgotPassword() {
     <Box maw={520} mx="auto">
       <AuthShell
         brand={
-          <ThemeIcon color="brand" radius="xl" size={56} variant="light">
+          <ThemeIcon radius="xl" size={56} variant="light">
             <IconKey size={28} stroke={1.8} />
           </ThemeIcon>
         }
@@ -101,7 +101,7 @@ export default function ForgotPassword() {
           <List
             spacing="xs"
             icon={
-              <ThemeIcon color="brand" radius="xl" size={18} variant="light">
+              <ThemeIcon radius="xl" size={18} variant="light">
                 <IconCheck size={12} stroke={2} />
               </ThemeIcon>
             }
