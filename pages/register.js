@@ -19,6 +19,7 @@ import {
   Stack,
   Text,
   TextInput,
+  ThemeIcon,
 } from '@mantine/core'
 import { AuthShell } from '@sovereignsquad/gds-core/server'
 import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
@@ -187,17 +188,9 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
       <Box maw={560} mx="auto">
         <AuthShell
           brand={(
-            <Box
-              bg="var(--mantine-primary-color-light)"
-              c="var(--mantine-primary-color-filled)"
-              component="span"
-              display="inline-flex"
-              h={56}
-              style={{ borderRadius: '9999px', alignItems: 'center', justifyContent: 'center' }}
-              w={56}
-            >
+            <ThemeIcon radius="xl" size={56} variant="light">
               <IconUserPlus size={28} stroke={1.8} />
-            </Box>
+            </ThemeIcon>
           )}
           description="Create your account to continue into the SSO service."
           title="Create Account"

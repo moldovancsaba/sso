@@ -11,6 +11,7 @@ import {
   Group,
   Loader,
   PasswordInput,
+  SimpleGrid,
   Paper,
   Stack,
   Text,
@@ -310,13 +311,13 @@ export default function AccountPage({ initialUser }) {
             <Text c="dimmed" size="sm">
               You can use any linked method to access your account.
             </Text>
-            <Group align="stretch" gap="sm" wrap="wrap">
+            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
               {['password', 'facebook', 'google'].map((method) => {
                 const linked = user.loginMethods?.includes(method)
                 const disableUnlink = (user.loginMethods?.length || 0) <= 1
 
                 return (
-                  <Card key={method} padding="md" style={{ minWidth: 230, flex: '1 1 230px' }}>
+                  <Card key={method} padding="md">
                     <Stack gap="sm">
                       <Group justify="space-between" align="flex-start">
                         <Stack gap={2}>
@@ -341,7 +342,7 @@ export default function AccountPage({ initialUser }) {
                   </Card>
                 )
               })}
-            </Group>
+            </SimpleGrid>
 
             {unlinkError ? (
               <Alert color="red" icon={<IconAlertCircle size={18} />}>
