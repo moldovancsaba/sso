@@ -11,7 +11,7 @@ Design / UI / UX SSOT (authoritative):
 - [Adoption & Migration Playbook](https://github.com/sovereignsquad/general-design-system/blob/main/ADOPTION_AND_MIGRATION_PLAYBOOK.md)
 - [Compliance Toolkit](https://github.com/sovereignsquad/general-design-system/blob/main/COMPLIANCE_TOOLKIT.md)
 
-Aligned SSOT version/date: `7.1.0 / 2026-12-12`
+Aligned SSOT version/date: `7.3.0 / 2026-12-16`
 
 This file records only local adapter state, migration blockers, validation commands, and approved exceptions. The shared GDS repo is authoritative for design rules, runtime contracts, and package usage.
 
@@ -36,19 +36,19 @@ This file records only local adapter state, migration blockers, validation comma
 - Current UI foundation: direct GDS runtime packages only. No local UI adapter, no local stylesheet, no local token authority.
 - Current root provider wiring: [pages/_app.js](../pages/_app.js) via direct `@sovereignsquad/gds-theme/client`
 - Current stylesheet: `@sovereignsquad/gds-theme/styles.css`, imported once in [pages/_app.js](../pages/_app.js). It loads the Mantine core and notifications sheets and defines every `--gds-*` role the components read.
-- Current token/theme authority: [lib/theme/mantineTheme.js](../lib/theme/mantineTheme.js) via `createPublicBrandTheme` from `@sovereignsquad/gds-theme/server` (migrated off the now consumer-prohibited `extendGdsTheme` as part of the 6.0.0 upgrade)
+- Current token/theme authority: the GDS `cobalt` preset, as a fixed theme in the light scheme. [lib/theme/mantineTheme.js](../lib/theme/mantineTheme.js) calls `getGdsThemePresetDocument('cobalt', { colorScheme: 'light' })` from `@sovereignsquad/gds-theme/server` and declares no colour, type, radius or shadow values of its own. [pages/_document.js](../pages/_document.js) renders the document's html attributes, preset CSS and font stylesheets on the server, so the first paint is already cobalt; [pages/_app.js](../pages/_app.js) passes its `theme` to `GdsProvider` with the same scheme.
 - Current app root wiring: [pages/_app.js](../pages/_app.js)
 - Current manifest: [gds-adoption.json](../gds-adoption.json)
 - Installed runtime packages:
-  - `@sovereignsquad/gds-theme@7.1.0`
-  - `@sovereignsquad/gds-core@7.1.0`
-  - `@sovereignsquad/gds-admin@7.1.0`
+  - `@sovereignsquad/gds-theme@7.3.0`
+  - `@sovereignsquad/gds-core@7.3.0`
+  - `@sovereignsquad/gds-admin@7.3.0`
 
 ## Install Source
 
 The npm public registry, since the 7.1.0 upgrade (2026-12-12). Every
 `@sovereignsquad/gds-*` dependency, devDependency and override is the exact version
-`7.1.0`, resolved from `registry.npmjs.org`; `.npmrc` has no scoped registry and CI
+`7.3.0`, resolved from `registry.npmjs.org`; `.npmrc` has no scoped registry and CI
 needs no token. The vendored tarballs under `vendor/gds/`, used since sso 5.41.0, are removed.
 
 To upgrade GDS: set the new version on every `@sovereignsquad/gds-*` entry in

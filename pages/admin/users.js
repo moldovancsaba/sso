@@ -26,6 +26,7 @@ import { DataToolbar, StateBlock } from '@sovereignsquad/gds-core/server'
 import { ResponsiveDataView } from '@sovereignsquad/gds-admin/client'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
+import { mantineTheme } from '../../lib/theme/mantineTheme.js'
 
 const adminNavItems = [
   { href: '/admin/dashboard', label: 'Dashboard' },
@@ -37,7 +38,7 @@ const adminNavItems = [
 function loginMethodColor(method) {
   if (method === 'facebook') return 'blue'
   if (method === 'google') return 'red'
-  return 'brand'
+  return mantineTheme.primaryColor
 }
 
 function loginMethodLabel(method) {

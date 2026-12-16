@@ -41,9 +41,9 @@
     "@mantine/hooks": "9.2.1",
     "@mantine/modals": "9.2.1",
     "@mantine/notifications": "9.2.1",
-    "@sovereignsquad/gds-admin": "7.1.0",
-    "@sovereignsquad/gds-core": "7.1.0",
-    "@sovereignsquad/gds-theme": "7.1.0",
+    "@sovereignsquad/gds-admin": "7.3.0",
+    "@sovereignsquad/gds-core": "7.3.0",
+    "@sovereignsquad/gds-theme": "7.3.0",
     "@tabler/icons-react": "3.44.0",
     "bcryptjs": "^2.4.3",
     "dotenv": "^16.6.1",
@@ -59,8 +59,8 @@
     "zod": "4.6.6"
   },
   "devDependencies": {
-    "@sovereignsquad/gds-compliance": "7.1.0",
-    "@sovereignsquad/gds-eslint-config": "7.1.0",
+    "@sovereignsquad/gds-compliance": "7.3.0",
+    "@sovereignsquad/gds-eslint-config": "7.3.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.0",
     "@types/node": "24.13.3",
@@ -83,9 +83,9 @@
     "@istanbuljs/load-nyc-config": {
       "js-yaml": "^4.3.2"
     },
-    "@sovereignsquad/gds-core": "7.1.0",
-    "@sovereignsquad/gds-theme": "7.1.0",
-    "@sovereignsquad/gds-admin": "7.1.0",
+    "@sovereignsquad/gds-core": "7.3.0",
+    "@sovereignsquad/gds-theme": "7.3.0",
+    "@sovereignsquad/gds-admin": "7.3.0",
     "glob": "^14.0.6",
     "@typescript-eslint/typescript-estree": {
       "minimatch": "^11.0.8"

@@ -19,6 +19,7 @@ import {
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
 import { Button as GdsButton, SectionPanel } from '@sovereignsquad/gds-core/client'
 import { IconAlertCircle, IconCircleCheck } from '@tabler/icons-react'
+import { mantineTheme } from '../lib/theme/mantineTheme.js'
 
 export async function getServerSideProps(context) {
   const { getPublicUserFromRequest } = await import('../lib/publicSessions.mjs')
@@ -72,7 +73,7 @@ function loginMethodColor(method) {
     case 'google':
       return 'red'
     case 'password':
-      return 'brand'
+      return mantineTheme.primaryColor
     default:
       return 'gray'
   }

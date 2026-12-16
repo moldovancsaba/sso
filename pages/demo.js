@@ -183,7 +183,7 @@ export default function DemoPage({ user }) {
               <List
                 spacing="xs"
                 icon={
-                  <ThemeIcon color="brand" radius="xl" size={18} variant="light">
+                  <ThemeIcon radius="xl" size={18} variant="light">
                     <IconCheck size={12} stroke={2} />
                   </ThemeIcon>
                 }

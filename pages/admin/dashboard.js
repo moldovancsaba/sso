@@ -39,7 +39,7 @@ function StatCard({ description, href, icon: Icon, title, value }) {
   return (
     <Card component={Link} href={href} shadow="sm" style={{ textDecoration: 'none' }}>
       <Stack gap="sm">
-        <ThemeIcon color="brand" radius="xl" size={42} variant="light">
+        <ThemeIcon radius="xl" size={42} variant="light">
           <Icon size={22} />
         </ThemeIcon>
         <div>

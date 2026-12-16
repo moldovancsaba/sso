@@ -188,8 +188,8 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
         <AuthShell
           brand={(
             <Box
-              bg="var(--mantine-color-brand-light)"
-              c="var(--mantine-color-brand-filled)"
+              bg="var(--mantine-primary-color-light)"
+              c="var(--mantine-primary-color-filled)"
               component="span"
               display="inline-flex"
               h={56}

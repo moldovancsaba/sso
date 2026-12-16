@@ -45,7 +45,7 @@ function groupScopes(scopes) {
 
 function ShieldMark() {
   return (
-    <ThemeIcon color="brand" radius="xl" size={56} variant="light">
+    <ThemeIcon radius="xl" size={56} variant="light">
       <IconShieldCheck aria-hidden="true" size={28} stroke={1.8} />
     </ThemeIcon>
   )

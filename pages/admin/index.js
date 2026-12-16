@@ -45,7 +45,7 @@ export default function AdminLoginPage() {
     <Box maw={520} mx="auto">
       <AuthShell
         brand={
-          <ThemeIcon color="brand" radius="xl" size={56} variant="light">
+          <ThemeIcon radius="xl" size={56} variant="light">
             <IconLock size={28} stroke={1.8} />
           </ThemeIcon>
         }
@@ -57,7 +57,7 @@ export default function AdminLoginPage() {
         title="SSO Admin"
       >
       <Stack align="center" gap="sm">
-        <Loader color="brand" type="dots" />
+        <Loader type="dots" />
         <Text c="dimmed" size="sm">
           {reauthRequired ? 'Re-authenticating...' : 'Preparing sign-in...'}
         </Text>

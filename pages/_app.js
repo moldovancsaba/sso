@@ -4,7 +4,7 @@ import NextApp from 'next/app';
 import { notifications } from '@mantine/notifications';
 import { GdsProvider } from '@sovereignsquad/gds-theme/client';
 import { useRouter } from 'next/router';
-import { mantineTheme } from '../lib/theme/mantineTheme';
+import { SSO_COLOR_SCHEME, mantineTheme } from '../lib/theme/mantineTheme';
 
 export default function App({ Component, pageProps }) {
   const router = useRouter();
@@ -110,7 +110,7 @@ export default function App({ Component, pageProps }) {
 
   return (
     <GdsProvider
-      defaultColorScheme="light"
+      defaultColorScheme={SSO_COLOR_SCHEME}
       locale="en"
       messages={{}}
       theme={mantineTheme}
