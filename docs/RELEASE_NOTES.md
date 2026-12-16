@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-The design-system packages move from 6.8.0 to 7.3.0 and now install from the public npm registry. The look comes from the design system's Cobalt theme, built from SSO's own blue and typefaces, and is in place from the first paint. The page background now has a soft blue wash, secondary buttons and text links use the text colour instead of blue, and form fields have a light blue tint. The design-system stylesheet is loaded, so icon badges and labels on the sign-in and home pages take their intended light blue tint, and buttons and inputs are slightly taller.
+The design-system packages move from 6.8.0 to 7.3.0 and now install from the public npm registry. The look comes from the design system's Cobalt theme, built from SSO's own blue and typefaces, and is in place from the first paint. The page background now has a soft blue wash, secondary buttons and text links use the text colour instead of blue, and form fields have a light blue tint. An expired or already-used sign-in link now takes you to the sign-in page with a clear message. Before this, it showed a page whose text could not be read. The design-system stylesheet is loaded, so icon badges and labels on the sign-in and home pages take their intended light blue tint, and buttons and inputs are slightly taller.
 
 ## [v5.46.2] - 2026-12-11
 

@@ -9,6 +9,7 @@ import { createPublicSession, setPublicSessionCookie } from '../../../lib/public
 import { isAccountDisabledError, accountDisabledLoginPath } from '../../../lib/userStatus.mjs'
 import { resolveSafeRedirect } from '../../../lib/redirects.mjs'
 import logger from '../../../lib/logger.mjs'
+import { magicLinkInvalidLoginPath } from '../../../lib/magicLinkStatus.mjs'
 import crypto from 'crypto'
 import { getDb } from '../../../lib/db.mjs'
 import { strictRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
@@ -181,51 +182,6 @@ export default async function handler(req, res) {
       stack: error.stack,
     })
 
-    // Return user-friendly error page
-    res.status(401).send(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Magic Link Failed</title>
-          <style>
-            body {
-              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              min-height: 100vh;
-              margin: 0;
-              background: linear-gradient(135deg, var(--mantine-color-blue-filled) 0%, var(--mantine-color-violet-filled) 100%);
-              color: white;
-            }
-            .container {
-              text-align: center;
-              max-width: 500px;
-              padding: 2rem;
-            }
-            h1 { margin-bottom: 1rem; }
-            p { margin-bottom: 1.5rem; line-height: 1.6; }
-            a {
-              display: inline-block;
-              padding: 0.75rem 1.5rem;
-              background: color-mix(in srgb, white 20%, transparent);
-              color: white;
-              text-decoration: none;
-              border-radius: 8px;
-              transition: background 0.3s;
-            }
-            a:hover { background: color-mix(in srgb, white 30%, transparent); }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <h1>🔗 Invalid or Expired Magic Link</h1>
-            <p>This magic link has expired, been used already, or is invalid.</p>
-            <p>Please request a new magic link to sign in.</p>
-            <a href="/login">← Back to Login</a>
-          </div>
-        </body>
-      </html>
-    `)
+    return res.redirect(302, magicLinkInvalidLoginPath())
   }
 }

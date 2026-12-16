@@ -217,7 +217,7 @@ export default function Home() {
       maxContentWidth="lg"
       navItems={publicNavItems}
     >
-      <Stack gap="3rem" py="xl">
+      <Stack gap="2xl" py="xl">
         <RedirectNotice text={LOGOUT_REDIRECT_NOTICE_TEXT} />
         <EditorialHero
           actions={heroActions}

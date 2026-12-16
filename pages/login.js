@@ -32,6 +32,7 @@ import {
   IconLock,
 } from '@tabler/icons-react'
 import { AuthShell, ProviderIdentityButtonGroup } from '@sovereignsquad/gds-core/server'
+import { loginErrorMessage } from '../lib/loginErrors.mjs'
 import { ACCOUNT_DISABLED_MESSAGE } from '../lib/userStatus.mjs'
 import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
 
@@ -44,8 +45,9 @@ export async function getServerSideProps(context) {
   return {
     props: {
       // WHAT: Social and magic-link sign-in redirect a disabled account here with
-      //       ?error=account_disabled; the page shows the same plain message as the API 403.
-      initialError: error === 'account_disabled' ? ACCOUNT_DISABLED_MESSAGE : null,
+      //       ?error=account_disabled (the same plain message as the API 403), and an
+      //       unusable magic link with ?error=magic_link_invalid.
+      initialError: loginErrorMessage(error),
       initialRedirect: redirect || null,
       initialOAuthRequest: oauth_request || null,
       googleEnabled: Boolean((process.env.SSO_GOOGLE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID) && (process.env.SSO_GOOGLE_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET)),
@@ -708,8 +710,8 @@ export default function LoginPage({
                 input: {
                   textAlign: 'center',
                   letterSpacing: '0.3em',
-                  fontFamily: 'monospace',
-                  fontSize: '1.125rem',
+                  fontFamily: 'var(--gds-font-family-mono)',
+                  fontSize: 'var(--gds-font-size-lg)',
                 },
               }}
               onKeyDown={(e) => {
