@@ -681,7 +681,7 @@ export default function AdminUsersPage() {
                 {selectedUser.loginMethods?.length ? selectedUser.loginMethods.map((method) => {
                   const disableUnlink = (selectedUser.loginMethods?.length || 0) <= 1
                   return (
-                    <Card key={method} padding="md" style={{ minWidth: 220 }}>
+                    <Card key={method} padding="md" miw={220}>
                       <Group justify="space-between" align="flex-start">
                         <Stack gap={4}>
                           <Text fw={600} size="sm">{loginMethodLabel(method)}</Text>

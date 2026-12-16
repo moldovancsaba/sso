@@ -37,7 +37,7 @@ const adminNavItems = [
 
 function StatCard({ description, href, icon: Icon, title, value }) {
   return (
-    <Card component={Link} href={href} shadow="sm" style={{ textDecoration: 'none' }}>
+    <Card component={Link} href={href} shadow="sm" td="none">
       <Stack gap="sm">
         <ThemeIcon radius="xl" size={42} variant="light">
           <Icon size={22} />
