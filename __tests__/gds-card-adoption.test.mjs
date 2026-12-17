@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 const ROOT = new URL('..', import.meta.url).pathname
 const read = (path) => readFileSync(`${ROOT}${path}`, 'utf8')
 
-describe('GDS card adoption (#191)', () => {
+describe('GDS card adoption', () => {
   it('admin dashboard renders counts with MetricCard and no fixed status card', () => {
     const source = read('pages/admin/dashboard.js')
     expect(source).toMatch(/import \{[^}]*\bMetricCard\b[^}]*\} from '@sovereignsquad\/gds-core\/server'/)
