@@ -14,10 +14,8 @@ import {
   SimpleGrid,
   Stack,
   Text,
-  ThemeIcon,
 } from '@mantine/core'
 import {
-  IconActivityHeartbeat,
   IconAlertCircle,
   IconApps,
   IconChecklist,
@@ -25,6 +23,7 @@ import {
   IconUsers,
 } from '@tabler/icons-react'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
+import { MetricCard } from '@sovereignsquad/gds-core/server'
 import { PageHeader as GdsPageHeader } from '@sovereignsquad/gds-admin/server'
 
 const adminNavItems = [
@@ -34,31 +33,6 @@ const adminNavItems = [
   { href: '/admin/oauth-clients', label: 'Clients' },
   { href: '/admin/privacy-erasure', label: 'Privacy erasure' },
 ]
-
-function StatCard({ description, href, icon: Icon, title, value }) {
-  return (
-    <Card component={Link} href={href} shadow="sm" td="none">
-      <Stack gap="sm">
-        <ThemeIcon radius="xl" size={42} variant="light">
-          <Icon size={22} />
-        </ThemeIcon>
-        <div>
-          <Text c="dimmed" size="sm">
-            {title}
-          </Text>
-          <Text fw={700} size="xl">
-            {value}
-          </Text>
-        </div>
-        {description ? (
-          <Text c="dimmed" size="sm">
-            {description}
-          </Text>
-        ) : null}
-      </Stack>
-    </Card>
-  )
-}
 
 export default function AdminDashboard() {
   const router = useRouter()
@@ -223,27 +197,18 @@ export default function AdminDashboard() {
           </Alert>
         ) : null}
 
-        <SimpleGrid cols={{ base: 1, md: 3 }}>
-          <StatCard
+        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <MetricCard
             description="Registered public accounts managed by this SSO instance."
-            href="/admin/users"
-            icon={IconUsers}
-            title="Total Users"
+            icon={<IconUsers size={22} />}
+            label="Total users"
             value={stats.totalUsers}
           />
-          <StatCard
+          <MetricCard
             description="OAuth applications currently configured for the platform."
-            href="/admin/oauth-clients"
-            icon={IconApps}
-            title="OAuth Clients"
+            icon={<IconApps size={22} />}
+            label="OAuth clients"
             value={stats.totalClients}
-          />
-          <StatCard
-            description="Centralized access and permission activity across the system."
-            href="/admin/activity"
-            icon={IconActivityHeartbeat}
-            title="System Status"
-            value="Operational"
           />
         </SimpleGrid>
 

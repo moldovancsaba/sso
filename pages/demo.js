@@ -11,12 +11,12 @@ import {
   Group,
   List,
   Paper,
-  SimpleGrid,
   Stack,
   Text,
   ThemeIcon,
   Title,
 } from '@mantine/core'
+import { DetailFactsTable } from '@sovereignsquad/gds-core/server'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
 import { IconCheck, IconLogout } from '@tabler/icons-react'
 import { getPublicUserFromRequest } from '../lib/publicSessions.mjs'
@@ -58,17 +58,6 @@ export async function getServerSideProps({ req }) {
   }
 }
 
-function InfoCard({ children, label }) {
-  return (
-    <Card p="md">
-      <Text c="dimmed" fw={700} size="xs" tt="uppercase">
-        {label}
-      </Text>
-      {children}
-    </Card>
-  )
-}
-
 export default function DemoPage({ user }) {
   const router = useRouter()
   const [loggingOut, setLoggingOut] = useState(false)
@@ -93,7 +82,7 @@ export default function DemoPage({ user }) {
   }
 
   const formatDate = (isoString) => {
-    if (!isoString) return 'N/A'
+    if (!isoString) return null
     const date = new Date(isoString)
     return date.toLocaleString('en-US', {
       year: 'numeric',
@@ -150,26 +139,16 @@ export default function DemoPage({ user }) {
                 </Badge>
               </Group>
 
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <InfoCard label="User ID">
-                  <Code block>{user.id}</Code>
-                </InfoCard>
-                <InfoCard label="Email Address">
-                  <Text>{user.email}</Text>
-                </InfoCard>
-                <InfoCard label="Full Name">
-                  <Text>{user.name}</Text>
-                </InfoCard>
-                <InfoCard label="Role">
-                  <Text tt="capitalize">{user.role || 'user'}</Text>
-                </InfoCard>
-                <InfoCard label="Account Created">
-                  <Text>{formatDate(user.createdAt)}</Text>
-                </InfoCard>
-                <InfoCard label="Last Login">
-                  <Text>{formatDate(user.lastLoginAt)}</Text>
-                </InfoCard>
-              </SimpleGrid>
+              <DetailFactsTable
+                facts={[
+                  { id: 'user-id', label: 'User ID', value: <Code>{user.id}</Code> },
+                  { id: 'email', label: 'Email address', value: user.email },
+                  { id: 'name', label: 'Full name', value: user.name },
+                  { id: 'role', label: 'Role', value: <Text span tt="capitalize">{user.role || 'user'}</Text> },
+                  { id: 'created', label: 'Account created', value: formatDate(user.createdAt) },
+                  { id: 'last-login', label: 'Last login', value: formatDate(user.lastLoginAt) },
+                ]}
+              />
             </Stack>
           </Card>
 

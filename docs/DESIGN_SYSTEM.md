@@ -69,6 +69,8 @@ To upgrade GDS: set the new version on every `@sovereignsquad/gds-*` entry in
   - [pages/index.js](../pages/index.js) via `PublicShell`, `EditorialHero`, `FeatureBand`, `ConsumerSection`, `ConsumerDashboardGrid`, `EditorialCard`, `AccentPanel`, and `CtaButtonGroup`
   - [pages/privacy.js](../pages/privacy.js), [pages/terms.js](../pages/terms.js), [pages/data-deletion.js](../pages/data-deletion.js), and [pages/test-fetch.js](../pages/test-fetch.js) via direct `PublicShell`, `PublicBrandFooter`, and `ArticleShell`
   - editorial callouts on core docs pages via `AccentPanel`
+  - [pages/admin/dashboard.js](../pages/admin/dashboard.js) via `MetricCard` (user and client counts)
+  - [pages/demo.js](../pages/demo.js) via `DetailFactsTable` (account facts, custom schema)
 - `@sovereignsquad/gds-admin/client`
   - [pages/admin/users.js](../pages/admin/users.js)
   - [pages/admin/oauth-clients.js](../pages/admin/oauth-clients.js)
