@@ -25,7 +25,129 @@
     "EditorialCard"
   ],
   "localAdapters": [],
-  "approvedExceptions": [],
+  "approvedExceptions": [
+    {
+      "owner": "sso-platform",
+      "reviewDate": "2027-03-19",
+      "status": "temporary",
+      "surface": "pages/login.js",
+      "category": "package-coverage-gap",
+      "scope": [
+        "pages/login.js"
+      ],
+      "reason": "The six-digit PIN input centres and spaces its digits through Mantine styles.input; neither textAlign nor letterSpacing has a prop on the inner input, and GDS has no letter-spacing token, so the spacing is a raw 0.3em.",
+      "allowedImplementation": [
+        "styles={{ input: { textAlign: 'center', letterSpacing: '0.3em', fontFamily: 'var(--gds-font-family-mono)', fontSize: 'var(--gds-font-size-lg)' } }} on the PIN TextInput"
+      ],
+      "mustStillUse": [
+        "GDS font and size tokens for the PIN input"
+      ],
+      "mustNotDo": [
+        "raw colour values",
+        "raw lengths other than the 0.3em letter spacing",
+        "styles on any other control"
+      ],
+      "exitCondition": "GDS ships a one-time-code input, or TextInput exposes input text alignment and letter spacing as props."
+    },
+    {
+      "owner": "sso-platform",
+      "reviewDate": "2027-03-19",
+      "status": "temporary",
+      "surface": "pages/admin/users.js",
+      "category": "package-coverage-gap",
+      "scope": [
+        "pages/admin/users.js"
+      ],
+      "reason": "Deleting a user asks for the email through prompt() before the GDS confirm dialog, because GDS confirm has no typed check.",
+      "allowedImplementation": [
+        "window.prompt for the typed email, followed by the GDS confirm dialog"
+      ],
+      "mustStillUse": [
+        "useGdsConfirm with the destructive variant for the delete itself"
+      ],
+      "mustNotDo": [
+        "window.confirm",
+        "deleting when the typed email does not match"
+      ],
+      "exitCondition": "GDS confirm supports typed confirmation (sovereignsquad/general-design-system#1107)."
+    },
+    {
+      "owner": "sso-platform",
+      "reviewDate": "2027-03-19",
+      "status": "temporary",
+      "surface": "Mantine Alert on focus or dismiss",
+      "category": "package-coverage-gap",
+      "scope": [
+        "pages/login.js",
+        "pages/register.js",
+        "pages/admin/privacy-erasure.js",
+        "lib/RedirectNotice.js"
+      ],
+      "reason": "These alerts take focus or are dismissible; InlineAlert cannot take a ref or an onClose.",
+      "allowedImplementation": [
+        "Mantine Alert with theme colours only"
+      ],
+      "mustStillUse": [
+        "InlineAlert for every alert that needs neither focus nor dismissal"
+      ],
+      "mustNotDo": [
+        "raw colours or inline styles on the Alert"
+      ],
+      "exitCondition": "InlineAlert forwards a ref and accepts onClose (sovereignsquad/general-design-system#1108)."
+    },
+    {
+      "owner": "sso-platform",
+      "reviewDate": "2027-03-19",
+      "status": "temporary",
+      "surface": "pages/docs/examples/vanilla.js",
+      "category": "product-authored-experience",
+      "scope": [
+        "pages/docs/examples/vanilla.js"
+      ],
+      "reason": "The page shows sample HTML and CSS as text for integrators; the colour and length literals are part of the sample code, not page styling. gds/no-raw-design-values is off for this file only.",
+      "allowedImplementation": [
+        "raw design values inside sample code strings rendered as code"
+      ],
+      "mustStillUse": [
+        "GDS components and tokens for the page itself"
+      ],
+      "mustNotDo": [
+        "applying the sample values as styles on the page"
+      ],
+      "exitCondition": "The vanilla sample moves to a file outside pages/, or the rule can ignore code-block strings.",
+      "a11yRequirements": [
+        "sample code renders as text inside Mantine Code block elements"
+      ],
+      "testingRequirements": [
+        "npm run lint covers the rest of pages/ with the rule on"
+      ],
+      "observabilityRequirements": [
+        "none; static documentation content"
+      ]
+    },
+    {
+      "owner": "sso-platform",
+      "reviewDate": "2027-03-19",
+      "status": "temporary",
+      "surface": "Long-form docs prose",
+      "category": "migration-bridge",
+      "scope": [
+        "pages/docs/app-permissions.js",
+        "pages/docs/admin-approval.js"
+      ],
+      "reason": "Two narrative docs pages disable react/no-unescaped-entities for quote and apostrophe characters in prose. Lint only; nothing reaches the rendered page.",
+      "allowedImplementation": [
+        "file-level react/no-unescaped-entities disable"
+      ],
+      "mustStillUse": [
+        "every gds/ lint rule"
+      ],
+      "mustNotDo": [
+        "disabling any other rule"
+      ],
+      "exitCondition": "The prose is rewritten with escaped entities or typographic quotes."
+    }
+  ],
   "compliance": {
     "documentationPaths": [
       "README.md",

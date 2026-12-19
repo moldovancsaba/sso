@@ -20,7 +20,7 @@ const config = [
   ...compat.extends('next/core-web-vitals'),
   ...gdsConfig,
   {
-    files: ['pages/api/**/*.js', 'pages/docs/examples/vanilla.js'],
+    files: ['pages/docs/examples/vanilla.js'],
     rules: {
       'gds/no-raw-design-values': 'off',
     },
