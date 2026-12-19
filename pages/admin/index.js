@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/router'
-import { Box, Loader, Stack, Text, ThemeIcon } from '@mantine/core'
+import { Box, ThemeIcon } from '@mantine/core'
 import { AuthShell } from '@sovereignsquad/gds-core/server'
 import { IconLock } from '@tabler/icons-react'
 import { encodeAdminLoginState, sanitizeAdminRedirectPath } from '../../lib/adminAuthFlow.js'
+import { StateBlock } from '@sovereignsquad/gds-core/server'
 
 /**
  * Admin Login Page - OAuth Flow
@@ -56,12 +57,7 @@ export default function AdminLoginPage() {
         }
         title="SSO Admin"
       >
-      <Stack align="center" gap="sm">
-        <Loader type="dots" />
-        <Text c="dimmed" size="sm">
-          {reauthRequired ? 'Re-authenticating...' : 'Preparing sign-in...'}
-        </Text>
-      </Stack>
+      <StateBlock compact title={reauthRequired ? 'Re-authenticating...' : 'Preparing sign-in...'} variant="loading" />
       </AuthShell>
     </Box>
   )

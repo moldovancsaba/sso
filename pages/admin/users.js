@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import {
   ActionIcon,
-  Alert,
   Badge,
   Button,
   Card,
@@ -21,9 +20,10 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
-import { IconAlertCircle, IconCircleCheck, IconLogout } from '@tabler/icons-react'
-import { DataToolbar, StateBlock } from '@sovereignsquad/gds-core/server'
+import { IconLogout } from '@tabler/icons-react'
+import { DataToolbar, InlineAlert, StateBlock, StatusBadge } from '@sovereignsquad/gds-core/server'
 import { ResponsiveDataView } from '@sovereignsquad/gds-admin/client'
+import { useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
 import { mantineTheme } from '../../lib/theme/mantineTheme.js'
@@ -52,6 +52,8 @@ function openUserDetails(user, setSelectedUser, setShowDetails) {
 }
 
 export default function AdminUsersPage() {
+  const { confirm, confirmDestructive } = useGdsConfirm()
+  const { notifyActionComplete, notifyError } = useGdsToasts()
   const router = useRouter()
   const [admin, setAdmin] = useState(null)
   const [users, setUsers] = useState([])
@@ -70,13 +72,11 @@ export default function AdminUsersPage() {
   const [appPermissionsError, setAppPermissionsError] = useState('')
   const [appActionLoading, setAppActionLoading] = useState({})
   const [selectedRoles, setSelectedRoles] = useState({})
-  const [permissionSuccess, setPermissionSuccess] = useState('')
 
   const [linkingProvider, setLinkingProvider] = useState(null)
   const [linkFormData, setLinkFormData] = useState({ providerId: '', email: '', name: '', picture: '' })
   const [linkLoading, setLinkLoading] = useState(false)
   const [linkError, setLinkError] = useState('')
-  const [linkSuccess, setLinkSuccess] = useState('')
   const [unlinkLoading, setUnlinkLoading] = useState(false)
 
   const fetchUsers = useCallback(async () => {
@@ -132,11 +132,9 @@ export default function AdminUsersPage() {
       setAppPermissionsLoading(false)
       setAppActionLoading({})
       setSelectedRoles({})
-      setPermissionSuccess('')
       setLinkingProvider(null)
       setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
       setLinkError('')
-      setLinkSuccess('')
     }
   }, [showDetails, selectedUser?.id])
 
@@ -158,7 +156,6 @@ export default function AdminUsersPage() {
   const fetchAppPermissions = async (userId) => {
     setAppPermissionsLoading(true)
     setAppPermissionsError('')
-    setPermissionSuccess('')
 
     try {
       const data = await fetchAdminJson(`/api/admin/app-permissions/${userId}`)
@@ -181,7 +178,8 @@ export default function AdminUsersPage() {
   }
 
   const handleDisableUser = async (userId) => {
-    if (!confirm('Disable this user account? They will not be able to log in.')) return
+    const confirmed = await confirm({ title: 'Disable user account', message: 'They will not be able to log in.', confirmAction: 'confirm', danger: true })
+    if (!confirmed) return
     setActionLoading(true)
     try {
       const result = await fetchAdminJson(`/api/admin/public-users/${userId}`, {
@@ -230,10 +228,16 @@ export default function AdminUsersPage() {
   }
 
   const handleDeleteUser = async (userId, userEmail) => {
-    if (!confirm(`PERMANENTLY DELETE user ${userEmail}? This action cannot be undone and will remove all associated data.`)) return
+    const confirmed = await confirmDestructive({
+      title: 'Permanently delete user',
+      message: 'This cannot be undone and removes all associated data.',
+      targetName: userEmail,
+    })
+    if (!confirmed) return
+    // Typed check stays on prompt() until GDS confirm supports it (sovereignsquad/general-design-system#1107).
     const confirmation = prompt(`Type "${userEmail}" to confirm deletion:`)
     if (confirmation !== userEmail) {
-      alert('Confirmation failed. User not deleted.')
+      notifyError({ title: 'User not deleted', message: 'The typed email did not match.' })
       return
     }
 
@@ -258,7 +262,6 @@ export default function AdminUsersPage() {
   const handleGrantAccess = async (userId, clientId, role) => {
     setAppActionLoading((prev) => ({ ...prev, [clientId]: true }))
     setAppPermissionsError('')
-    setPermissionSuccess('')
 
     try {
       await fetchAdminJson(`/api/admin/app-permissions/${userId}`, {
@@ -267,8 +270,7 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ clientId, role, status: 'approved' }),
       })
 
-      setPermissionSuccess(`Access granted as ${role}`)
-      setTimeout(() => setPermissionSuccess(''), 3000)
+      notifyActionComplete({ title: `Access granted as ${role}` })
       await fetchAppPermissions(userId)
     } catch (err) {
       if (!isAuthRedirectError(err)) {
@@ -281,13 +283,19 @@ export default function AdminUsersPage() {
   }
 
   const handleRevokeAccess = async (userId, clientId, appName) => {
-    if (!confirm(`Revoke user's access to ${appName}? They will no longer be able to log in to this application.`)) {
+    const confirmed = await confirm({
+      title: 'Revoke application access',
+      message: 'They will no longer be able to log in to this application.',
+      targetName: appName,
+      confirmAction: 'confirm',
+      danger: true,
+    })
+    if (!confirmed) {
       return
     }
 
     setAppActionLoading((prev) => ({ ...prev, [clientId]: true }))
     setAppPermissionsError('')
-    setPermissionSuccess('')
 
     try {
       await fetchAdminJson(`/api/admin/app-permissions/${userId}`, {
@@ -296,8 +304,7 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ clientId }),
       })
 
-      setPermissionSuccess('Access revoked successfully')
-      setTimeout(() => setPermissionSuccess(''), 3000)
+      notifyActionComplete({ title: 'Access revoked successfully' })
       await fetchAppPermissions(userId)
     } catch (err) {
       if (!isAuthRedirectError(err)) {
@@ -312,7 +319,6 @@ export default function AdminUsersPage() {
   const handleChangeRole = async (userId, clientId, newRole) => {
     setAppActionLoading((prev) => ({ ...prev, [clientId]: true }))
     setAppPermissionsError('')
-    setPermissionSuccess('')
 
     try {
       await fetchAdminJson(`/api/admin/app-permissions/${userId}`, {
@@ -321,8 +327,7 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ clientId, role: newRole }),
       })
 
-      setPermissionSuccess(`Role changed to ${newRole}`)
-      setTimeout(() => setPermissionSuccess(''), 3000)
+      notifyActionComplete({ title: `Role changed to ${newRole}` })
       await fetchAppPermissions(userId)
     } catch (err) {
       if (!isAuthRedirectError(err)) {
@@ -341,7 +346,6 @@ export default function AdminUsersPage() {
   const handleLinkProvider = async (userId, provider, formData) => {
     setLinkLoading(true)
     setLinkError('')
-    setLinkSuccess('')
 
     try {
       await fetchAdminJson(`/api/admin/public-users/${userId}/link`, {
@@ -350,11 +354,10 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ provider, providerData: formData }),
       })
 
-      setLinkSuccess(`${provider} linked successfully`)
+      notifyActionComplete({ title: `${provider} linked successfully` })
       setLinkingProvider(null)
       setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
       fetchUsers()
-      setTimeout(() => setLinkSuccess(''), 3000)
     } catch (err) {
       if (!isAuthRedirectError(err)) {
         setLinkError(err.message || 'Connection error')
@@ -366,7 +369,8 @@ export default function AdminUsersPage() {
 
   const handleAdminUnlinkProvider = async (userId, provider) => {
     const providerName = provider === 'password' ? 'Email+Password' : provider.charAt(0).toUpperCase() + provider.slice(1)
-    if (!confirm(`Unlink ${providerName} from this user's account?`)) return
+    const confirmed = await confirm({ title: `Unlink ${providerName}`, message: "The provider is removed from this user's account.", confirmAction: 'confirm', danger: true })
+    if (!confirmed) return
 
     setUnlinkLoading(true)
     try {
@@ -483,14 +487,7 @@ export default function AdminUsersPage() {
           </Paper>
 
         {message ? (
-          <Alert
-            aria-live="polite"
-            color={message.type === 'error' ? 'red' : 'green'}
-            icon={message.type === 'error' ? <IconAlertCircle size={18} /> : <IconCircleCheck size={18} />}
-            role={message.type === 'error' ? 'alert' : 'status'}
-          >
-            {message.text}
-          </Alert>
+          <InlineAlert severity={message.type === 'error' ? 'error' : 'success'} title={message.text} />
         ) : null}
 
         <Card>
@@ -586,9 +583,9 @@ export default function AdminUsersPage() {
                   key: 'status',
                   label: 'Status',
                   render: (user) => (
-                    <Badge color={user.status === 'active' ? 'green' : 'red'} variant="light">
+                    <StatusBadge status={(user.status || 'active') === 'active' ? 'success' : 'danger'}>
                       {user.status || 'active'}
-                    </Badge>
+                    </StatusBadge>
                   ),
                 },
                 {
@@ -628,9 +625,9 @@ export default function AdminUsersPage() {
                         <Text fw={600}>{user.email}</Text>
                         <Text c="dimmed" size="sm">{user.name || 'No name set'}</Text>
                       </Stack>
-                      <Badge color={user.status === 'active' ? 'green' : 'red'} variant="light">
+                      <StatusBadge status={(user.status || 'active') === 'active' ? 'success' : 'danger'}>
                         {user.status || 'active'}
-                      </Badge>
+                      </StatusBadge>
                     </Group>
                     <Group gap={4} wrap="wrap">
                       {user.loginMethods?.length ? user.loginMethods.map((method) => (
@@ -703,25 +700,18 @@ export default function AdminUsersPage() {
               </Group>
 
               <Divider label="Application Access" labelPosition="left" />
-              <Alert color="blue">
-                You are acting as an SSO administrator. Assigned roles here apply within the selected application, not within the SSO system itself.
-              </Alert>
-
-              {permissionSuccess ? (
-                <Alert color="green" icon={<IconCircleCheck size={18} />}>
-                  {permissionSuccess}
-                </Alert>
-              ) : null}
+              <InlineAlert severity="info" title="You are acting as an SSO administrator. Assigned roles here apply within the selected application, not within the SSO system itself." />
 
               {appPermissionsError ? (
-                <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                  <Group justify="space-between">
-                    <span>{appPermissionsError}</span>
+                <InlineAlert
+                  action={(
                     <Button onClick={() => fetchAppPermissions(selectedUser.id)} size="compact-sm" variant="default">
                       Retry
                     </Button>
-                  </Group>
-                </Alert>
+                  )}
+                  severity="error"
+                  title={appPermissionsError}
+                />
               ) : null}
 
               {appPermissionsLoading ? (
@@ -754,9 +744,9 @@ export default function AdminUsersPage() {
                             ) : null}
                           </div>
                           <Group gap="xs">
-                            <Badge color={isApproved ? 'green' : isPending ? 'yellow' : 'gray'} variant="light">
+                            <StatusBadge status={isApproved ? 'success' : isPending ? 'warning' : 'neutral'}>
                               {app.status}
-                            </Badge>
+                            </StatusBadge>
                             <Badge variant="outline">Role: {app.role}</Badge>
                           </Group>
                           <NativeSelect
@@ -811,7 +801,6 @@ export default function AdminUsersPage() {
                       setLinkingProvider('facebook')
                       setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
                       setLinkError('')
-                      setLinkSuccess('')
                     }} variant="light">
                       Link Facebook
                     </Button>
@@ -821,7 +810,6 @@ export default function AdminUsersPage() {
                       setLinkingProvider('google')
                       setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
                       setLinkError('')
-                      setLinkSuccess('')
                     }} variant="light">
                       Link Google
                     </Button>
@@ -839,7 +827,6 @@ export default function AdminUsersPage() {
                         setLinkingProvider(null)
                         setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
                         setLinkError('')
-                        setLinkSuccess('')
                       }} size="compact-sm" variant="default">
                         Cancel
                       </Button>
@@ -871,15 +858,8 @@ export default function AdminUsersPage() {
                     >
                       Link {linkingProvider === 'facebook' ? 'Facebook' : 'Google'} Account
                     </Button>
-                    {linkSuccess ? (
-                      <Alert color="green" icon={<IconCircleCheck size={18} />}>
-                        {linkSuccess}
-                      </Alert>
-                    ) : null}
                     {linkError ? (
-                      <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                        {linkError}
-                      </Alert>
+                      <InlineAlert severity="error" title={linkError} />
                     ) : null}
                   </Stack>
                 </Paper>

@@ -21,7 +21,7 @@ import {
   TextInput,
   ThemeIcon,
 } from '@mantine/core'
-import { AuthShell } from '@sovereignsquad/gds-core/server'
+import { AuthShell, InlineAlert } from '@sovereignsquad/gds-core/server'
 import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
 import { IconAlertCircle, IconAt, IconLock, IconUser, IconUserPlus } from '@tabler/icons-react'
 
@@ -197,9 +197,7 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
         >
         <Stack gap="lg">
           {serverError ? (
-            <Alert color="red" icon={<IconAlertCircle size={16} />} title="Registration failed">
-              {serverError}
-            </Alert>
+            <InlineAlert message={serverError} severity="error" title="Registration failed" />
           ) : null}
 
           {accountExists ? (

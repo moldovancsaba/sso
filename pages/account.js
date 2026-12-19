@@ -3,13 +3,11 @@ import Head from 'next/head'
 import Link from 'next/link'
 import RedirectNotice from '../lib/RedirectNotice.js'
 import {
-  Alert,
   Badge,
   Button,
   Card,
   Container,
   Group,
-  Loader,
   PasswordInput,
   SimpleGrid,
   Paper,
@@ -18,9 +16,10 @@ import {
   TextInput,
 } from '@mantine/core'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
-import { Button as GdsButton, SectionPanel } from '@sovereignsquad/gds-core/client'
-import { IconAlertCircle, IconCircleCheck } from '@tabler/icons-react'
+import { Button as GdsButton, SectionPanel, useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
+
 import { mantineTheme } from '../lib/theme/mantineTheme.js'
+import { InlineAlert, StateBlock } from '@sovereignsquad/gds-core/server'
 
 export async function getServerSideProps(context) {
   const { getPublicUserFromRequest } = await import('../lib/publicSessions.mjs')
@@ -86,6 +85,8 @@ function loginMethodLabel(method) {
 }
 
 export default function AccountPage({ initialUser }) {
+  const { confirm, confirmDestructive } = useGdsConfirm()
+  const { notifyError } = useGdsToasts()
   const [authorizations, setAuthorizations] = useState([])
   const [authsLoading, setAuthsLoading] = useState(true)
   const [changingPassword, setChangingPassword] = useState(false)
@@ -211,7 +212,13 @@ export default function AccountPage({ initialUser }) {
   }
 
   const handleRevokeService = async (authId, clientName) => {
-    if (!confirm(`Are you sure you want to revoke access for "${clientName}"?`)) {
+    const confirmed = await confirmDestructive({
+      title: 'Revoke access',
+      message: 'The application loses access to your account until you sign in to it again.',
+      targetName: clientName,
+      confirmAction: 'confirm',
+    })
+    if (!confirmed) {
       return
     }
 
@@ -224,11 +231,11 @@ export default function AccountPage({ initialUser }) {
       if (res.ok) {
         setAuthorizations(authorizations.filter((auth) => auth._id !== authId))
       } else {
-        alert('Failed to revoke access')
+        notifyError({ title: 'Failed to revoke access' })
       }
     } catch (err) {
       console.error('Revoke error:', err)
-      alert('An unexpected error occurred')
+      notifyError({ title: 'An unexpected error occurred' })
     }
   }
 
@@ -237,11 +244,16 @@ export default function AccountPage({ initialUser }) {
     const methodsCount = user.loginMethods?.length || 0
 
     if (methodsCount <= 1) {
-      alert('Cannot unlink - you must have at least one login method')
+      notifyError({ title: 'Cannot unlink', message: 'You must have at least one login method.' })
       return
     }
 
-    if (!confirm(`Unlink ${providerName}? You can re-link it later by logging in with ${providerName}.`)) {
+    const confirmed = await confirm({
+      title: `Unlink ${providerName}`,
+      message: `You can re-link it later by logging in with ${providerName}.`,
+      confirmAction: 'confirm',
+    })
+    if (!confirmed) {
       return
     }
 
@@ -345,9 +357,7 @@ export default function AccountPage({ initialUser }) {
             </SimpleGrid>
 
             {unlinkError ? (
-              <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                {unlinkError}
-              </Alert>
+              <InlineAlert severity="error" title={unlinkError} />
             ) : null}
 
             <Text c="dimmed" size="xs">
@@ -373,14 +383,10 @@ export default function AccountPage({ initialUser }) {
             {editingProfile ? (
               <Stack component="form" gap="md" onSubmit={handleProfileUpdate}>
                 {profileError ? (
-                  <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                    {profileError}
-                  </Alert>
+                  <InlineAlert severity="error" title={profileError} />
                 ) : null}
                 {profileSuccess ? (
-                  <Alert color="green" icon={<IconCircleCheck size={18} />}>
-                    Profile updated successfully.
-                  </Alert>
+                  <InlineAlert severity="success" title="Profile updated successfully." />
                 ) : null}
 
                 <TextInput
@@ -427,9 +433,7 @@ export default function AccountPage({ initialUser }) {
             <Text c="dimmed" size="sm">Services that currently have access to your SSO account.</Text>
 
             {authsLoading ? (
-              <Group justify="center" py="md">
-                <Loader size="sm" />
-              </Group>
+              <StateBlock compact title="Loading connected services" variant="loading" />
             ) : authorizations.length === 0 ? (
               <Text c="dimmed" size="sm">No connected services yet.</Text>
             ) : (
@@ -480,14 +484,10 @@ export default function AccountPage({ initialUser }) {
             {changingPassword ? (
               <Stack component="form" gap="md" onSubmit={handlePasswordChange}>
                 {passwordError ? (
-                  <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                    {passwordError}
-                  </Alert>
+                  <InlineAlert severity="error" title={passwordError} />
                 ) : null}
                 {passwordSuccess ? (
-                  <Alert color="green" icon={<IconCircleCheck size={18} />}>
-                    Password changed successfully.
-                  </Alert>
+                  <InlineAlert severity="success" title="Password changed successfully." />
                 ) : null}
 
                 <PasswordInput

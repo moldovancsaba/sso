@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import {
-  Alert,
   Anchor,
   Box,
   Button,
@@ -11,8 +10,8 @@ import {
   Text,
   TextInput,
 } from '@mantine/core'
-import { AuthShell } from '@sovereignsquad/gds-core/server'
-import { IconAlertCircle, IconCircleCheck } from '@tabler/icons-react'
+import { AuthShell, InlineAlert } from '@sovereignsquad/gds-core/server'
+
 
 export async function getServerSideProps() {
   return { props: {} }
@@ -68,15 +67,11 @@ export default function AdminForgotPassword() {
       <Paper p="lg">
         <Stack component="form" gap="md" onSubmit={handleSubmit}>
           {success ? (
-            <Alert color="green" icon={<IconCircleCheck size={18} />}>
-              {message}
-            </Alert>
+            <InlineAlert severity="success" title={message} />
           ) : null}
 
           {message && !success ? (
-            <Alert color="red" icon={<IconAlertCircle size={18} />}>
-              {message}
-            </Alert>
+            <InlineAlert severity="error" title={message} />
           ) : null}
 
           {!success ? (

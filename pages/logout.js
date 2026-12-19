@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
-import { Box, Loader, Stack, Text, ThemeIcon } from '@mantine/core'
+import { Box, ThemeIcon } from '@mantine/core'
 import { AuthShell } from '@sovereignsquad/gds-core/server'
 import { IconLogout } from '@tabler/icons-react'
 import { revokeAllSessions } from '../lib/adminAuthFlow.js'
 import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
+import { StateBlock } from '@sovereignsquad/gds-core/server'
 
 export default function LogoutPage() {
   const router = useRouter()
@@ -66,12 +67,7 @@ export default function LogoutPage() {
           description="Please wait while we clear your active sessions and return you to a safe destination."
           title={status}
         >
-        <Stack align="center" gap="md" py="sm">
-          <Loader size="lg" />
-          <Text c="dimmed" size="sm">
-            Please wait...
-          </Text>
-        </Stack>
+        <StateBlock compact title="Please wait..." variant="loading" />
         </AuthShell>
       </Box>
     </>

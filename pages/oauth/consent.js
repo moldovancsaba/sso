@@ -11,9 +11,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Head from 'next/head'
-import { Alert, Anchor, Box, Button, Group, Image, List, Stack, Text, ThemeIcon } from '@mantine/core'
-import { IconAlertCircle, IconShieldCheck } from '@tabler/icons-react'
-import { AuthShell, StateBlock } from '@sovereignsquad/gds-core/server'
+import { Anchor, Box, Button, Group, Image, List, Stack, Text, ThemeIcon } from '@mantine/core'
+import { IconShieldCheck } from '@tabler/icons-react'
+import { AuthShell, InlineAlert, StateBlock } from '@sovereignsquad/gds-core/server'
 import { consentPageServerProps } from '../../lib/oauth/consentPage.mjs'
 
 export async function getServerSideProps(context) {
@@ -255,16 +255,16 @@ export default function ConsentPage({ requestId, invalidLink }) {
         </Stack>
 
         {retryDecision ? (
-          <Alert color="red" icon={<IconAlertCircle aria-hidden="true" size={18} />} role="alert" title="Your answer was not sent" variant="light">
-            <Stack gap="xs">
-              <Text size="sm">The connection failed. Your choice was not lost; try again.</Text>
-              <Group>
-                <Button onClick={() => decide(retryDecision)} size="xs" type="button" variant="default">
-                  Retry
-                </Button>
-              </Group>
-            </Stack>
-          </Alert>
+          <InlineAlert
+            action={(
+              <Button onClick={() => decide(retryDecision)} size="xs" type="button" variant="default">
+                Retry
+              </Button>
+            )}
+            message="The connection failed. Your choice was not lost; try again."
+            severity="error"
+            title="Your answer was not sent"
+          />
         ) : null}
 
         <Group grow>

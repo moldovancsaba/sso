@@ -1,10 +1,11 @@
 {
   "schemaVersion": 1,
-  "gdsVersion": "7.3.0",
+  "gdsVersion": "7.4.1",
   "productArchetype": "hybrid",
   "supportedEntryPoints": [
     "@sovereignsquad/gds-theme/client",
     "@sovereignsquad/gds-theme/server",
+    "@sovereignsquad/gds-core/client",
     "@sovereignsquad/gds-core/server",
     "@sovereignsquad/gds-admin/client",
     "@sovereignsquad/gds-admin/server"
@@ -76,5 +77,5 @@
   },
   "migrationStatus": "direct",
   "owner": "sso-platform",
-  "lastReviewedAt": "2026-12-16"
+  "lastReviewedAt": "2026-12-19"
 }

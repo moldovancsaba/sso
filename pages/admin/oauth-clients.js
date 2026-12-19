@@ -3,11 +3,9 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import {
   ActionIcon,
-  Alert,
   Badge,
   Button,
   Card,
-  Checkbox,
   Code,
   Container,
   CopyButton,
@@ -16,19 +14,24 @@ import {
   Paper,
   Stack,
   Text,
-  TextInput,
-  Textarea,
   Title,
 } from '@mantine/core'
 import {
-  IconAlertCircle,
-  IconCircleCheck,
   IconCopy,
   IconLogout,
   IconPlus,
 } from '@tabler/icons-react'
-import { ResponsiveDataView } from '@sovereignsquad/gds-admin/client'
+import {
+  AdminCheckbox,
+  AdminCrudForm,
+  AdminFormSection,
+  AdminTextInput,
+  AdminTextarea,
+  ResponsiveDataView,
+} from '@sovereignsquad/gds-admin/client'
+import { DocsCodeBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
+import { InlineAlert, StatusBadge } from '@sovereignsquad/gds-core/server'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
 
 const adminNavItems = [
@@ -91,112 +94,119 @@ function ClientActions({ admin, client, onDelete, onEdit, onRegenerateSecret, on
   )
 }
 
-function ClientForm({ formData, loading, onChange, onSubmit, submitLabel, onCancel, creating = false }) {
+function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAction, onCancel, creating = false, title }) {
+  const publicClient = formData.token_endpoint_auth_method === 'none'
   return (
-    <Stack component="form" gap="md" onSubmit={onSubmit}>
-      <TextInput
+    <AdminCrudForm
+      actions={{
+        submitting: loading,
+        submitAction: { action: submitAction },
+        cancelAction: onCancel ? { action: 'cancel', onClick: onCancel } : undefined,
+      }}
+      ariaLabel={ariaLabel}
+      onSubmit={onSubmit}
+      title={title}
+    >
+      <AdminTextInput
         label="Client Name"
-        onChange={(event) => onChange('name', event.currentTarget.value)}
+        name="name"
+        onChange={(value) => onChange('name', value)}
         placeholder="e.g., Narimato"
         required
         value={formData.name}
       />
 
-      <TextInput
+      <AdminTextInput
         label="Description"
-        onChange={(event) => onChange('description', event.currentTarget.value)}
+        name="description"
+        onChange={(value) => onChange('description', value)}
         placeholder="Brief description of the application"
         value={formData.description}
       />
 
-      <Textarea
+      <AdminTextarea
         autosize
         label="Redirect URIs"
         minRows={4}
-        onChange={(event) => onChange('redirect_uris', event.currentTarget.value)}
+        name="redirect_uris"
+        onChange={(value) => onChange('redirect_uris', value)}
         placeholder={'https://example.com/auth/callback\nhttps://example.com/api/oauth/callback'}
         required
         value={formData.redirect_uris}
       />
 
-      <TextInput
+      <AdminTextInput
         label="Allowed Scopes"
-        onChange={(event) => onChange('allowed_scopes', event.currentTarget.value)}
+        name="allowed_scopes"
+        onChange={(value) => onChange('allowed_scopes', value)}
         placeholder="openid profile email read:cards write:cards"
         value={formData.allowed_scopes}
       />
 
-      <TextInput
+      <AdminTextInput
         label="Homepage URL"
-        onChange={(event) => onChange('homepage_uri', event.currentTarget.value)}
+        name="homepage_uri"
+        onChange={(value) => onChange('homepage_uri', value)}
         placeholder="https://example.com"
         type="url"
         value={formData.homepage_uri}
       />
 
-      <TextInput
+      <AdminTextInput
         label="Logo URL"
-        onChange={(event) => onChange('logo_uri', event.currentTarget.value)}
+        name="logo_uri"
+        onChange={(value) => onChange('logo_uri', value)}
         placeholder="https://example.com/logo.png"
         type="url"
         value={formData.logo_uri}
       />
 
       {creating && (
-        <Checkbox
-          label="Public native or browser client"
+        <AdminCheckbox
+          checked={publicClient}
           description="Use authorization code with PKCE. The app does not store a client secret."
-          checked={formData.token_endpoint_auth_method === 'none'}
-          onChange={(event) => onChange('token_endpoint_auth_method', event.currentTarget.checked ? 'none' : 'client_secret_post')}
+          label="Public native or browser client"
+          name="public_client"
+          onChange={(checked) => onChange('token_endpoint_auth_method', checked ? 'none' : 'client_secret_post')}
         />
       )}
-      <Checkbox
-        disabled={formData.token_endpoint_auth_method === 'none'}
+      <AdminCheckbox
         checked={formData.require_pkce}
         description="Enable this for public clients such as SPAs or mobile apps."
+        disabled={publicClient}
         label="Require PKCE"
-        onChange={(event) => onChange('require_pkce', event.currentTarget.checked)}
+        name="require_pkce"
+        onChange={(checked) => onChange('require_pkce', checked)}
       />
 
-      <Checkbox
+      <AdminCheckbox
         checked={formData.preserve_initiating_origin}
         description="For one application served on several domains. Returns the user to whichever registered domain they started on, instead of the one the application hardcoded into redirect_uri. Only ever redirects to a URI already registered above, on the same path. Requires redirect URIs on at least two different origins."
         label="Preserve initiating origin"
-        onChange={(event) => onChange('preserve_initiating_origin', event.currentTarget.checked)}
+        name="preserve_initiating_origin"
+        onChange={(checked) => onChange('preserve_initiating_origin', checked)}
       />
 
-      <Stack gap="xs">
-        <Text fw={600} size="sm">Grant Types</Text>
+      <AdminFormSection title="Grant Types" withDivider={false}>
         {GRANT_TYPE_OPTIONS.map((option) => (
-          <Checkbox
+          <AdminCheckbox
             key={option.value}
-            disabled={formData.token_endpoint_auth_method === 'none' && option.value === 'client_credentials'}
             checked={formData.grant_types.includes(option.value)}
             description={option.description}
+            disabled={publicClient && option.value === 'client_credentials'}
             label={option.label}
-            onChange={(event) =>
-              onChange('grant_types', toggleGrantType(formData.grant_types, option.value, event.currentTarget.checked))
-            }
+            name={`grant_type_${option.value}`}
+            onChange={(checked) => onChange('grant_types', toggleGrantType(formData.grant_types, option.value, checked))}
           />
         ))}
-      </Stack>
-
-      <Group justify="flex-end">
-        {onCancel ? (
-          <Button onClick={onCancel} type="button" variant="default">
-            Cancel
-          </Button>
-        ) : null}
-        <Button loading={loading} type="submit">
-          {submitLabel}
-        </Button>
-      </Group>
-    </Stack>
+      </AdminFormSection>
+    </AdminCrudForm>
   )
 }
 
 export default function OAuthClientsPage() {
   const router = useRouter()
+  const { confirm, confirmDestructive } = useGdsConfirm()
   const [admin, setAdmin] = useState(null)
   const [clients, setClients] = useState([])
   const [editingClientId, setEditingClientId] = useState(null)
@@ -332,7 +342,12 @@ export default function OAuthClientsPage() {
   }
 
   async function handleDeleteClient(clientId, clientName) {
-    if (!confirm(`Are you sure you want to delete "${clientName}"? This will invalidate all tokens.`)) {
+    const confirmed = await confirmDestructive({
+      title: 'Delete OAuth client',
+      message: 'Every token issued to this client stops working.',
+      targetName: clientName,
+    })
+    if (!confirmed) {
       return
     }
 
@@ -374,7 +389,14 @@ export default function OAuthClientsPage() {
   }
 
   async function handleRegenerateSecret(clientId, clientName) {
-    if (!confirm(`Regenerate secret for "${clientName}"? The old secret will stop working immediately.`)) {
+    const confirmed = await confirm({
+      title: 'Regenerate client secret',
+      message: 'The old secret stops working immediately.',
+      targetName: clientName,
+      confirmAction: 'confirm',
+      danger: true,
+    })
+    if (!confirmed) {
       return
     }
 
@@ -448,9 +470,7 @@ export default function OAuthClientsPage() {
               </Group>
             </Stack>
           </Paper>
-          <Alert color="red" icon={<IconAlertCircle size={18} />}>
-            Please log in to access OAuth client management.
-          </Alert>
+          <InlineAlert severity="error" title="Please log in to access OAuth client management." />
         </Stack>
       </Container>
     )
@@ -510,37 +530,25 @@ export default function OAuthClientsPage() {
         </Paper>
 
       {message ? (
-        <Alert
-          color={isErrorMessage(message) ? 'red' : 'blue'}
-          icon={isErrorMessage(message) ? <IconAlertCircle size={18} /> : <IconCircleCheck size={18} />}
-        >
-          {message}
-        </Alert>
+        <InlineAlert severity={isErrorMessage(message) ? 'error' : 'info'} title={message} />
       ) : null}
 
       {newClientSecret ? (
-        <Alert color="yellow" title="Save client secret now">
-          <Stack gap="sm">
-            <Text size="sm">This secret will not be shown again.</Text>
-            <Group align="center" wrap="nowrap">
-              <Code block style={{ flex: 1, whiteSpace: 'pre-wrap' }}>
-                {newClientSecret}
-              </Code>
-              <CopyButton value={newClientSecret}>
-                {({ copied, copy }) => (
-                  <Button leftSection={<IconCopy size={18} />} onClick={copy} variant="default">
-                    {copied ? 'Copied' : 'Copy'}
-                  </Button>
-                )}
-              </CopyButton>
-            </Group>
-            <Group justify="flex-end">
-              <Button onClick={() => setNewClientSecret(null)} variant="default">
-                I&apos;ve saved it
-              </Button>
-            </Group>
-          </Stack>
-        </Alert>
+        <InlineAlert
+          action={(
+            <Stack gap="sm">
+              <DocsCodeBlock code={newClientSecret} title="Client secret" />
+              <Group justify="flex-end">
+                <Button onClick={() => setNewClientSecret(null)} variant="default">
+                  I&apos;ve saved it
+                </Button>
+              </Group>
+            </Stack>
+          )}
+          message="This secret will not be shown again."
+          severity="warning"
+          title="Save client secret now"
+        />
       ) : null}
 
       <Modal
@@ -550,29 +558,28 @@ export default function OAuthClientsPage() {
         title="Edit OAuth Client"
       >
         <ClientForm
+          ariaLabel="Edit OAuth Client"
           formData={formData}
           loading={loading}
           onCancel={resetEditorState}
           onChange={updateForm}
           onSubmit={handleUpdateClient}
-          submitLabel="Update Client"
+          submitAction="save"
         />
       </Modal>
 
       {showCreateForm && admin?.role === 'admin' ? (
         <Paper p="lg">
-          <Stack gap="md">
-            <Title order={2}>Create OAuth Client</Title>
-            <ClientForm
-              formData={formData}
-              loading={loading}
-              onCancel={() => setShowCreateForm(false)}
-              onChange={updateForm}
-              onSubmit={handleCreateClient}
-              creating
-              submitLabel="Create Client"
-            />
-          </Stack>
+          <ClientForm
+            formData={formData}
+            loading={loading}
+            onCancel={() => setShowCreateForm(false)}
+            onChange={updateForm}
+            onSubmit={handleCreateClient}
+            creating
+            submitAction="add"
+            title="Create OAuth Client"
+          />
         </Paper>
       ) : null}
 
@@ -629,9 +636,9 @@ export default function OAuthClientsPage() {
                 label: 'Status',
                 render: (client) => (
                   <Group gap="xs">
-                    <Badge color={client.status === 'active' ? 'green' : 'yellow'}>
+                    <StatusBadge status={client.status === 'active' ? 'success' : 'warning'}>
                       {client.status}
-                    </Badge>
+                    </StatusBadge>
                     <Badge color={client.require_pkce ? 'blue' : 'gray'} variant="light">
                       {client.require_pkce ? 'PKCE Required' : 'PKCE Optional'}
                     </Badge>
@@ -727,9 +734,9 @@ function ClientCardContent({
             </Text>
           ) : null}
           <Group gap="xs">
-            <Badge color={client.status === 'active' ? 'green' : 'yellow'}>
+            <StatusBadge status={client.status === 'active' ? 'success' : 'warning'}>
               {client.status}
-            </Badge>
+            </StatusBadge>
             <Badge color={client.require_pkce ? 'blue' : 'gray'} variant="light">
               {client.require_pkce ? 'PKCE Required' : 'PKCE Optional'}
             </Badge>
@@ -756,21 +763,7 @@ function ClientCardContent({
         />
       </Group>
 
-      <div>
-        <Text fw={600} size="sm">Client ID</Text>
-        <Group align="center" wrap="nowrap">
-          <Code block style={{ flex: 1, whiteSpace: 'pre-wrap' }}>
-            {client.client_id}
-          </Code>
-          <CopyButton value={client.client_id}>
-            {({ copied, copy }) => (
-              <Button leftSection={<IconCopy size={18} />} onClick={copy} variant="default">
-                {copied ? 'Copied' : 'Copy'}
-              </Button>
-            )}
-          </CopyButton>
-        </Group>
-      </div>
+      <DocsCodeBlock code={client.client_id} title="Client ID" />
 
       <div>
         <Text fw={600} size="sm">Redirect URIs</Text>
