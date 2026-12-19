@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import {
-  Alert,
   Anchor,
   Box,
   Button,
@@ -11,8 +10,8 @@ import {
   TextInput,
   ThemeIcon,
 } from '@mantine/core'
-import { AuthShell } from '@sovereignsquad/gds-core/server'
-import { IconAlertCircle, IconCheck, IconKey, IconMail } from '@tabler/icons-react'
+import { AuthShell, InlineAlert } from '@sovereignsquad/gds-core/server'
+import { IconCheck, IconKey, IconMail } from '@tabler/icons-react'
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('')
@@ -86,18 +85,17 @@ export default function ForgotPassword() {
             </Stack>
           </form>
         ) : (
-          <Alert color="green" icon={<IconCheck size={16} />} title="Check your email">
-            If an account exists with this email, you will receive a new password shortly.
-          </Alert>
+          <InlineAlert message="If an account exists with this email, you will receive a new password shortly." severity="success" title="Check your email" />
         )}
 
         {message && !success ? (
-          <Alert color="yellow" icon={<IconAlertCircle size={16} />} title="Unable to send reset">
-            {message}
-          </Alert>
+          <InlineAlert message={message} severity="warning" title="Unable to send reset" />
         ) : null}
 
-        <Alert color="gray" title="What happens next">
+        <InlineAlert
+          severity="neutral"
+          title="What happens next"
+          message={
           <List
             spacing="xs"
             icon={
@@ -111,7 +109,8 @@ export default function ForgotPassword() {
             <List.Item>Change it after login to something memorable.</List.Item>
             <List.Item>Keep the replacement password private.</List.Item>
           </List>
-        </Alert>
+          }
+        />
 
         <Stack align="center" gap={4}>
           <Text c="dimmed" size="sm">

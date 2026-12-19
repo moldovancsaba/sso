@@ -1,7 +1,7 @@
 # Design System Adapter
 
 Status: Direct package adoption — no local UI authority remains  
-Last updated: 2026-12-12
+Last updated: 2026-12-19
 
 Design / UI / UX SSOT (authoritative):
 - [GDS README](https://github.com/sovereignsquad/general-design-system/blob/main/README.md)
@@ -11,7 +11,7 @@ Design / UI / UX SSOT (authoritative):
 - [Adoption & Migration Playbook](https://github.com/sovereignsquad/general-design-system/blob/main/ADOPTION_AND_MIGRATION_PLAYBOOK.md)
 - [Compliance Toolkit](https://github.com/sovereignsquad/general-design-system/blob/main/COMPLIANCE_TOOLKIT.md)
 
-Aligned SSOT version/date: `7.3.0 / 2026-12-16`
+Aligned SSOT version/date: `7.4.1 / 2026-12-19`
 
 This file records only local adapter state, migration blockers, validation commands, and approved exceptions. The shared GDS repo is authoritative for design rules, runtime contracts, and package usage.
 
@@ -40,15 +40,15 @@ This file records only local adapter state, migration blockers, validation comma
 - Current app root wiring: [pages/_app.js](../pages/_app.js)
 - Current manifest: [gds-adoption.json](../gds-adoption.json)
 - Installed runtime packages:
-  - `@sovereignsquad/gds-theme@7.3.0`
-  - `@sovereignsquad/gds-core@7.3.0`
-  - `@sovereignsquad/gds-admin@7.3.0`
+  - `@sovereignsquad/gds-theme@7.4.1`
+  - `@sovereignsquad/gds-core@7.4.1`
+  - `@sovereignsquad/gds-admin@7.4.1`
 
 ## Install Source
 
 The npm public registry, since the 7.1.0 upgrade (2026-12-12). Every
 `@sovereignsquad/gds-*` dependency, devDependency and override is the exact version
-`7.3.0`, resolved from `registry.npmjs.org`; `.npmrc` has no scoped registry and CI
+`7.4.1`, resolved from `registry.npmjs.org`; `.npmrc` has no scoped registry and CI
 needs no token. The vendored tarballs under `vendor/gds/`, used since sso 5.41.0, are removed.
 
 To upgrade GDS: set the new version on every `@sovereignsquad/gds-*` entry in
@@ -61,7 +61,14 @@ To upgrade GDS: set the new version on every `@sovereignsquad/gds-*` entry in
   - [pages/_app.js](../pages/_app.js)
 - `@sovereignsquad/gds-theme/server`
   - [lib/theme/mantineTheme.js](../lib/theme/mantineTheme.js)
+- `@sovereignsquad/gds-core/client`
+  - [pages/_app.js](../pages/_app.js) via `GdsToastProvider` and `GdsConfirmProvider`
+  - [pages/account.js](../pages/account.js), [pages/admin/users.js](../pages/admin/users.js) and [pages/admin/oauth-clients.js](../pages/admin/oauth-clients.js) via `useGdsConfirm`; [pages/account.js](../pages/account.js), [pages/admin/users.js](../pages/admin/users.js) and [pages/login.js](../pages/login.js) via `useGdsToasts`
+  - [pages/admin/callback.js](../pages/admin/callback.js) via `AccessRecoveryPanel`
+  - [pages/admin/oauth-clients.js](../pages/admin/oauth-clients.js) and [pages/docs/app-permissions.js](../pages/docs/app-permissions.js) via `DocsCodeBlock`
+  - [pages/data-deletion.js](../pages/data-deletion.js) and [pages/data-deletion/verify.js](../pages/data-deletion/verify.js) via `PublicFlowShell` and `InlineAlert`
 - `@sovereignsquad/gds-core/server`
+  - `InlineAlert`, `StateBlock` and `StatusBadge` on the auth, account, admin and consent pages
   - [pages/login.js](../pages/login.js), [pages/register.js](../pages/register.js), [pages/forgot-password.js](../pages/forgot-password.js), [pages/logout.js](../pages/logout.js), [pages/admin/index.js](../pages/admin/index.js), [pages/admin/callback.js](../pages/admin/callback.js), and [pages/admin/forgot-password.js](../pages/admin/forgot-password.js) via direct `AuthShell`
   - [pages/login.js](../pages/login.js) via `ProviderIdentityButtonGroup` (Google + Facebook; replaced the hand-rolled provider buttons as of the 6.0.0 upgrade — `pages/register.js` never actually implemented its own provider buttons, despite previously being listed in the OAuth exception's scope)
   - [pages/admin/users.js](../pages/admin/users.js) and [pages/admin/activity.js](../pages/admin/activity.js) via direct `DataToolbar`
@@ -100,6 +107,11 @@ which is configuration data (navigation sections, brand, footer slots), not a UI
 ## Board-Aligned Implementation Notes
 
 - The local adapter inventory is empty. `styles/globals.css` is deleted as well, so there is no local token or stylesheet authority left to drift back toward.
+
+## Known Component Gaps
+
+- Typed confirmation: deleting a user asks for the email through `prompt()` before the GDS confirm dialog, until GDS confirm supports a typed check (sovereignsquad/general-design-system#1107).
+- Focusable or dismissible alerts: `/login` (server error), `/register` (existing account) and `/admin/privacy-erasure` keep a Mantine `Alert`, because `InlineAlert` cannot take a ref for focus or an `onClose` (sovereignsquad/general-design-system#1108). `lib/RedirectNotice.js` keeps one for the same reason.
 
 ## Approved Exceptions
 

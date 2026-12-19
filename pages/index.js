@@ -33,7 +33,6 @@ import {
   IconLogin2,
   IconShieldCheck,
   IconUser,
-  IconUserPlus,
   IconWorld,
 } from '@tabler/icons-react'
 

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
-import { Alert, Box, Button, Loader, Stack, Text, ThemeIcon } from '@mantine/core'
+import { Box, ThemeIcon } from '@mantine/core'
 import { AuthShell } from '@sovereignsquad/gds-core/server'
 import { IconAlertCircle, IconLock } from '@tabler/icons-react'
 import { decodeAdminLoginState, sanitizeAdminRedirectPath } from '../../lib/adminAuthFlow.js'
+import { StateBlock } from '@sovereignsquad/gds-core/server'
+import { AccessRecoveryPanel } from '@sovereignsquad/gds-core/client'
 
 /**
  * Admin OAuth Callback
@@ -95,14 +97,13 @@ export default function AdminCallbackPage() {
           description="The admin authorization flow could not be completed."
           title="Access Denied"
         >
-        <Stack gap="md">
-          <Alert color="red" icon={<IconAlertCircle size={18} />} title="Authorization failed" variant="light">
-            {error}
-          </Alert>
-          <Button component="a" href="/" variant="filled">
-            Back to Home
-          </Button>
-        </Stack>
+        <AccessRecoveryPanel
+          compact
+          description={error}
+          onBack={() => router.push('/')}
+          state="forbidden"
+          title="Authorization failed"
+        />
         </AuthShell>
       </Box>
     )
@@ -119,12 +120,7 @@ export default function AdminCallbackPage() {
         description="Finalizing admin authorization and restoring your dashboard session."
         title="SSO Admin"
       >
-      <Stack align="center" gap="sm">
-        <Loader type="dots" />
-        <Text c="dimmed" size="sm">
-          Completing authorization...
-        </Text>
-      </Stack>
+      <StateBlock compact title="Completing authorization..." variant="loading" />
       </AuthShell>
     </Box>
   )

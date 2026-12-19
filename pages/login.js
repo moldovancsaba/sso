@@ -27,11 +27,11 @@ import {
 } from '@mantine/core'
 import {
   IconAlertCircle,
-  IconCircleCheck,
   IconLink,
   IconLock,
 } from '@tabler/icons-react'
-import { AuthShell, ProviderIdentityButtonGroup } from '@sovereignsquad/gds-core/server'
+import { AuthShell, InlineAlert, ProviderIdentityButtonGroup } from '@sovereignsquad/gds-core/server'
+import { useGdsToasts } from '@sovereignsquad/gds-core/client'
 import { loginErrorMessage } from '../lib/loginErrors.mjs'
 import { ACCOUNT_DISABLED_MESSAGE } from '../lib/userStatus.mjs'
 import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
@@ -64,6 +64,7 @@ export default function LoginPage({
   facebookEnabled,
 }) {
   const router = useRouter()
+  const { notifyActionComplete } = useGdsToasts()
   // WHAT: Use props as primary source, fallback to router.query
   // WHY: Props from getServerSideProps are reliable, router.query can be empty initially
   const redirect = initialRedirect || router.query.redirect
@@ -82,7 +83,6 @@ export default function LoginPage({
   const [pin, setPin] = useState('')
   const [pinLoading, setPinLoading] = useState(false)
   const [pinError, setPinError] = useState('')
-  const [pinEmailSent, setPinEmailSent] = useState(false)
   const [resendingPin, setResendingPin] = useState(false)
   const [loginSuccess, setLoginSuccess] = useState(false)
 
@@ -210,8 +210,7 @@ export default function LoginPage({
       const data = await res.json()
 
       if (res.ok && data.requiresPin) {
-        setPinEmailSent(true)
-        setTimeout(() => setPinEmailSent(false), 3000) // Hide success message after 3s
+        notifyActionComplete({ title: 'PIN sent to your email.' })
       } else {
         setPinError('Failed to resend PIN. Please try again.')
       }
@@ -386,11 +385,9 @@ export default function LoginPage({
         if (data.requiresPin) {
           console.log('[Login] PIN required')
           setPinRequired(true)
-          setPinEmailSent(true) // Show confirmation that email was sent
+          notifyActionComplete({ title: 'PIN sent to your email.' })
           setServerError('')
           setLoading(false)
-          // Hide email sent confirmation after 5 seconds
-          setTimeout(() => setPinEmailSent(false), 5000)
           return
         }
 
@@ -542,15 +539,11 @@ export default function LoginPage({
         >
         <Stack gap="lg">
           {loginSuccess && (
-            <Alert color="green" icon={<IconCircleCheck size={18} />} radius="md" variant="light">
-              <strong>Login successful.</strong> Redirecting now.
-            </Alert>
+            <InlineAlert message="Redirecting now." severity="success" title="Login successful." />
           )}
 
           {magicLinkSent && !loginSuccess && (
-            <Alert color="green" icon={<IconLink size={18} />} radius="md" variant="light">
-              Magic link sent. Check your email and follow the sign-in link.
-            </Alert>
+            <InlineAlert severity="success" title="Magic link sent. Check your email and follow the sign-in link." />
           )}
 
           {serverError && (
@@ -656,7 +649,6 @@ export default function LoginPage({
             setPinRequired(false)
             setPin('')
             setPinError('')
-            setPinEmailSent(false)
           }}
           title="Verify Your Identity"
           centered
@@ -680,16 +672,8 @@ export default function LoginPage({
               Enter the code below. The PIN expires in 5 minutes.
             </Text>
 
-            {pinEmailSent && (
-              <Alert color="green" icon={<IconCircleCheck size={18} />} radius="md" variant="light">
-                PIN sent to your email.
-              </Alert>
-            )}
-
             {pinError && (
-              <Alert color="red" icon={<IconAlertCircle size={18} />} radius="md" variant="light">
-                {pinError}
-              </Alert>
+              <InlineAlert severity="error" title={pinError} />
             )}
 
             <TextInput
@@ -732,7 +716,6 @@ export default function LoginPage({
                 setPinRequired(false)
                 setPin('')
                 setPinError('')
-                setPinEmailSent(false)
               }}
               disabled={pinLoading}
             >

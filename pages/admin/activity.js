@@ -3,21 +3,19 @@ import Head from 'next/head'
 import Link from 'next/link'
 import {
   ActionIcon,
-  Alert,
   Badge,
   Button,
   Card,
   Container,
   Grid,
   Group,
-  Loader,
   NativeSelect,
   Paper,
   Stack,
   Text,
 } from '@mantine/core'
-import { IconAlertCircle, IconLogout } from '@tabler/icons-react'
-import { DataToolbar, StateBlock } from '@sovereignsquad/gds-core/server'
+import { IconLogout } from '@tabler/icons-react'
+import { DataToolbar, InlineAlert, StateBlock, StatusBadge } from '@sovereignsquad/gds-core/server'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
 import { logoutAdmin } from '../../lib/adminAuthFlow.js'
 
@@ -68,20 +66,20 @@ const adminNavItems = [
   { href: '/admin/oauth-clients', label: 'Clients' },
 ]
 
-function eventColor(eventType, accessGranted) {
+function eventStatus(eventType, accessGranted) {
   switch (eventType) {
     case 'access_granted':
-      return 'green'
+      return 'success'
     case 'access_revoked':
-      return 'red'
+      return 'danger'
     case 'role_changed':
-      return 'blue'
+      return 'info'
     case 'access_attempt':
-      return accessGranted ? 'green' : 'yellow'
+      return accessGranted ? 'success' : 'warning'
     case 'login_failed':
-      return 'red'
+      return 'danger'
     default:
-      return 'gray'
+      return 'neutral'
   }
 }
 
@@ -246,9 +244,7 @@ export default function ActivityDashboard({ admin }) {
           </Card>
 
           {error ? (
-            <Alert color="red" icon={<IconAlertCircle size={18} />}>
-              {error}
-            </Alert>
+            <InlineAlert severity="error" title={error} />
           ) : null}
 
           {loading ? (
@@ -275,13 +271,11 @@ export default function ActivityDashboard({ admin }) {
                     <Group justify="space-between" align="flex-start">
                       <Stack gap={6}>
                         <Group gap="xs">
-                          <Badge color={eventColor(log.eventType, log.accessGranted)}>
+                          <StatusBadge status={eventStatus(log.eventType, log.accessGranted)}>
                             {eventLabels[log.eventType] || log.eventType}
-                          </Badge>
+                          </StatusBadge>
                           {log.accessGranted === false ? (
-                            <Badge color="red" variant="light">
-                              Denied
-                            </Badge>
+                            <StatusBadge status="danger">Denied</StatusBadge>
                           ) : null}
                         </Group>
                         <Text size="sm">

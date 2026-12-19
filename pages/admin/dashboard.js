@@ -3,12 +3,10 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import {
   ActionIcon,
-  Alert,
   Button,
   Card,
   Container,
   Grid,
-  Loader,
   Group,
   Paper,
   SimpleGrid,
@@ -16,15 +14,15 @@ import {
   Text,
 } from '@mantine/core'
 import {
-  IconAlertCircle,
   IconApps,
   IconChecklist,
   IconLogout,
   IconUsers,
 } from '@tabler/icons-react'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
-import { MetricCard } from '@sovereignsquad/gds-core/server'
+import { InlineAlert, MetricCard } from '@sovereignsquad/gds-core/server'
 import { PageHeader as GdsPageHeader } from '@sovereignsquad/gds-admin/server'
+import { StateBlock } from '@sovereignsquad/gds-core/server'
 
 const adminNavItems = [
   { href: '/admin/dashboard', label: 'Dashboard' },
@@ -110,9 +108,7 @@ export default function AdminDashboard() {
               </Group>
             </Stack>
           </Paper>
-          <Stack align="center" py="xl">
-            <Loader />
-          </Stack>
+          <StateBlock title="Loading dashboard" variant="loading" />
         </Stack>
       </Container>
     )
@@ -142,9 +138,7 @@ export default function AdminDashboard() {
               </Group>
             </Stack>
           </Paper>
-          <Alert color="red" icon={<IconAlertCircle size={18} />}>
-            {error || 'Admin session is not available.'}
-          </Alert>
+          <InlineAlert severity="error" title={error || 'Admin session is not available.'} />
         </Stack>
       </Container>
     )
@@ -192,9 +186,7 @@ export default function AdminDashboard() {
         </Paper>
 
         {error ? (
-          <Alert color="red" icon={<IconAlertCircle size={18} />}>
-            {error}
-          </Alert>
+          <InlineAlert severity="error" title={error} />
         ) : null}
 
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
@@ -247,9 +239,12 @@ export default function AdminDashboard() {
           </Stack>
         </Card>
 
-        <Alert color="blue" icon={<IconChecklist size={18} />}>
-          Welcome back, <strong>{admin.name || admin.email}</strong>. Your current runtime role is <strong>{admin.role}</strong>.
-        </Alert>
+        <InlineAlert
+          live={false}
+          message={`Your current runtime role is ${admin.role}.`}
+          severity="info"
+          title={`Welcome back, ${admin.name || admin.email}.`}
+        />
       </Stack>
     </Container>
   )

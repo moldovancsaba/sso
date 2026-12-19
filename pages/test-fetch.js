@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import Head from 'next/head'
 import Link from 'next/link'
-import { Alert, Anchor, Box, Button, Code, Group, Stack, Text } from '@mantine/core'
-import { ArticleShell, PublicBrandFooter, PublicShell } from '@sovereignsquad/gds-core/server'
-import { IconAlertCircle, IconBug, IconCheck } from '@tabler/icons-react'
+import { Anchor, Box, Button, Code, Group, Stack, Text } from '@mantine/core'
+import { ArticleShell, InlineAlert, PublicBrandFooter, PublicShell } from '@sovereignsquad/gds-core/server'
+import { IconBug } from '@tabler/icons-react'
 
 export default function TestFetch() {
   const [result, setResult] = useState('')
@@ -72,15 +72,11 @@ export default function TestFetch() {
           </Button>
 
           {result ? (
-            <Alert color="green" icon={<IconCheck size={16} />} title="Success">
-              <Code block>{result}</Code>
-            </Alert>
+            <InlineAlert message={<Code block>{result}</Code>} severity="success" title="Success" />
           ) : null}
 
           {error ? (
-            <Alert color="red" icon={<IconAlertCircle size={16} />} title="Error">
-              <Code block>{error}</Code>
-            </Alert>
+            <InlineAlert message={<Code block>{error}</Code>} severity="error" title="Error" />
           ) : null}
 
           {!result && !error ? (
