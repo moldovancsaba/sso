@@ -3,7 +3,6 @@ import Head from 'next/head'
 import Link from 'next/link'
 import RedirectNotice from '../lib/RedirectNotice.js'
 import {
-  Badge,
   Button,
   Card,
   Container,
@@ -18,8 +17,7 @@ import {
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
 import { Button as GdsButton, SectionPanel, useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
 
-import { mantineTheme } from '../lib/theme/mantineTheme.js'
-import { InlineAlert, StateBlock } from '@sovereignsquad/gds-core/server'
+import { InlineAlert, StateBlock, StatusBadge } from '@sovereignsquad/gds-core/server'
 
 export async function getServerSideProps(context) {
   const { getPublicUserFromRequest } = await import('../lib/publicSessions.mjs')
@@ -63,19 +61,6 @@ export async function getServerSideProps(context) {
         permanent: false,
       },
     }
-  }
-}
-
-function loginMethodColor(method) {
-  switch (method) {
-    case 'facebook':
-      return 'blue'
-    case 'google':
-      return 'red'
-    case 'password':
-      return mantineTheme.primaryColor
-    default:
-      return 'gray'
   }
 }
 
@@ -334,9 +319,9 @@ export default function AccountPage({ initialUser }) {
                       <Group justify="space-between" align="flex-start">
                         <Stack gap={2}>
                           <Text fw={600}>{loginMethodLabel(method)}</Text>
-                          <Badge color={linked ? loginMethodColor(method) : 'gray'} variant={linked ? 'filled' : 'light'}>
+                          <StatusBadge status={linked ? 'success' : 'neutral'}>
                             {linked ? 'Linked' : 'Not linked'}
-                          </Badge>
+                          </StatusBadge>
                         </Stack>
                         {linked ? (
                           <Button

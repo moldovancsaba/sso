@@ -21,12 +21,11 @@ import {
   Title,
 } from '@mantine/core'
 import { IconLogout } from '@tabler/icons-react'
-import { DataToolbar, InlineAlert, StateBlock, StatusBadge } from '@sovereignsquad/gds-core/server'
+import { DataToolbar, InlineAlert, ProviderIdentityButtonGroup, StateBlock, StatusBadge } from '@sovereignsquad/gds-core/server'
 import { ResponsiveDataView } from '@sovereignsquad/gds-admin/client'
 import { useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
-import { mantineTheme } from '../../lib/theme/mantineTheme.js'
 
 const adminNavItems = [
   { href: '/admin/dashboard', label: 'Dashboard' },
@@ -34,12 +33,6 @@ const adminNavItems = [
   { href: '/admin/activity', label: 'Activity' },
   { href: '/admin/oauth-clients', label: 'Clients' },
 ]
-
-function loginMethodColor(method) {
-  if (method === 'facebook') return 'blue'
-  if (method === 'google') return 'red'
-  return mantineTheme.primaryColor
-}
 
 function loginMethodLabel(method) {
   if (method === 'password') return 'Email+Password'
@@ -568,9 +561,9 @@ export default function AdminUsersPage() {
                   render: (user) => (
                     <Group gap={4}>
                       {user.loginMethods?.length ? user.loginMethods.map((method) => (
-                        <Badge key={method} color={loginMethodColor(method)}>
+                        <StatusBadge key={method} status="neutral">
                           {loginMethodLabel(method)}
-                        </Badge>
+                        </StatusBadge>
                       )) : (
                         <Text c="dimmed" size="sm">
                           -
@@ -631,9 +624,9 @@ export default function AdminUsersPage() {
                     </Group>
                     <Group gap={4} wrap="wrap">
                       {user.loginMethods?.length ? user.loginMethods.map((method) => (
-                        <Badge key={method} color={loginMethodColor(method)}>
+                        <StatusBadge key={method} status="neutral">
                           {loginMethodLabel(method)}
-                        </Badge>
+                        </StatusBadge>
                       )) : <Text c="dimmed" size="sm">No login methods</Text>}
                     </Group>
                     <Text c="dimmed" size="sm">Registered: {formatDate(user.createdAt)}</Text>
@@ -682,7 +675,7 @@ export default function AdminUsersPage() {
                       <Group justify="space-between" align="flex-start">
                         <Stack gap={4}>
                           <Text fw={600} size="sm">{loginMethodLabel(method)}</Text>
-                          <Badge color={loginMethodColor(method)}>Linked</Badge>
+                          <StatusBadge status="success">Linked</StatusBadge>
                         </Stack>
                         <Button
                           color="red"
@@ -795,29 +788,25 @@ export default function AdminUsersPage() {
 
               <Divider label="Link Social Provider" labelPosition="left" />
               {!linkingProvider ? (
-                <Group>
-                  {!selectedUser.loginMethods?.includes('facebook') ? (
-                    <Button color="blue" onClick={() => {
-                      setLinkingProvider('facebook')
-                      setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
-                      setLinkError('')
-                    }} variant="light">
-                      Link Facebook
-                    </Button>
-                  ) : null}
-                  {!selectedUser.loginMethods?.includes('google') ? (
-                    <Button color="red" onClick={() => {
-                      setLinkingProvider('google')
-                      setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
-                      setLinkError('')
-                    }} variant="light">
-                      Link Google
-                    </Button>
-                  ) : null}
+                <Stack gap="xs">
+                  <ProviderIdentityButtonGroup
+                    layout="grid"
+                    providers={['facebook', 'google']
+                      .filter((provider) => !selectedUser.loginMethods?.includes(provider))
+                      .map((provider) => ({
+                        provider,
+                        label: `Link ${provider === 'facebook' ? 'Facebook' : 'Google'}`,
+                        onClick: () => {
+                          setLinkingProvider(provider)
+                          setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
+                          setLinkError('')
+                        },
+                      }))}
+                  />
                   {selectedUser.loginMethods?.includes('facebook') && selectedUser.loginMethods?.includes('google') ? (
                     <Text c="dimmed" size="sm">All social providers are already linked.</Text>
                   ) : null}
-                </Group>
+                </Stack>
               ) : (
                 <Paper p="md">
                   <Stack gap="sm">

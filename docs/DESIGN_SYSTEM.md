@@ -70,6 +70,7 @@ To upgrade GDS: set the new version on every `@sovereignsquad/gds-*` entry in
 - `@sovereignsquad/gds-core/server`
   - `InlineAlert`, `StateBlock` and `StatusBadge` on the auth, account, admin and consent pages
   - [pages/login.js](../pages/login.js), [pages/register.js](../pages/register.js), [pages/forgot-password.js](../pages/forgot-password.js), [pages/logout.js](../pages/logout.js), [pages/admin/index.js](../pages/admin/index.js), [pages/admin/callback.js](../pages/admin/callback.js), and [pages/admin/forgot-password.js](../pages/admin/forgot-password.js) via direct `AuthShell`
+  - [pages/admin/users.js](../pages/admin/users.js) via `ProviderIdentityButtonGroup` for the "Link Facebook" / "Link Google" controls in the User Details modal
   - [pages/login.js](../pages/login.js) via `ProviderIdentityButtonGroup` (Google + Facebook; replaced the hand-rolled provider buttons as of the 6.0.0 upgrade — `pages/register.js` never actually implemented its own provider buttons, despite previously being listed in the OAuth exception's scope)
   - [pages/admin/users.js](../pages/admin/users.js) and [pages/admin/activity.js](../pages/admin/activity.js) via direct `DataToolbar`
   - every page under [pages/docs](../pages/docs) via direct `PublicShell` + `DocsPageShell`, composed from [lib/docs-shell-config.js](../lib/docs-shell-config.js)
@@ -111,6 +112,7 @@ which is configuration data (navigation sections, brand, footer slots), not a UI
 ## Known Component Gaps
 
 - Typed confirmation: deleting a user asks for the email through `prompt()` before the GDS confirm dialog, until GDS confirm supports a typed check (sovereignsquad/general-design-system#1107).
+- Provider button layout: `ProviderIdentityButton` places its label at the far edge of the button, away from the provider mark (sovereignsquad/general-design-system#1112). `variant` and `size` are forbidden customizations here, so the fix belongs in GDS.
 - Focusable or dismissible alerts: `/login` (server error), `/register` (existing account) and `/admin/privacy-erasure` keep a Mantine `Alert`, because `InlineAlert` cannot take a ref for focus or an `onClose` (sovereignsquad/general-design-system#1108). `lib/RedirectNotice.js` keeps one for the same reason.
 
 ## Approved Exceptions
@@ -118,6 +120,12 @@ which is configuration data (navigation sections, brand, footer slots), not a UI
 | Scope | Reason | User impact | Removal condition |
 |-------|--------|-------------|-------------------|
 | Long-form docs prose | two `react/no-unescaped-entities` waivers on narrative docs copy | none — the waivers affect lint only, never rendering | normalize the remaining long-form page copy |
+| PIN input on `/login` | `styles.input` sets `textAlign` and a raw `0.3em` `letterSpacing`, which have no prop and no token | none — digits are centred and spaced | GDS one-time-code input, or TextInput props for both |
+| Typed email before deleting a user | `prompt()` precedes the GDS confirm dialog | a browser prompt in the delete flow | sovereignsquad/general-design-system#1107 |
+| Mantine `Alert` on `/login`, `/register`, `/admin/privacy-erasure`, `lib/RedirectNotice.js` | these alerts take focus or are dismissible | none | sovereignsquad/general-design-system#1108 |
+| Sample code on `/docs/examples/vanilla` | colour and length literals are sample code shown as text; `gds/no-raw-design-values` is off for this file | none | move the sample out of `pages/`, or the rule ignores code-block strings |
+
+Every row is declared in `gds-adoption.json` `approvedExceptions` with owner `sso-platform` and review date 2027-03-19; `npm run gds:validate-manifest` and `npm run gds:check` run in CI.
 
 Closed this pass: the docs/editorial shell exception — the last five pages moved to `PublicShell` + `DocsPageShell`, `components/DocsLayout.js` is deleted, and `styles/globals.css` went with it.
 
