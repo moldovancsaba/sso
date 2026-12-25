@@ -253,7 +253,8 @@ export default function OAuthClientsPage() {
       .map((uri) => uri.trim())
       .filter(Boolean)
 
-    if (redirectUris.length === 0) {
+    const machineOnly = formData.grant_types.length === 1 && formData.grant_types[0] === 'client_credentials'
+    if (redirectUris.length === 0 && !machineOnly) {
       throw new Error('At least one redirect URI is required')
     }
 

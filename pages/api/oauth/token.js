@@ -35,6 +35,7 @@
  */
 
 import { verifyClient } from '../../../lib/oauth/clients.mjs'
+import { readClientCredentials } from '../../../lib/oauth/clientCredentials.mjs'
 import { resolveMachineAudience } from '../../../lib/oauth/scopes.mjs'
 import { validateAndConsumeCode } from '../../../lib/oauth/codes.mjs'
 import {
@@ -457,12 +458,16 @@ async function handleRefreshTokenGrant(req, res) {
  * PUT/DELETE permission APIs.
  */
 async function handleClientCredentialsGrant(req, res) {
-  const {
-    client_id,
-    client_secret,
-    scope: requestedScope,
-    resource: requestedResource,
-  } = req.body
+  const { scope: requestedScope, resource: requestedResource } = req.body
+
+  const credentials = readClientCredentials(req)
+  if (!credentials.ok) {
+    return res.status(400).json({
+      error: 'invalid_request',
+      error_description: credentials.reason,
+    })
+  }
+  const { client_id, client_secret } = credentials
 
   // Validate required parameters
   if (!client_id) {

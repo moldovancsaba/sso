@@ -73,7 +73,9 @@ export default async function handler(req, res) {
       if (!name || !name.trim()) {
         return res.status(400).json({ error: 'Client name is required' })
       }
-      if (!redirect_uris || !Array.isArray(redirect_uris) || redirect_uris.length === 0) {
+      // A machine-only client has no browser redirect; registerClient() applies the same rule.
+      const machineOnly = Array.isArray(grant_types) && grant_types.length === 1 && grant_types[0] === 'client_credentials'
+      if (!Array.isArray(redirect_uris) || (redirect_uris.length === 0 && !machineOnly)) {
         return res.status(400).json({ error: 'At least one redirect URI is required' })
       }
 
