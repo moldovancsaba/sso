@@ -29,6 +29,7 @@ import {
 } from '@tabler/icons-react'
 import { ResponsiveDataView } from '@sovereignsquad/gds-admin/client'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
+import { isMachineOnly } from '../../lib/oauth/grantTypes.mjs'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
 
 const adminNavItems = [
@@ -115,7 +116,7 @@ function ClientForm({ formData, loading, onChange, onSubmit, submitLabel, onCanc
         minRows={4}
         onChange={(event) => onChange('redirect_uris', event.currentTarget.value)}
         placeholder={'https://example.com/auth/callback\nhttps://example.com/api/oauth/callback'}
-        required
+        required={!isMachineOnly(formData.grant_types)}
         value={formData.redirect_uris}
       />
 
@@ -253,8 +254,7 @@ export default function OAuthClientsPage() {
       .map((uri) => uri.trim())
       .filter(Boolean)
 
-    const machineOnly = formData.grant_types.length === 1 && formData.grant_types[0] === 'client_credentials'
-    if (redirectUris.length === 0 && !machineOnly) {
+    if (redirectUris.length === 0 && !isMachineOnly(formData.grant_types)) {
       throw new Error('At least one redirect URI is required')
     }
 
