@@ -10,6 +10,7 @@
 
 import { requireUnifiedAdmin } from '../../../../lib/auth.mjs'
 import { registerClient, listClients } from '../../../../lib/oauth/clients.mjs'
+import { isMachineOnly } from '../../../../lib/oauth/grantTypes.mjs'
 import logger from '../../../../lib/logger.mjs'
 import { runCors } from '../../../../lib/cors.mjs'
 
@@ -73,7 +74,8 @@ export default async function handler(req, res) {
       if (!name || !name.trim()) {
         return res.status(400).json({ error: 'Client name is required' })
       }
-      if (!redirect_uris || !Array.isArray(redirect_uris) || redirect_uris.length === 0) {
+      // A machine-only client has no browser redirect; registerClient() applies the same rule.
+      if (!Array.isArray(redirect_uris) || (redirect_uris.length === 0 && !isMachineOnly(grant_types))) {
         return res.status(400).json({ error: 'At least one redirect URI is required' })
       }
 

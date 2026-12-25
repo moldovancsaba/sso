@@ -1,6 +1,17 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.46.2-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.47.0-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.47.0] - 2026-12-25
+
+### Added
+
+- Machine scope `classscout:content.edit`: maintains live listings, editorial pieces and settings through the ClassScout admin API with no human login. Obtainable only through `client_credentials`.
+- The `client_credentials` grant accepts the client ID and secret as an HTTP Basic header as well as in the body, one method per request. The other grants are unchanged and discovery still advertises `client_secret_post`.
+
+### Changed
+
+- The admin page and API register a machine-only client without a redirect address, as `registerClient()` already allowed.
 
 ## [v5.46.2] - 2026-12-11
 

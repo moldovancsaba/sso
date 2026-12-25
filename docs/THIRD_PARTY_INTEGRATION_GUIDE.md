@@ -1,6 +1,6 @@
 # Third-Party Integration Guide — SSO Service
 
-**Version**: 5.46.2
+**Version**: 5.47.0
 
 For SovereignCode Desktop select **Public native or browser client**, **Authorization Code**, and scopes `openid profile`. Register `https://sso.doneisbetter.com/sovereigncode-callback.html`. This callback forwards the one-time authorization response to the fixed listener on the initiating Mac. The app exchanges its code using S256 PKCE and its public client ID.
 
@@ -408,10 +408,11 @@ Success response:
 }
 ```
 
-Send credentials in the **request body**. The token endpoint does not read an HTTP Basic
-`Authorization` header; if your OAuth library defaults to `client_secret_basic`,
-configure it for `client_secret_post`. OIDC discovery advertises only the method that is
-actually implemented, so a library that reads the discovery document will pick correctly.
+Send credentials in the **request body**, or for this grant only as an HTTP Basic
+`Authorization` header (client ID as the user name, client secret as the password). Use one
+method per request; sending both returns `invalid_request`. The `authorization_code` and
+`refresh_token` grants read the request body only, so OIDC discovery advertises
+`client_secret_post` alone and a library that reads the discovery document picks correctly.
 
 ### What a machine token is and is not
 
@@ -437,6 +438,7 @@ service and nothing else. Request the narrowest one that does the job:
 | --- | --- |
 | `classscout:ingest.write` | Create and patch provider records via the ClassScout ingest API |
 | `classscout:catalog.read` | Read the ClassScout provider catalog |
+| `classscout:content.edit` | Maintain live listings, editorial pieces and settings through the ClassScout admin API, with no human login |
 | `management:ingest.write` | Create and patch listing records via the management ingest API |
 | `management:catalog.read` | Read the management listing catalog |
 | `management:staff` | Act as staff in the management app — console and admin actions — with no human login |
