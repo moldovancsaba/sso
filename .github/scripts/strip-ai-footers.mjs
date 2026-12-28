@@ -62,10 +62,13 @@ async function main() {
   let scanned = 0;
   const changed = [];
   const failures = [];
-  const clean = async (path, text) => {
+  const clean = async (path, listed) => {
     scanned += 1;
-    const cleaned = stripAiFooter(text ?? '');
-    if (cleaned === (text ?? '')) return;
+    if (stripAiFooter(listed ?? '') === (listed ?? '')) return;
+    // A sweep lists everything first; the text may have been edited since.
+    const text = (await request(path)).body ?? '';
+    const cleaned = stripAiFooter(text);
+    if (cleaned === text) return;
     if (cleaned === '') { failures.push(`${path}: nothing would be left; not changed`); return; }
     if (dryRun) { changed.push(path); return; }
     try {
@@ -85,14 +88,25 @@ async function main() {
       ['/issues/comments?', (item) => `/issues/comments/${item.id}`],
       ['/pulls/comments?', (item) => `/pulls/comments/${item.id}`],
     ];
-    for (const [list, path] of lists) {
+    const all = async (list) => {
       const items = [];
       for (let page = 1; ; page += 1) {
         const batch = await request(`${list}sort=created&direction=asc&per_page=100&page=${page}`);
         items.push(...batch);
-        if (batch.length < 100) break;
+        if (batch.length < 100) return items;
       }
-      for (const item of items) await clean(path(item), item.body);
+    };
+    // Reviews are listed one pull request at a time, so the nightly sweep reads only recently updated ones.
+    const since = process.env.GITHUB_EVENT_NAME === 'schedule' ? Date.now() - 7 * 86_400_000 : 0;
+    const pulls = [];
+    for (const [list, path] of lists) {
+      for (const item of await all(list)) {
+        await clean(path(item), item.body);
+        if (item.pull_request && Date.parse(item.updated_at) >= since) pulls.push(item.number);
+      }
+    }
+    for (const number of pulls) {
+      for (const review of await all(`/pulls/${number}/reviews?`)) await clean(`/pulls/${number}/reviews/${review.id}`, review.body);
     }
   }
 
