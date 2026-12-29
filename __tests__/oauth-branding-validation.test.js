@@ -167,7 +167,7 @@ describe('validateCustomCss', () => {
     ['an @import rule', '@import url("http://evil.test/x.css");'],
     ['a javascript: URI', '.x { background: url("javascript:alert(1)"); }'],
     ['an expression() call', '.x { width: expression(alert(1)); }'],
-    ['a disallowed selector', 'body { color: red; }'],
+    ['a disallowed selector', `body { color: ${BRAND_BLUE}; }`],
   ])('surfaces GDS\'s own rejection reason for %s, not a locally reworded one', (_label, css) => {
     const result = validateCustomCss(css)
     expect(result.valid).toBe(false)
