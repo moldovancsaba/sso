@@ -1,7 +1,7 @@
 # Design System Adapter
 
 Status: Direct package adoption — no local UI authority remains  
-Last updated: 2026-12-19
+Last updated: 2026-12-29
 
 Design / UI / UX SSOT (authoritative):
 - [GDS README](https://github.com/sovereignsquad/general-design-system/blob/main/README.md)
@@ -11,7 +11,7 @@ Design / UI / UX SSOT (authoritative):
 - [Adoption & Migration Playbook](https://github.com/sovereignsquad/general-design-system/blob/main/ADOPTION_AND_MIGRATION_PLAYBOOK.md)
 - [Compliance Toolkit](https://github.com/sovereignsquad/general-design-system/blob/main/COMPLIANCE_TOOLKIT.md)
 
-Aligned SSOT version/date: `7.4.1 / 2026-12-19`
+Aligned SSOT version/date: `7.14.0 / 2026-12-29`
 
 This file records only local adapter state, migration blockers, validation commands, and approved exceptions. The shared GDS repo is authoritative for design rules, runtime contracts, and package usage.
 
@@ -36,19 +36,19 @@ This file records only local adapter state, migration blockers, validation comma
 - Current UI foundation: direct GDS runtime packages only. No local UI adapter, no local stylesheet, no local token authority.
 - Current root provider wiring: [pages/_app.js](../pages/_app.js) via direct `@sovereignsquad/gds-theme/client`
 - Current stylesheet: `@sovereignsquad/gds-theme/styles.css`, imported once in [pages/_app.js](../pages/_app.js). It loads the Mantine core and notifications sheets and defines every `--gds-*` role the components read.
-- Current token/theme authority: the GDS `cobalt` preset, as a fixed theme in the light scheme. [lib/theme/mantineTheme.js](../lib/theme/mantineTheme.js) calls `getGdsThemePresetDocument('cobalt', { colorScheme: 'light' })` from `@sovereignsquad/gds-theme/server` and declares no colour, type, radius or shadow values of its own. [pages/_document.js](../pages/_document.js) renders the document's html attributes, preset CSS and font stylesheets on the server, so the first paint is already cobalt; [pages/_app.js](../pages/_app.js) passes its `theme` to `GdsProvider` with the same scheme.
+- Current token/theme authority: the GDS `cobalt` preset, as a fixed theme in the light scheme. [lib/theme/mantineTheme.js](../lib/theme/mantineTheme.js) calls `getGdsThemePresetDocument('cobalt', { colorScheme: 'light' })` from `@sovereignsquad/gds-theme/server` and declares no colour, type, radius or shadow values of its own. [pages/_document.js](../pages/_document.js) renders the document's html attributes, preset CSS and font stylesheets on the server, so the first paint is already cobalt; [pages/_app.js](../pages/_app.js) passes its `theme` to `GdsProvider` with the same scheme. `getGdsAppearanceScript` runs in the document head with the request nonce.
 - Current app root wiring: [pages/_app.js](../pages/_app.js)
 - Current manifest: [gds-adoption.json](../gds-adoption.json)
 - Installed runtime packages:
-  - `@sovereignsquad/gds-theme@7.4.1`
-  - `@sovereignsquad/gds-core@7.4.1`
-  - `@sovereignsquad/gds-admin@7.4.1`
+  - `@sovereignsquad/gds-theme@7.14.0`
+  - `@sovereignsquad/gds-core@7.14.0`
+  - `@sovereignsquad/gds-admin@7.14.0`
 
 ## Install Source
 
 The npm public registry, since the 7.1.0 upgrade (2026-12-12). Every
 `@sovereignsquad/gds-*` dependency, devDependency and override is the exact version
-`7.4.1`, resolved from `registry.npmjs.org`; `.npmrc` has no scoped registry and CI
+`7.14.0`, resolved from `registry.npmjs.org`; `.npmrc` has no scoped registry and CI
 needs no token. The vendored tarballs under `vendor/gds/`, used since sso 5.41.0, are removed.
 
 To upgrade GDS: set the new version on every `@sovereignsquad/gds-*` entry in
@@ -63,7 +63,7 @@ To upgrade GDS: set the new version on every `@sovereignsquad/gds-*` entry in
   - [lib/theme/mantineTheme.js](../lib/theme/mantineTheme.js)
 - `@sovereignsquad/gds-core/client`
   - [pages/_app.js](../pages/_app.js) via `GdsToastProvider` and `GdsConfirmProvider`
-  - [pages/account.js](../pages/account.js), [pages/admin/users.js](../pages/admin/users.js) and [pages/admin/oauth-clients.js](../pages/admin/oauth-clients.js) via `useGdsConfirm`; [pages/account.js](../pages/account.js), [pages/admin/users.js](../pages/admin/users.js) and [pages/login.js](../pages/login.js) via `useGdsToasts`
+  - [pages/account.js](../pages/account.js), [pages/admin/users.js](../pages/admin/users.js) and [pages/admin/oauth-clients.js](../pages/admin/oauth-clients.js) via `useGdsConfirm`; [pages/account.js](../pages/account.js), [pages/admin/users.js](../pages/admin/users.js) and [pages/admin/oauth-clients.js](../pages/admin/oauth-clients.js) via `useGdsToasts`
   - [pages/admin/callback.js](../pages/admin/callback.js) via `AccessRecoveryPanel`
   - [pages/admin/oauth-clients.js](../pages/admin/oauth-clients.js) and [pages/docs/app-permissions.js](../pages/docs/app-permissions.js) via `DocsCodeBlock`
   - [pages/data-deletion.js](../pages/data-deletion.js) and [pages/data-deletion/verify.js](../pages/data-deletion/verify.js) via `PublicFlowShell` and `InlineAlert`
@@ -83,20 +83,14 @@ To upgrade GDS: set the new version on every `@sovereignsquad/gds-*` entry in
   - [pages/admin/users.js](../pages/admin/users.js)
   - [pages/admin/oauth-clients.js](../pages/admin/oauth-clients.js)
 - `@sovereignsquad/gds-admin/server`
-  - [pages/admin/dashboard.js](../pages/admin/dashboard.js), [pages/admin/users.js](../pages/admin/users.js), [pages/admin/activity.js](../pages/admin/activity.js), and [pages/admin/oauth-clients.js](../pages/admin/oauth-clients.js) via direct `PageHeader`
+  - [lib/AdminPageHeader.js](../lib/AdminPageHeader.js), shared by the five admin pages, via `PageHeader`
   - [pages/account.js](../pages/account.js) and [pages/demo.js](../pages/demo.js) via direct `PageHeader`
 
 ## Remaining Gaps
 
-This repo is no longer blocked from direct runtime package consumption. It is now partially migrated.
-
-1. Shell migration gap:
-   docs-site composition still relies on a thin local wrapper for shared docs navigation and framing. The previous fake local search and fake version-selector controls were removed; public informational pages and admin pages now consume GDS shells directly at page level.
-
-2. Lint debt gap:
-   most docs/editorial waiver debt is removed, but two long-form narrative docs pages still carry explicit localized waivers for prose-heavy quote/apostrophe content:
-   [pages/docs/app-permissions.js](../pages/docs/app-permissions.js)
-   and [pages/docs/admin-approval.js](../pages/docs/admin-approval.js).
+- [pages/_app.js](../pages/_app.js) imports `@mantine/notifications` for `notifications.clean()`; GDS has no dismiss-all for toasts. It is the only direct Mantine import.
+- The PIN input on `/login` keeps `styles` (see Approved Exceptions).
+- `strictMode` is not set in `gds-adoption.json`. With it on and no exceptions, `gds-compliance check` reports 11 findings, none of them in rendered UI: `strict.access.local-auth-wrapper` on the server modules `lib/accountLinking.mjs`, `lib/auth/facebook.mjs`, `lib/facebook.mjs`, `lib/google.mjs` and on sample code in `pages/docs/security/permissions.js`, and `strict.browser-dialog` on tests that hold `javascript:alert(1)` as an attack string.
 
 ## Local Adapter Inventory
 
@@ -111,21 +105,18 @@ which is configuration data (navigation sections, brand, footer slots), not a UI
 
 ## Known Component Gaps
 
-- Typed confirmation: deleting a user asks for the email through `prompt()` before the GDS confirm dialog, until GDS confirm supports a typed check (sovereignsquad/general-design-system#1107).
+- `PasswordInput` with `leftSection`: the theme's input rule overrides the inner field's padding in 7.14.0, so the icon covers the text. The password fields use no left icon.
+- `AdminTextInput` does not show the required marker on its label.
+- `StatusBadge` shrinks and cuts its label inside a narrow table column; the user table sets a minimum width around it.
 - Provider button layout: `ProviderIdentityButton` places its label at the far edge of the button, away from the provider mark (sovereignsquad/general-design-system#1112). `variant` and `size` are forbidden customizations here, so the fix belongs in GDS.
-- Focusable or dismissible alerts: `/login` (server error), `/register` (existing account) and `/admin/privacy-erasure` keep a Mantine `Alert`, because `InlineAlert` cannot take a ref for focus or an `onClose` (sovereignsquad/general-design-system#1108). `lib/RedirectNotice.js` keeps one for the same reason.
 
 ## Approved Exceptions
 
 | Scope | Reason | User impact | Removal condition |
 |-------|--------|-------------|-------------------|
-| Long-form docs prose | two `react/no-unescaped-entities` waivers on narrative docs copy | none — the waivers affect lint only, never rendering | normalize the remaining long-form page copy |
 | PIN input on `/login` | `styles.input` sets `textAlign` and a raw `0.3em` `letterSpacing`, which have no prop and no token | none — digits are centred and spaced | GDS one-time-code input, or TextInput props for both |
-| Typed email before deleting a user | `prompt()` precedes the GDS confirm dialog | a browser prompt in the delete flow | sovereignsquad/general-design-system#1107 |
-| Mantine `Alert` on `/login`, `/register`, `/admin/privacy-erasure`, `lib/RedirectNotice.js` | these alerts take focus or are dismissible | none | sovereignsquad/general-design-system#1108 |
-| Sample code on `/docs/examples/vanilla` | colour and length literals are sample code shown as text; `gds/no-raw-design-values` is off for this file | none | move the sample out of `pages/`, or the rule ignores code-block strings |
 
-Every row is declared in `gds-adoption.json` `approvedExceptions` with owner `sso-platform` and review date 2027-03-19; `npm run gds:validate-manifest` and `npm run gds:check` run in CI.
+The row is declared in `gds-adoption.json` `approvedExceptions` with owner `sso-platform` and review date 2027-03-19; `npm run gds:validate-manifest` and `npm run gds:check` run in CI.
 
 Closed this pass: the docs/editorial shell exception — the last five pages moved to `PublicShell` + `DocsPageShell`, `components/DocsLayout.js` is deleted, and `styles/globals.css` went with it.
 
@@ -165,6 +156,9 @@ Current repo usage proves the public/editorial family is viable on this runtime 
 
 ## Rules For This Repo
 
+- Import UI parts and icons from `@sovereignsquad/*` only; `__tests__/gds-ui-imports.test.mjs` fails on `@mantine/core` and `@tabler/icons-react`.
+- Admin pages take their header and navigation from [lib/AdminPageHeader.js](../lib/AdminPageHeader.js).
+- Give buttons and fields `size="md"` (44px).
 - Do not add new old-placeholder package references.
 - Prefer direct `@sovereignsquad/*` imports when a stable package contract already exists.
 - Do not create a second local token or provider authority.
@@ -179,8 +173,8 @@ Current repo usage proves the public/editorial family is viable on this runtime 
 - `npm run build`
 - `npm run check:docs`
 
-`npm run lint` remains the repo's existing baseline lint contract. `npm run lint:gds` wires the shared `@sovereignsquad/gds-eslint-config` package and now runs cleanly with only two explicit localized waivers left on long-form docs copy plus the existing server-generated HTML response template exceptions.
+`npm run lint` has no GDS rule switched off for any page or test.
 
-## Next Honest Migration Step
+## Next Migration Step
 
-1. Remove the last two localized editorial lint waivers in [pages/docs/app-permissions.js](../pages/docs/app-permissions.js) and [pages/docs/admin-approval.js](../pages/docs/admin-approval.js) by normalizing the remaining long-form prose copy. These are the only local exceptions left, and they are lint-only — nothing about them reaches a rendered page.
+Replace the PIN `TextInput` once GDS ships a one-time-code input, and set `strictMode` once the false positives above are fixed in GDS.
