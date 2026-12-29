@@ -10,7 +10,7 @@ import { createSession } from '../../../lib/sessions.mjs'
 import { setAdminSessionCookie } from '../../../lib/auth.mjs'
 import { resolveSafeRedirect } from '../../../lib/redirects.mjs'
 import logger from '../../../lib/logger.mjs'
-import { magicLinkInvalidLoginPath } from '../../../lib/magicLinkStatus.mjs'
+import { magicLinkInvalidAdminPath } from '../../../lib/magicLinkStatus.mjs'
 import { strictRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
 
@@ -91,6 +91,6 @@ export default async function handler(req, res) {
       stack: error.stack,
     })
 
-    return res.redirect(302, magicLinkInvalidLoginPath())
+    return res.redirect(302, magicLinkInvalidAdminPath())
   }
 }

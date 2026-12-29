@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals'
 import { FakeDb, createResponse } from './helpers/fakeDb.mjs'
 
-// An unusable magic link lands on the GDS-rendered login page with one generic message,
+// An unusable magic link lands on the login page, or on /admin for an admin link, with one generic message,
 // never a hand-written HTML response and never a session cookie.
 const fakeDb = new FakeDb()
 jest.unstable_mockModule('../lib/db.mjs', () => ({ getDb: async () => fakeDb }))
@@ -35,15 +35,15 @@ beforeEach(() => fakeDb.collections.clear())
 
 const get = (token) => ({ method: 'GET', headers: {}, socket: { remoteAddress: '127.0.0.1' }, query: { token } })
 
-describe('an unusable magic link redirects to the login page', () => {
+describe('an unusable magic link redirects to a sign-in page', () => {
   test.each([
-    ['public', publicMagicLogin],
-    ['admin', adminMagicLogin],
-  ])('%s: a forged token -> 302 to /login?error=magic_link_invalid, no cookie, no HTML body', async (_name, handler) => {
+    ['public', publicMagicLogin, '/login?error=magic_link_invalid'],
+    ['admin', adminMagicLogin, '/admin?error=magic_link_invalid'],
+  ])('%s: a forged token -> 302 to its sign-in page, no cookie, no HTML body', async (_name, handler, path) => {
     const res = createResponse()
     await handler(get('not-a-real.token'), res)
     expect(res.statusCode).toBe(302)
-    expect(res.redirectUrl).toBe('/login?error=magic_link_invalid')
+    expect(res.redirectUrl).toBe(path)
     expect(res.headers['Set-Cookie']).toBeUndefined()
     expect(String(res.body ?? '')).not.toContain('<html')
   })
