@@ -182,7 +182,7 @@ export default function DataDeletionPage() {
 
   return (
     <PublicShell
-      brand={<Anchor component={Link} href="/" fw={700} td="none">DoneIsBetter SSO</Anchor>}
+      brand={<Anchor component={Link} href="/" fw="var(--gds-weight-bold)" td="none">DoneIsBetter SSO</Anchor>}
       compact
       footer={<PublicBrandFooter brandTitle="DoneIsBetter" compact description="Universal SSO service for shared identity, OAuth, and centralized account access." />}
       maxContentWidth="md"

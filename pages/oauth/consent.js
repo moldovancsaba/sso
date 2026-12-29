@@ -245,7 +245,7 @@ export default function ConsentPage({ requestId, invalidLink }) {
     const groups = groupScopes(view.scopes)
     content = (
       <Stack gap="lg">
-        <Stack gap={4}>
+        <Stack gap="var(--gds-space-2xs)">
           <BodyText>
             <InlineEmphasis>{clientName}</InlineEmphasis> is asking for access to your account.
           </BodyText>
@@ -262,7 +262,7 @@ export default function ConsentPage({ requestId, invalidLink }) {
         <Stack gap="md">
           <LabelText component="p">This app will be able to:</LabelText>
           {groups.map((group) => (
-            <Stack gap={4} key={group.key}>
+            <Stack gap="var(--gds-space-2xs)" key={group.key}>
               <LabelText component="p">{group.label}</LabelText>
               <GdsProse size="sm"><ul>
                 {group.items.map((scope) => (

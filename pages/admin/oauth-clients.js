@@ -554,7 +554,7 @@ export default function OAuthClientsPage() {
                 key: 'name',
                 label: 'Client',
                 render: (client) => (
-                  <Stack gap={4}>
+                  <Stack gap="var(--gds-space-2xs)">
                     <LabelText component="p">{client.name}</LabelText>
                     {client.description ? (
                       <MetadataText component="p">
@@ -673,7 +673,7 @@ function ClientCardContent({
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
-        <Stack gap={4}>
+        <Stack gap="var(--gds-space-2xs)">
           <CardTitle order={3}>
             {client.name}
           </CardTitle>
@@ -716,7 +716,7 @@ function ClientCardContent({
 
       <div>
         <LabelText component="p">Redirect URIs</LabelText>
-        <Stack gap={4} mt="xs">
+        <Stack gap="var(--gds-space-2xs)" mt="xs">
           {client.redirect_uris.map((uri) => (
             <DocsCodeBlock key={uri} code={uri} />
           ))}

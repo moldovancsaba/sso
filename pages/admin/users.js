@@ -497,7 +497,7 @@ export default function AdminUsersPage() {
                   key: 'loginMethods',
                   label: 'Login Methods',
                   render: (user) => (
-                    <Group gap={4}>
+                    <Group gap="var(--gds-space-2xs)">
                       {user.loginMethods?.length ? user.loginMethods.map((method) => (
                         <StatusBadge key={method} status="neutral">
                           {loginMethodLabel(method)}
@@ -554,7 +554,7 @@ export default function AdminUsersPage() {
                 <SectionPanel key={user.id}>
                   <Stack gap="sm">
                     <Group justify="space-between" align="flex-start">
-                      <Stack gap={4}>
+                      <Stack gap="var(--gds-space-2xs)">
                         <LabelText component="p">{user.email}</LabelText>
                         <MetadataText component="p">{user.name || 'No name set'}</MetadataText>
                       </Stack>
@@ -562,7 +562,7 @@ export default function AdminUsersPage() {
                         {user.status || 'active'}
                       </StatusBadge>
                     </Group>
-                    <Group gap={4} wrap="wrap">
+                    <Group gap="var(--gds-space-2xs)" wrap="wrap">
                       {user.loginMethods?.length ? user.loginMethods.map((method) => (
                         <StatusBadge key={method} status="neutral">
                           {loginMethodLabel(method)}
@@ -614,7 +614,7 @@ export default function AdminUsersPage() {
                   return (
                     <SectionPanel key={method}>
                       <Group justify="space-between" align="flex-start">
-                        <Stack gap={4}>
+                        <Stack gap="var(--gds-space-2xs)">
                           <LabelText component="p">{loginMethodLabel(method)}</LabelText>
                           <StatusBadge status="success">Linked</StatusBadge>
                         </Stack>

@@ -15,7 +15,7 @@ export default function PrivacyPage() {
   return (
     <PublicShell
       brand={
-        <Anchor component={Link} href="/" fw={700} td="none">
+        <Anchor component={Link} href="/" fw="var(--gds-weight-bold)" td="none">
           DoneIsBetter SSO
         </Anchor>
       }

@@ -266,7 +266,7 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
           </Stack>
         </form>
 
-        <Stack align="center" gap={4}>
+        <Stack align="center" gap="var(--gds-space-2xs)">
           <BodyText>
             Already have an account?{' '}
             <Anchor component={Link} href={loginHref}>

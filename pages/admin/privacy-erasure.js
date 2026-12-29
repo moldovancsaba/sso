@@ -354,7 +354,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
               <>
                 <CardTitle order={3}>Decision</CardTitle>
                 <SectionPanel>
-                  <Stack gap={4}>
+                  <Stack gap="var(--gds-space-2xs)">
                     <Group justify="space-between">
                       <LabelText component="p">Outcome: {selectedCase.decision.outcome}</LabelText>
                       <MetadataText component="p">{formatDate(selectedCase.decision.decidedAt)}</MetadataText>
@@ -383,7 +383,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                       <MetadataText component="p">Reason: {selectedCase.coordinator.activeReasonCode}</MetadataText>
                     )}
                     {Array.isArray(selectedCase.coordinator.downstreams) && selectedCase.coordinator.downstreams.length > 0 && (
-                      <Stack gap={4} mt="xs">
+                      <Stack gap="var(--gds-space-2xs)" mt="xs">
                         <LabelText component="p">Downstream targets:</LabelText>
                         {selectedCase.coordinator.downstreams.map((d) => (
                           <Group key={d.target} justify="space-between">

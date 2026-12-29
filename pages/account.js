@@ -320,7 +320,7 @@ export default function AccountPage({ initialUser }) {
                   <SectionPanel key={method}>
                     <Stack gap="sm">
                       <Group justify="space-between" align="flex-start">
-                        <Stack gap={2}>
+                        <Stack gap="var(--gds-space-3xs)">
                           <LabelText component="p">{loginMethodLabel(method)}</LabelText>
                           <StatusBadge status={linked ? 'success' : 'neutral'}>
                             {linked ? 'Linked' : 'Not linked'}
@@ -408,7 +408,7 @@ export default function AccountPage({ initialUser }) {
                 </Group>
               </Stack>
             ) : (
-              <Stack gap={4}>
+              <Stack gap="var(--gds-space-2xs)">
                 <BodyText><strong>Name:</strong> {user.name || 'Not set'}</BodyText>
                 <BodyText><strong>Email:</strong> {user.email}</BodyText>
               </Stack>
@@ -432,7 +432,7 @@ export default function AccountPage({ initialUser }) {
                 {authorizations.map((auth) => (
                   <SectionPanel key={auth._id}>
                     <Group justify="space-between" align="flex-start">
-                      <Stack gap={2}>
+                      <Stack gap="var(--gds-space-3xs)">
                         <LabelText component="p">{auth.clientName || auth.clientId}</LabelText>
                         <MetadataText component="p">
                           Granted: {new Date(auth.createdAt).toLocaleDateString()}

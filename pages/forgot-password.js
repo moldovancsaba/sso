@@ -105,7 +105,7 @@ export default function ForgotPassword() {
         }
       />
 
-      <Stack align="center" gap={4}>
+      <Stack align="center" gap="var(--gds-space-2xs)">
         <BodyText>
           Remember your password?{' '}
           <Anchor component={Link} href="/login">

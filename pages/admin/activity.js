@@ -229,7 +229,7 @@ export default function ActivityDashboard({ admin }) {
                 <SectionPanel key={log._id}>
                   <Stack gap="sm">
                     <Group justify="space-between" align="flex-start">
-                      <Stack gap={6}>
+                      <Stack gap="var(--gds-space-text-gap)">
                         <Group gap="xs">
                           <StatusBadge status={eventStatus(log.eventType, log.accessGranted)}>
                             {eventLabels[log.eventType] || log.eventType}
