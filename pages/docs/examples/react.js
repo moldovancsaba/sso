@@ -1,14 +1,12 @@
 import Link from 'next/link';
 import {
+  AccentPanel,
+  DocsPageShell,
+  GdsProse,
+  PublicShell,
   Stack,
-  Title,
-  Text,
-  Code,
-  List,
-  Box,
-  Anchor,
-} from '@mantine/core';
-import { AccentPanel, DocsPageShell, PublicShell } from '@sovereignsquad/gds-core/server'
+} from '@sovereignsquad/gds-core/server'
+import { DocsCodeBlock } from '@sovereignsquad/gds-core/client'
 import { createDocsVersionMeta, getDocsShellProps, getDocsSideRail } from '../../../lib/docs-shell-config'
 // WHAT: React OAuth 2.0 integration example with complete implementation
 // WHY: Developers need copy-paste ready code for React apps using SSO
@@ -25,42 +23,49 @@ export default function ReactExample() {
         title="React Integration Example"
       >
       <Stack gap="xl">
-        <Box>
-            <Title order={2} mb="sm">Overview</Title>
-            <Text size="sm">
-              This guide demonstrates OAuth 2.0 Authorization Code Flow integration in a React application.
-              No special library is required—just standard OAuth 2.0 flow with your backend handling token exchange.
-            </Text>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Overview</h2>
+              <p>
+                This guide demonstrates OAuth 2.0 Authorization Code Flow integration in a React application.
+                No special library is required—just standard OAuth 2.0 flow with your backend handling token exchange.
+              </p>
+            </GdsProse>
             <AccentPanel title="Security note" tone="red" variant="soft-outline">
-              <Text size="sm">
-                Never expose <code>client_secret</code> in your React app. All token exchange operations must happen on your backend server.
-              </Text>
+              <GdsProse inheritColor size="sm">
+                <p>
+                  Never expose <code>client_secret</code> in your React app. All token exchange operations must happen on your backend server.
+                </p>
+              </GdsProse>
             </AccentPanel>
             <AccentPanel title="Current contract note" tone="amber" variant="soft-outline">
-              <Text size="sm">
-                When these examples talk about app approval state, your backend should derive it from the permission APIs and expose it through your own session endpoint. Do not assume raw <code>id_token</code> claims already contain canonical app-permission status.
-              </Text>
+              <GdsProse inheritColor size="sm">
+                <p>
+                  When these examples talk about app approval state, your backend should derive it from the permission APIs and expose it through your own session endpoint. Do not assume raw <code>id_token</code> claims already contain canonical app-permission status.
+                </p>
+              </GdsProse>
             </AccentPanel>
-        </Box>
+        </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">1. Environment Setup</Title>
-            <Text size="sm">Configure your environment variables (backend only):</Text>
-            <Code block>
-              {`# .env (Backend Only - NEVER commit this file)
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>1. Environment Setup</h2>
+              <p>Configure your environment variables (backend only):</p>
+            </GdsProse>
+            <DocsCodeBlock code={`# .env (Backend Only - NEVER commit this file)
 SSO_CLIENT_ID=your_client_id_here
 SSO_CLIENT_SECRET=your_client_secret_here
 SSO_REDIRECT_URI=https://yourapp.com/api/auth/callback
 SSO_BASE_URL=https://sso.doneisbetter.com
-SESSION_SECRET=your_session_secret_here`}
-            </Code>
-          </Box>
+SESSION_SECRET=your_session_secret_here`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">2. AuthContext Setup</Title>
-            <Text size="sm">Create a React Context to manage authentication state:</Text>
-            <Code block>
-              {`// src/contexts/AuthContext.jsx
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>2. AuthContext Setup</h2>
+              <p>Create a React Context to manage authentication state:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// src/contexts/AuthContext.jsx
 import { createContext, useContext, useState, useEffect } from 'react';
 
 const AuthContext = createContext(null);
@@ -147,15 +152,15 @@ export const useAuth = () => {
     throw new Error('useAuth must be used within AuthProvider');
   }
   return context;
-};`}
-            </Code>
-          </Box>
+};`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">3. Backend OAuth Callback (Next.js API Route)</Title>
-            <Text size="sm">Handle the OAuth callback and exchange code for tokens:</Text>
-            <Code block>
-              {`// pages/api/auth/callback.js
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>3. Backend OAuth Callback (Next.js API Route)</h2>
+              <p>Handle the OAuth callback and exchange code for tokens:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// pages/api/auth/callback.js
 import jwt from 'jsonwebtoken';
 
 export default async function handler(req, res) {
@@ -222,15 +227,15 @@ export default async function handler(req, res) {
     console.error('OAuth callback error:', error);
     res.status(500).json({ error: 'Authentication failed' });
   }
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">4. Session Validation Endpoint</Title>
-            <Text size="sm">Create an endpoint to check current session status:</Text>
-            <Code block>
-              {`// pages/api/auth/session.js
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>4. Session Validation Endpoint</h2>
+              <p>Create an endpoint to check current session status:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// pages/api/auth/session.js
 import jwt from 'jsonwebtoken';
 
 export default async function handler(req, res) {
@@ -263,15 +268,15 @@ export default async function handler(req, res) {
     console.error('Session validation error:', error);
     res.status(500).json({ error: 'Session validation failed' });
   }
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">5. Protected Route Component</Title>
-            <Text size="sm">Create a component to protect routes requiring authentication:</Text>
-            <Code block>
-              {`// src/components/ProtectedRoute.jsx
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>5. Protected Route Component</h2>
+              <p>Create a component to protect routes requiring authentication:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// src/components/ProtectedRoute.jsx
 import { useAuth } from '../contexts/AuthContext';
 import { useRouter } from 'next/router';
 import { useEffect } from 'react';
@@ -308,14 +313,14 @@ export function ProtectedRoute({ children, requireApproved = true }) {
   }
 
   return <>{children}</>;
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">6. Usage in Your App</Title>
-            <Code block>
-              {`// pages/_app.js
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>6. Usage in Your App</h2>
+            </GdsProse>
+            <DocsCodeBlock code={`// pages/_app.js
 import { AuthProvider } from '../contexts/AuthContext';
 
 export default function App({ Component, pageProps }) {
@@ -334,7 +339,7 @@ export default function LoginPage() {
 
   return (
     <div>
-      <Title order={1} mb="xs">Sign In</Title>
+      <h1>Sign In</h1>
       <button onClick={login}>Sign in with SSO</button>
     </div>
   );
@@ -350,9 +355,9 @@ export default function Dashboard() {
   return (
     <ProtectedRoute>
       <div>
-        <Title order={1} mb="xs">Welcome, {user.name}</Title>
-        <Text size="sm">Email: {user.email}</Text>
-        <Text size="sm">Role: {user.role}</Text>
+        <h1>Welcome, {user.name}</h1>
+        <p>Email: {user.email}</p>
+        <p>Role: {user.role}</p>
         <button onClick={logout}>Sign Out</button>
       </div>
     </ProtectedRoute>
@@ -363,23 +368,23 @@ export default function Dashboard() {
 export default function AccessPending() {
   return (
     <div>
-      <Title order={1} mb="xs">Access Pending</Title>
-      <Text size="sm">
+      <h1>Access Pending</h1>
+      <p>
         Your access to this application is pending approval.
         An administrator will review your request shortly.
-      </Text>
-      <Text size="sm">You will receive an email notification once approved.</Text>
+      </p>
+      <p>You will receive an email notification once approved.</p>
     </div>
   );
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">7. Token Refresh (Optional)</Title>
-            <Text size="sm">Implement automatic token refresh before expiry:</Text>
-            <Code block>
-              {`// pages/api/auth/refresh.js
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>7. Token Refresh (Optional)</h2>
+              <p>Implement automatic token refresh before expiry:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// pages/api/auth/refresh.js
 export default async function handler(req, res) {
   const { refresh_token } = req.cookies;
 
@@ -420,28 +425,31 @@ export default async function handler(req, res) {
     console.error('Token refresh error:', error);
     res.status(500).json({ error: 'Token refresh failed' });
   }
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">Summary</Title>
-            <List spacing="xs">
-              <List.Item>✅ OAuth 2.0 Authorization Code Flow implemented</List.Item>
-              <List.Item>✅ Secure token handling with HTTP-only cookies</List.Item>
-              <List.Item>✅ CSRF protection with state parameter</List.Item>
-              <List.Item>✅ App permission status handling (pending/approved/revoked)</List.Item>
-              <List.Item>✅ Protected routes with automatic redirects</List.Item>
-              <List.Item>✅ Token refresh capability</List.Item>
-            </List>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Summary</h2>
+              <ul>
+                <li>✅ OAuth 2.0 Authorization Code Flow implemented</li>
+                <li>✅ Secure token handling with HTTP-only cookies</li>
+                <li>✅ CSRF protection with state parameter</li>
+                <li>✅ App permission status handling (pending/approved/revoked)</li>
+                <li>✅ Protected routes with automatic redirects</li>
+                <li>✅ Token refresh capability</li>
+              </ul>
+            </GdsProse>
             <AccentPanel title="Next Steps" tone="red" variant="soft-outline">
-              <List spacing="xs">
-                <List.Item>Review <Anchor component={Link} href="/docs/authentication">Authentication Flow</Anchor> for detailed OAuth 2.0 explanation</List.Item>
-                <List.Item>Check <Anchor component={Link} href="/docs/app-permissions">App Permissions</Anchor> to understand permission lifecycle</List.Item>
-                <List.Item>See <Anchor component={Link} href="/docs/api/endpoints">API Reference</Anchor> for complete endpoint documentation</List.Item>
-              </List>
+              <GdsProse inheritColor size="sm">
+                <ul>
+                  <li>Review <Link href="/docs/authentication">Authentication Flow</Link> for detailed OAuth 2.0 explanation</li>
+                  <li>Check <Link href="/docs/app-permissions">App Permissions</Link> to understand permission lifecycle</li>
+                  <li>See <Link href="/docs/api/endpoints">API Reference</Link> for complete endpoint documentation</li>
+                </ul>
+              </GdsProse>
             </AccentPanel>
-          </Box>
+          </Stack>
         
       </Stack>
       </DocsPageShell>

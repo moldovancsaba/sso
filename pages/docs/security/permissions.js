@@ -1,14 +1,13 @@
 import Link from 'next/link';
 import {
+  AccentPanel,
+  DocsPageShell,
+  GdsProse,
+  PublicShell,
+  SimpleDataTable,
   Stack,
-  Title,
-  Text,
-  Code,
-  List,
-  Box,
-  Anchor,
-} from '@mantine/core';
-import { AccentPanel, DocsPageShell, PublicShell, SimpleDataTable } from '@sovereignsquad/gds-core/server'
+} from '@sovereignsquad/gds-core/server'
+import { DocsCodeBlock } from '@sovereignsquad/gds-core/client'
 import { createDocsVersionMeta, getDocsShellProps, getDocsSideRail } from '../../../lib/docs-shell-config'
 // WHAT: App permissions system documentation for OAuth 2.0 SSO integration
 // WHY: Developers need to understand app-level permissions and roles
@@ -43,28 +42,34 @@ export default function SecurityPermissions() {
         title="App Permissions System"
       >
       <Stack gap="xl">
-        <Box>
-            <Title order={2} mb="sm">Overview</Title>
-            <Text size="sm">
-              The SSO service implements a two-level access control system:
-            </Text>
-            <List spacing="xs" type="ordered">
-              <List.Item><strong>SSO-Level Permissions:</strong> Managed by SSO admins (who can access which apps)</List.Item>
-              <List.Item><strong>App-Level Permissions:</strong> Managed by your application (what users can do inside your app)</List.Item>
-            </List>
-            <Text size="sm">
-              This document focuses on <strong>SSO-level permissions</strong> that affect OAuth 2.0 authentication.
-            </Text>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Overview</h2>
+              <p>
+                The SSO service implements a two-level access control system:
+              </p>
+              <ol>
+                <li><strong>SSO-Level Permissions:</strong> Managed by SSO admins (who can access which apps)</li>
+                <li><strong>App-Level Permissions:</strong> Managed by your application (what users can do inside your app)</li>
+              </ol>
+              <p>
+                This document focuses on <strong>SSO-level permissions</strong> that affect OAuth 2.0 authentication.
+              </p>
+            </GdsProse>
             <AccentPanel title="Current contract note" tone="amber" variant="soft-outline">
-              <Text size="sm">
-                Canonical app-permission state comes from the permission APIs. If your app exposes a <code>permissionStatus</code> field internally, that should be your own backend&apos;s derived session field, not an assumed raw ID-token claim.
-              </Text>
+              <GdsProse inheritColor size="sm">
+                <p>
+                  Canonical app-permission state comes from the permission APIs. If your app exposes a <code>permissionStatus</code> field internally, that should be your own backend&apos;s derived session field, not an assumed raw ID-token claim.
+                </p>
+              </GdsProse>
             </AccentPanel>
-        </Box>
+        </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">Permission Status (SSO-Level)</Title>
-            <Text size="sm">Every user has a backend-derived <code>permissionStatus</code> for each application they attempt to access:</Text>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Permission Status (SSO-Level)</h2>
+              <p>Every user has a backend-derived <code>permissionStatus</code> for each application they attempt to access:</p>
+            </GdsProse>
             <SimpleDataTable
               columns={[
                 {
@@ -83,27 +88,32 @@ export default function SecurityPermissions() {
               ]}
               rows={permissionStatusRows}
             />
-          </Box>
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">App Roles (SSO-Level)</Title>
-            <Text size="sm">For approved users, the SSO admin assigns an app-level role:</Text>
-            <List spacing="xs">
-              <List.Item><code>admin</code> - Full application access (intended for app administrators)</List.Item>
-              <List.Item><code>user</code> - Standard application access (intended for regular users)</List.Item>
-            </List>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>App Roles (SSO-Level)</h2>
+              <p>For approved users, the SSO admin assigns an app-level role:</p>
+              <ul>
+                <li><code>admin</code> - Full application access (intended for app administrators)</li>
+                <li><code>user</code> - Standard application access (intended for regular users)</li>
+              </ul>
+            </GdsProse>
             <AccentPanel title="Implementation note" tone="red" variant="soft-outline">
-              <Text size="sm">
-                <strong>📝 Note:</strong> These roles are <em>suggestions</em> from the SSO admin.
-                {' '}Your application decides what features each role can access.
-              </Text>
+              <GdsProse inheritColor size="sm">
+                <p>
+                  <strong>📝 Note:</strong> These roles are <em>suggestions</em> from the SSO admin.
+                  {' '}Your application decides what features each role can access.
+                </p>
+              </GdsProse>
             </AccentPanel>
-          </Box>
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">Deriving Permissions in Your Backend</Title>
-            <Code block>
-              {`import jwt from 'jsonwebtoken';
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Deriving Permissions in Your Backend</h2>
+            </GdsProse>
+            <DocsCodeBlock code={`import jwt from 'jsonwebtoken';
 
 // WHY: ID token contains identity claims; app permissions should come
 // from your backend permission lookup for the current client
@@ -126,15 +136,15 @@ const {
 
 console.log('User:', userId);
 console.log('Role:', permission?.role ?? role);
-console.log('Status:', permission?.status ?? 'unknown');`}
-            </Code>
-          </Box>
+console.log('Status:', permission?.status ?? 'unknown');`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">Implementing Permission Checks</Title>
-            <Title order={3} mb="xs">Backend Middleware (Node.js/Express)</Title>
-            <Code block>
-              {`// middleware/requireApproval.js
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Implementing Permission Checks</h2>
+              <h3>Backend Middleware (Node.js/Express)</h3>
+            </GdsProse>
+            <DocsCodeBlock code={`// middleware/requireApproval.js
 import jwt from 'jsonwebtoken';
 
 export function requireApproval(req, res, next) {
@@ -201,14 +211,14 @@ export function requireAdmin(req, res, next) {
 
 app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
   // Admin-only endpoint
-});`}
-            </Code>
-          </Box>
+});`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">Frontend Permission Handling</Title>
-            <Code block>
-              {`// React example
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Frontend Permission Handling</h2>
+            </GdsProse>
+            <DocsCodeBlock code={`// React example
 import { useAuth } from './contexts/AuthContext';
 import { useRouter } from 'next/router';
 import { useEffect } from 'react';
@@ -260,65 +270,65 @@ export function ProtectedRoute({ children, requireAdmin = false }) {
 function AdminDashboard() {
   return (
     <ProtectedRoute requireAdmin={true}>
-      <Title order={1} mb="xs">Admin Dashboard</Title>
+      <h1>Admin Dashboard</h1>
       {/* Admin-only content */}
     </ProtectedRoute>
   );
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">Permission Status UI Examples</Title>
-            <Title order={3} mb="xs">Access Pending Page</Title>
-            <Code block>
-              {`// pages/access-pending.js
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Permission Status UI Examples</h2>
+              <h3>Access Pending Page</h3>
+            </GdsProse>
+            <DocsCodeBlock code={`// pages/access-pending.js
 export default function AccessPending() {
   return (
     <div>
-      <Title order={1} mb="xs">⏳ Access Pending</Title>
-      <Text size="sm">
+      <h1>⏳ Access Pending</h1>
+      <p>
         Your request to access this application is pending approval.
         An SSO administrator will review your request shortly.
-      </Text>
-      <Text size="sm">
+      </p>
+      <p>
         You will receive an email notification once your access is approved.
-      </Text>
+      </p>
       <button onClick={() => window.location.href = '/logout'}>
         Sign Out
       </button>
     </div>
   );
-}`}
-            </Code>
+}`} />
 
-            <Title order={3} mb="xs">Access Denied Page</Title>
-            <Code block>
-              {`// pages/access-denied.js
+            <GdsProse>
+              <h3>Access Denied Page</h3>
+            </GdsProse>
+            <DocsCodeBlock code={`// pages/access-denied.js
 export default function AccessDenied() {
   return (
     <div>
-      <Title order={1} mb="xs">❌ Access Denied</Title>
-      <Text size="sm">
+      <h1>❌ Access Denied</h1>
+      <p>
         Your access to this application has been revoked or denied.
-      </Text>
-      <Text size="sm">
+      </p>
+      <p>
         If you believe this is an error, please contact the SSO administrator.
-      </Text>
+      </p>
       <button onClick={() => window.location.href = '/logout'}>
         Sign Out
       </button>
     </div>
   );
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">Two-Level Access Control Architecture</Title>
-            <Text size="sm">Here&apos;s how SSO-level and app-level permissions work together:</Text>
-            <Code block>
-              {`// Level 1: SSO Admin controls WHO can access the app
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Two-Level Access Control Architecture</h2>
+              <p>Here&apos;s how SSO-level and app-level permissions work together:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// Level 1: SSO Admin controls WHO can access the app
 // -------------------------------------------------------
 // SSO Admin grants user@example.com access to "myapp"
 // SSO Admin assigns role: "user" or "admin"
@@ -347,28 +357,31 @@ if (role === 'admin') {
 // - Which organizations can this user access?
 // - Which pages can this user edit?
 // - etc.
-// (These are stored in YOUR database, not in SSO)`}
-            </Code>
-          </Box>
+// (These are stored in YOUR database, not in SSO)`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">Summary</Title>
-            <List spacing="xs">
-              <List.Item>☑️ Always check backend-derived permission status before granting access</List.Item>
-              <List.Item>☑️ Handle <code>pending</code> and <code>revoked</code> states gracefully</List.Item>
-              <List.Item>☑️ Use <code>role</code> field to determine user&apos;s capabilities</List.Item>
-              <List.Item>☑️ Implement backend middleware for permission checks</List.Item>
-              <List.Item>☑️ Provide clear UI feedback for permission states</List.Item>
-            </List>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Summary</h2>
+              <ul>
+                <li>☑️ Always check backend-derived permission status before granting access</li>
+                <li>☑️ Handle <code>pending</code> and <code>revoked</code> states gracefully</li>
+                <li>☑️ Use <code>role</code> field to determine user&apos;s capabilities</li>
+                <li>☑️ Implement backend middleware for permission checks</li>
+                <li>☑️ Provide clear UI feedback for permission states</li>
+              </ul>
+            </GdsProse>
             <AccentPanel title="Related Resources" tone="red" variant="soft-outline">
-              <List spacing="xs">
-                <List.Item><Anchor component={Link} href="/docs/app-permissions">App Permissions Guide</Anchor></List.Item>
-                <List.Item><Anchor component={Link} href="/docs/admin-approval">Admin Approval Workflow</Anchor></List.Item>
-                <List.Item><Anchor component={Link} href="/docs/authentication">OAuth 2.0 Authentication</Anchor></List.Item>
-                <List.Item><Anchor component={Link} href="/docs/security/best-practices">Security Best Practices</Anchor></List.Item>
-              </List>
+              <GdsProse inheritColor size="sm">
+                <ul>
+                  <li><Link href="/docs/app-permissions">App Permissions Guide</Link></li>
+                  <li><Link href="/docs/admin-approval">Admin Approval Workflow</Link></li>
+                  <li><Link href="/docs/authentication">OAuth 2.0 Authentication</Link></li>
+                  <li><Link href="/docs/security/best-practices">Security Best Practices</Link></li>
+                </ul>
+              </GdsProse>
             </AccentPanel>
-          </Box>
+          </Stack>
         
       </Stack>
       </DocsPageShell>

@@ -1,19 +1,16 @@
 import Link from 'next/link';
 import {
+  AccentPanel,
+  DocsPageShell,
+  GdsProse,
+  PublicShell,
   Stack,
-  Title,
-  Text,
-  Code,
-  List,
-  Box,
-  Anchor,
-} from '@mantine/core';
-import { AccentPanel } from '@sovereignsquad/gds-core/server'
+} from '@sovereignsquad/gds-core/server'
+import { DocsCodeBlock } from '@sovereignsquad/gds-core/client'
 // WHAT: Error handling guide for OAuth 2.0 and app permission errors
 // WHY: Developers need practical error handling patterns for production apps
 // HOW: Covers OAuth errors, app permission errors, and best practices
 
-import { DocsPageShell, PublicShell } from '@sovereignsquad/gds-core/server'
 import { createDocsVersionMeta, getDocsShellProps, getDocsSideRail } from '../../lib/docs-shell-config'
 
 export default function ErrorHandlingDocs() {
@@ -27,27 +24,32 @@ export default function ErrorHandlingDocs() {
         title="Error Handling"
       >
       <Stack gap="xl">
-        <Box>
-            <Title order={2} mb="sm">Overview</Title>
-            <Text size="sm">
-              Proper error handling is critical for a robust OAuth 2.0 integration. This guide covers
-              OAuth error codes, app permission errors, and best practices for graceful error recovery.
-            </Text>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Overview</h2>
+              <p>
+                Proper error handling is critical for a robust OAuth 2.0 integration. This guide covers
+                OAuth error codes, app permission errors, and best practices for graceful error recovery.
+              </p>
+            </GdsProse>
             <AccentPanel title="Reference note" tone="red" variant="soft-outline">
-              <Text size="sm">
-                For complete error code reference, see <Anchor component={Link} href="/docs/api/errors">API Error Codes</Anchor>.
-              </Text>
+              <GdsProse inheritColor size="sm">
+                <p>
+                  For complete error code reference, see <Link href="/docs/api/errors">API Error Codes</Link>.
+                </p>
+              </GdsProse>
             </AccentPanel>
-        </Box>
+        </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">OAuth 2.0 Error Handling</Title>
-            <Text size="sm">OAuth 2.0 errors occur during the authorization and token exchange flow:</Text>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>OAuth 2.0 Error Handling</h2>
+              <p>OAuth 2.0 errors occur during the authorization and token exchange flow:</p>
 
-            <Title order={3} mb="xs">Authorization Endpoint Errors</Title>
-            <Text size="sm">These errors appear in the redirect URI query parameters:</Text>
-            <Code block>
-              {`// Example error redirect
+              <h3>Authorization Endpoint Errors</h3>
+              <p>These errors appear in the redirect URI query parameters:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// Example error redirect
 https://yourapp.com/callback?error=access_denied&error_description=User+denied+access&state=abc123
 
 // Handle in your callback
@@ -58,13 +60,13 @@ if (error === 'access_denied') {
   showMessage('You declined to sign in. Please try again.');
 } else if (error === 'unauthorized_client') {
   showMessage('Your application is not authorized. Contact support.');
-}`}
-            </Code>
+}`} />
 
-            <Title order={3} mb="xs">Token Endpoint Errors</Title>
-            <Text size="sm">These errors occur during token exchange on your backend:</Text>
-            <Code block>
-              {`// Backend token exchange error handling
+            <GdsProse>
+              <h3>Token Endpoint Errors</h3>
+              <p>These errors occur during token exchange on your backend:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// Backend token exchange error handling
 try {
   const tokenResponse = await fetch(
     'https://sso.doneisbetter.com/api/oauth/token',
@@ -111,16 +113,16 @@ try {
 } catch (error) {
   console.error('Token exchange error:', error);
   res.status(500).json({ error: 'Authentication failed' });
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">App Permission Errors</Title>
-            <Text size="sm">After successful authentication, check the user&apos;s backend-derived permission status:</Text>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>App Permission Errors</h2>
+              <p>After successful authentication, check the user&apos;s backend-derived permission status:</p>
+            </GdsProse>
 
-            <Code block>
-              {`// Fetch canonical permission state from your backend session layer
+            <DocsCodeBlock code={`// Fetch canonical permission state from your backend session layer
 import jwt from 'jsonwebtoken';
 
 const idToken = req.cookies.id_token;
@@ -150,35 +152,35 @@ if (requireAdmin && role !== 'admin') {
     error: 'INSUFFICIENT_ROLE',
     message: 'Admin role required'
   });
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">Common Error Scenarios</Title>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Common Error Scenarios</h2>
 
-            <Title order={3} mb="xs">1. Token Expired</Title>
-            <Text size="sm"><strong>Error:</strong> <code>TOKEN_EXPIRED</code> or <code>INVALID_TOKEN</code></Text>
-            <Text size="sm"><strong>Solution:</strong> Implement automatic token refresh</Text>
-            <Code block>
-              {`// Check token expiry and refresh if needed
+              <h3>1. Token Expired</h3>
+              <p><strong>Error:</strong> <code>TOKEN_EXPIRED</code> or <code>INVALID_TOKEN</code></p>
+              <p><strong>Solution:</strong> Implement automatic token refresh</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// Check token expiry and refresh if needed
 const decoded = jwt.decode(idToken);
 if (decoded.exp * 1000 < Date.now()) {
   await refreshTokens(req, res);
-}`}
-            </Code>
+}`} />
 
-            <Title order={3} mb="xs">2. Invalid Refresh Token</Title>
-            <Text size="sm"><strong>Error:</strong> <code>invalid_grant</code> when refreshing</Text>
-            <Text size="sm"><strong>Causes:</strong></Text>
-            <List spacing="xs">
-              <List.Item>Refresh token already used (they&apos;re single-use)</List.Item>
-              <List.Item>Refresh token expired (30 day lifetime)</List.Item>
-              <List.Item>User&apos;s access was revoked</List.Item>
-            </List>
-            <Text size="sm"><strong>Solution:</strong> Redirect to login</Text>
-            <Code block>
-              {`try {
+            <GdsProse>
+              <h3>2. Invalid Refresh Token</h3>
+              <p><strong>Error:</strong> <code>invalid_grant</code> when refreshing</p>
+              <p><strong>Causes:</strong></p>
+              <ul>
+                <li>Refresh token already used (they&apos;re single-use)</li>
+                <li>Refresh token expired (30 day lifetime)</li>
+                <li>User&apos;s access was revoked</li>
+              </ul>
+              <p><strong>Solution:</strong> Redirect to login</p>
+            </GdsProse>
+            <DocsCodeBlock code={`try {
   await refreshTokens(req, res);
 } catch (error) {
   if (error.error === 'invalid_grant') {
@@ -188,24 +190,24 @@ if (decoded.exp * 1000 < Date.now()) {
     res.clearCookie('refresh_token');
     return res.redirect('/login');
   }
-}`}
-            </Code>
+}`} />
 
-            <Title order={3} mb="xs">3. CORS Errors</Title>
-            <Text size="sm"><strong>Error:</strong> Browser console shows CORS error</Text>
-            <Text size="sm"><strong>Solution:</strong> Register your origin with SSO admin</Text>
-            <Code block>
-              {`// Always include credentials in requests
+            <GdsProse>
+              <h3>3. CORS Errors</h3>
+              <p><strong>Error:</strong> Browser console shows CORS error</p>
+              <p><strong>Solution:</strong> Register your origin with SSO admin</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// Always include credentials in requests
 fetch('https://sso.doneisbetter.com/api/public/session', {
   credentials: 'include' // Required for cookies
-});`}
-            </Code>
+});`} />
 
-            <Title order={3} mb="xs">4. Rate Limiting</Title>
-            <Text size="sm"><strong>Error:</strong> <code>429 Too Many Requests</code></Text>
-            <Text size="sm"><strong>Solution:</strong> Implement exponential backoff</Text>
-            <Code block>
-              {`async function retryWithBackoff(operation, maxRetries = 3) {
+            <GdsProse>
+              <h3>4. Rate Limiting</h3>
+              <p><strong>Error:</strong> <code>429 Too Many Requests</code></p>
+              <p><strong>Solution:</strong> Implement exponential backoff</p>
+            </GdsProse>
+            <DocsCodeBlock code={`async function retryWithBackoff(operation, maxRetries = 3) {
   for (let i = 0; i < maxRetries; i++) {
     try {
       return await operation();
@@ -219,15 +221,15 @@ fetch('https://sso.doneisbetter.com/api/public/session', {
     }
   }
   throw new Error('Max retries exceeded');
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">User-Friendly Error Messages</Title>
-            <Text size="sm">Transform technical errors into user-friendly messages:</Text>
-            <Code block>
-              {`function getErrorMessage(error) {
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>User-Friendly Error Messages</h2>
+              <p>Transform technical errors into user-friendly messages:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`function getErrorMessage(error) {
   const messages = {
     // OAuth errors
     'access_denied': 'You declined to sign in. Please try again if this was a mistake.',
@@ -256,21 +258,21 @@ try {
   await someOperation();
 } catch (error) {
   showUserMessage(getErrorMessage(error));
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">Error Logging Best Practices</Title>
-            <List spacing="xs">
-              <List.Item>✅ Log errors with full context (user ID, timestamp, request details)</List.Item>
-              <List.Item>✅ Use structured logging (JSON format)</List.Item>
-              <List.Item>✅ Include error codes and messages</List.Item>
-              <List.Item>✅ Never log sensitive data (tokens, secrets, passwords)</List.Item>
-              <List.Item>✅ Monitor error rates and patterns</List.Item>
-            </List>
-            <Code block>
-              {`// Good error logging example
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Error Logging Best Practices</h2>
+              <ul>
+                <li>✅ Log errors with full context (user ID, timestamp, request details)</li>
+                <li>✅ Use structured logging (JSON format)</li>
+                <li>✅ Include error codes and messages</li>
+                <li>✅ Never log sensitive data (tokens, secrets, passwords)</li>
+                <li>✅ Monitor error rates and patterns</li>
+              </ul>
+            </GdsProse>
+            <DocsCodeBlock code={`// Good error logging example
 function logError(error, context) {
   console.error(JSON.stringify({
     timestamp: new Date().toISOString(),
@@ -287,29 +289,32 @@ function logError(error, context) {
     }
     // Never log: tokens, client_secret, passwords
   }));
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">Summary</Title>
-            <List spacing="xs">
-              <List.Item>☑️ Handle OAuth 2.0 errors in authorization and token exchange</List.Item>
-              <List.Item>☑️ Check backend-derived permission status after authentication</List.Item>
-              <List.Item>☑️ Implement token refresh with error handling</List.Item>
-              <List.Item>☑️ Provide user-friendly error messages</List.Item>
-              <List.Item>☑️ Implement rate limiting backoff</List.Item>
-              <List.Item>☑️ Log errors with context (but never log secrets)</List.Item>
-            </List>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Summary</h2>
+              <ul>
+                <li>☑️ Handle OAuth 2.0 errors in authorization and token exchange</li>
+                <li>☑️ Check backend-derived permission status after authentication</li>
+                <li>☑️ Implement token refresh with error handling</li>
+                <li>☑️ Provide user-friendly error messages</li>
+                <li>☑️ Implement rate limiting backoff</li>
+                <li>☑️ Log errors with context (but never log secrets)</li>
+              </ul>
+            </GdsProse>
             <AccentPanel title="Related Resources" tone="red" variant="soft-outline">
-              <List spacing="xs">
-                <List.Item><Anchor component={Link} href="/docs/api/errors">Complete Error Code Reference</Anchor></List.Item>
-                <List.Item><Anchor component={Link} href="/docs/authentication">OAuth 2.0 Authentication Flow</Anchor></List.Item>
-                <List.Item><Anchor component={Link} href="/docs/session-management">Token Refresh Implementation</Anchor></List.Item>
-                <List.Item><Anchor component={Link} href="/docs/app-permissions">App Permissions System</Anchor></List.Item>
-              </List>
+              <GdsProse inheritColor size="sm">
+                <ul>
+                  <li><Link href="/docs/api/errors">Complete Error Code Reference</Link></li>
+                  <li><Link href="/docs/authentication">OAuth 2.0 Authentication Flow</Link></li>
+                  <li><Link href="/docs/session-management">Token Refresh Implementation</Link></li>
+                  <li><Link href="/docs/app-permissions">App Permissions System</Link></li>
+                </ul>
+              </GdsProse>
             </AccentPanel>
-          </Box>
+          </Stack>
         
       </Stack>
       </DocsPageShell>

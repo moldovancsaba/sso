@@ -1,10 +1,4 @@
-import {
-  Stack,
-  Title,
-  Text,
-  Box,
-} from '@mantine/core'
-import { DocsPageShell, PublicShell } from '@sovereignsquad/gds-core/server'
+import { DocsPageShell, GdsProse, PublicShell, Stack } from '@sovereignsquad/gds-core/server'
 import { createDocsVersionMeta, getDocsShellProps, getDocsSideRail } from '../../../lib/docs-shell-config'
 
 export default function ApiErrors() {
@@ -19,84 +13,94 @@ export default function ApiErrors() {
         title="API Error Reference"
       >
       <Stack gap="xl">
-        <Box>
-          <Title mb="sm" order={2}>OAuth Errors</Title>
-          <Text size="sm">Authorization and token endpoints use standard OAuth-style error responses.</Text>
+        <Stack gap="stack-gap">
+          <GdsProse>
+            <h2>OAuth Errors</h2>
+            <p>Authorization and token endpoints use standard OAuth-style error responses.</p>
 
-          <Title mb="xs" order={3}><code>invalid_request</code></Title>
-          <Text size="sm">Missing required parameters or malformed input.</Text>
+            <h3><code>invalid_request</code></h3>
+            <p>Missing required parameters or malformed input.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>invalid_client</code></Title>
-          <Text size="sm">Unknown client, suspended client, or invalid client authentication.</Text>
+            <h3><code>invalid_client</code></h3>
+            <p>Unknown client, suspended client, or invalid client authentication.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>invalid_scope</code></Title>
-          <Text size="sm">Requested scope is not allowed for the client.</Text>
+            <h3><code>invalid_scope</code></h3>
+            <p>Requested scope is not allowed for the client.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>invalid_grant</code></Title>
-          <Text size="sm">Expired, reused, or invalid authorization code or refresh token. Also returned, with <code>error_description</code> &quot;The authorization grant is no longer valid&quot;, when the user behind a code or refresh token is disabled or no longer exists.</Text>
+            <h3><code>invalid_grant</code></h3>
+            <p>Expired, reused, or invalid authorization code or refresh token. Also returned, with <code>error_description</code> &quot;The authorization grant is no longer valid&quot;, when the user behind a code or refresh token is disabled or no longer exists.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>access_denied</code></Title>
-          <Text size="sm">User denied the flow or the authorization request could not proceed.</Text>
-        </Box>
+            <h3><code>access_denied</code></h3>
+            <p>User denied the flow or the authorization request could not proceed.</p>
+          </GdsProse>
+        </Stack>
 
-        <Box>
-          <Title mb="sm" order={2}>Public Authentication Errors</Title>
+        <Stack gap="stack-gap">
+          <GdsProse>
+            <h2>Public Authentication Errors</h2>
 
-          <Title mb="xs" order={3}><code>401 Invalid email or password</code></Title>
-          <Text size="sm">Standard password-login failure.</Text>
+            <h3><code>401 Invalid email or password</code></h3>
+            <p>Standard password-login failure.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>401 Password not set</code></Title>
-          <Text size="sm">The account exists but only has social login methods linked. The user signs in with that provider, or uses Forgot password to set a password; registration never adds a password to an existing account.</Text>
+            <h3><code>401 Password not set</code></h3>
+            <p>The account exists but only has social login methods linked. The user signs in with that provider, or uses Forgot password to set a password; registration never adds a password to an existing account.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>409 account_exists</code></Title>
-          <Text size="sm">Returned by <code>POST /api/public/register</code> for any e-mail that already has an account, whatever its login methods. No session is created and the account is not changed.</Text>
+            <h3><code>409 account_exists</code></h3>
+            <p>Returned by <code>POST /api/public/register</code> for any e-mail that already has an account, whatever its login methods. No session is created and the account is not changed.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>403 Please verify your email address before logging in</code></Title>
-          <Text size="sm">The public user exists but email verification is not complete.</Text>
+            <h3><code>403 Please verify your email address before logging in</code></h3>
+            <p>The public user exists but email verification is not complete.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>403 account_disabled</code></Title>
-          <Text size="sm">The account is disabled by an administrator. Password and PIN sign-in answer this only after the password matched; Google, Facebook and magic-link sign-in redirect to <code>/login?error=account_disabled</code>. A disabled user&apos;s existing session counts as no session.</Text>
+            <h3><code>403 account_disabled</code></h3>
+            <p>The account is disabled by an administrator. Password and PIN sign-in answer this only after the password matched; Google, Facebook and magic-link sign-in redirect to <code>/login?error=account_disabled</code>. A disabled user&apos;s existing session counts as no session.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>401 No active session found</code></Title>
-          <Text size="sm">Returned by <code>GET /api/public/session</code> when the cookie is missing or invalid.</Text>
-        </Box>
+            <h3><code>401 No active session found</code></h3>
+            <p>Returned by <code>GET /api/public/session</code> when the cookie is missing or invalid.</p>
+          </GdsProse>
+        </Stack>
 
-        <Box>
-          <Title mb="sm" order={2}>Permission and Access Errors</Title>
+        <Stack gap="stack-gap">
+          <GdsProse>
+            <h2>Permission and Access Errors</h2>
 
-          <Title mb="xs" order={3}><code>403 Forbidden</code></Title>
-          <Text size="sm">Returned when the bearer token is valid but is not authorized for the requested user/client combination.</Text>
+            <h3><code>403 Forbidden</code></h3>
+            <p>Returned when the bearer token is valid but is not authorized for the requested user/client combination.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>404 No permission record found</code></Title>
-          <Text size="sm">Returned by permission reads when no record exists for the specified user/client pair.</Text>
+            <h3><code>404 No permission record found</code></h3>
+            <p>Returned by permission reads when no record exists for the specified user/client pair.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>404 Client not found</code></Title>
-          <Text size="sm">Returned when the target OAuth client does not exist.</Text>
+            <h3><code>404 Client not found</code></h3>
+            <p>Returned when the target OAuth client does not exist.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>400 Invalid role</code></Title>
-          <Text size="sm">Role must be one of <code>none</code>, <code>user</code>, <code>admin</code>.</Text>
+            <h3><code>400 Invalid role</code></h3>
+            <p>Role must be one of <code>none</code>, <code>user</code>, <code>admin</code>.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>400 Invalid status</code></Title>
-          <Text size="sm">Status must be one of <code>pending</code>, <code>approved</code>, <code>revoked</code>.</Text>
-        </Box>
+            <h3><code>400 Invalid status</code></h3>
+            <p>Status must be one of <code>pending</code>, <code>approved</code>, <code>revoked</code>.</p>
+          </GdsProse>
+        </Stack>
 
-        <Box>
-          <Title mb="sm" order={2}>Social Login Errors</Title>
+        <Stack gap="stack-gap">
+          <GdsProse>
+            <h2>Social Login Errors</h2>
 
-          <Title mb="xs" order={3}><code>google_invalid_state</code> / <code>facebook_invalid_state</code></Title>
-          <Text size="sm">Callback state is missing, malformed, expired, or no longer matches the CSRF cookie.</Text>
+            <h3><code>google_invalid_state</code> / <code>facebook_invalid_state</code></h3>
+            <p>Callback state is missing, malformed, expired, or no longer matches the CSRF cookie.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>google_callback_failed</code> / <code>facebook_callback_failed</code></Title>
-          <Text size="sm">Provider callback failed after redirect.</Text>
+            <h3><code>google_callback_failed</code> / <code>facebook_callback_failed</code></h3>
+            <p>Provider callback failed after redirect.</p>
 
-          <Title mb="xs" mt="lg" order={3}><code>google_no_email</code> / <code>facebook_no_email</code></Title>
-          <Text size="sm">The provider account did not supply a usable email claim for account linking.</Text>
-        </Box>
+            <h3><code>google_no_email</code> / <code>facebook_no_email</code></h3>
+            <p>The provider account did not supply a usable email claim for account linking.</p>
+          </GdsProse>
+        </Stack>
 
-        <Box>
-          <Title mb="sm" order={2}>Rate Limits and Retry Behavior</Title>
-          <Text size="sm">Some endpoints return HTTP <code>429</code> with retry guidance. Authentication clients should treat 429 responses as transient and retry later.</Text>
-        </Box>
+        <Stack gap="stack-gap">
+          <GdsProse>
+            <h2>Rate Limits and Retry Behavior</h2>
+            <p>Some endpoints return HTTP <code>429</code> with retry guidance. Authentication clients should treat 429 responses as transient and retry later.</p>
+          </GdsProse>
+        </Stack>
       </Stack>
       </DocsPageShell>
     </PublicShell>

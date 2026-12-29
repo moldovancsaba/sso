@@ -1,13 +1,5 @@
 import Link from 'next/link';
-import {
-  Anchor,
-  Stack,
-  Title,
-  Text,
-  List,
-  Box,
-} from '@mantine/core';
-import { DocsPageShell, PublicShell } from '@sovereignsquad/gds-core/server'
+import { DocsPageShell, GdsProse, PublicShell, Stack } from '@sovereignsquad/gds-core/server'
 import { createDocsVersionMeta, getDocsShellProps, getDocsSideRail } from '../../lib/docs-shell-config'
 
 export default function IntegrationGuidePage() {
@@ -21,42 +13,50 @@ export default function IntegrationGuidePage() {
         title="Third-Party Integration Guide"
       >
       <Stack gap="xl">
-        <Box>
-            <Title order={2} mb="sm">Integration Options</Title>
-            <List spacing="xs">
-              <List.Item><strong>OAuth2 / OIDC</strong> - recommended for most apps</List.Item>
-              <List.Item><strong>Cookie-Based SSO</strong> - only for shared-domain deployments</List.Item>
-              <List.Item><strong>Hosted Social Login</strong> - Google and Facebook through the SSO login page</List.Item>
-              <List.Item><strong>Centralized App Permissions</strong> - per-app access and role management in SSO</List.Item>
-            </List>
-        </Box>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Integration Options</h2>
+              <ul>
+                <li><strong>OAuth2 / OIDC</strong> - recommended for most apps</li>
+                <li><strong>Cookie-Based SSO</strong> - only for shared-domain deployments</li>
+                <li><strong>Hosted Social Login</strong> - Google and Facebook through the SSO login page</li>
+                <li><strong>Centralized App Permissions</strong> - per-app access and role management in SSO</li>
+              </ul>
+            </GdsProse>
+        </Stack>
 
-        <Box>
-            <Title order={2} mb="sm">Recommended Default</Title>
-            <Text size="sm">
-              Start with OAuth 2.0 Authorization Code flow plus OIDC claims. Use the cookie-session endpoints only
-              when your app truly shares the configured cookie domain and does not need its own OAuth token lifecycle.
-            </Text>
-        </Box>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Recommended Default</h2>
+              <p>
+                Start with OAuth 2.0 Authorization Code flow plus OIDC claims. Use the cookie-session endpoints only
+                when your app truly shares the configured cookie domain and does not need its own OAuth token lifecycle.
+              </p>
+            </GdsProse>
+        </Stack>
 
-        <Box>
-            <Title order={2} mb="sm">Key Runtime Facts</Title>
-            <List spacing="xs">
-              <List.Item>Public login endpoints set cookies; they do not issue bearer tokens.</List.Item>
-              <List.Item>Canonical app-permission roles are <code>none</code>, <code>user</code>, <code>admin</code>.</List.Item>
-              <List.Item>Canonical app-permission statuses are <code>pending</code>, <code>approved</code>, <code>revoked</code>.</List.Item>
-              <List.Item>Access requests require a valid user-bound token for the same user and same client.</List.Item>
-            </List>
-        </Box>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Key Runtime Facts</h2>
+              <ul>
+                <li>Public login endpoints set cookies; they do not issue bearer tokens.</li>
+                <li>Canonical app-permission roles are <code>none</code>, <code>user</code>, <code>admin</code>.</li>
+                <li>Canonical app-permission statuses are <code>pending</code>, <code>approved</code>, <code>revoked</code>.</li>
+                <li>Access requests require a valid user-bound token for the same user and same client.</li>
+              </ul>
+            </GdsProse>
+        </Stack>
 
-        <Box>
-            <Title order={2} mb="sm">Read Next</Title>
-            <List spacing="xs">
-              <List.Item><Anchor component={Link} href="/docs/quickstart">Quick Start Guide</Anchor></List.Item>
-              <List.Item><Anchor component={Link} href="/docs/authentication">Authentication Guide</Anchor></List.Item>
-              <List.Item><Anchor component={Link} href="/docs/api">API Reference</Anchor></List.Item>
-            </List>
-        </Box>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Read Next</h2>
+              <ul>
+                <li><Link href="/docs/quickstart">Quick Start Guide</Link></li>
+                <li><Link href="/docs/authentication">Authentication Guide</Link></li>
+                <li><Link href="/docs/api">API Reference</Link></li>
+              </ul>
+            </GdsProse>
+        </Stack>
       </Stack>
       </DocsPageShell>
     </PublicShell>

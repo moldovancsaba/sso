@@ -1,14 +1,12 @@
 import Link from 'next/link';
 import {
+  AccentPanel,
+  DocsPageShell,
+  GdsProse,
+  PublicShell,
   Stack,
-  Title,
-  Text,
-  Code,
-  List,
-  Box,
-  Anchor,
-} from '@mantine/core';
-import { AccentPanel, DocsPageShell, PublicShell } from '@sovereignsquad/gds-core/server'
+} from '@sovereignsquad/gds-core/server'
+import { DocsCodeBlock } from '@sovereignsquad/gds-core/client'
 import { createDocsVersionMeta, getDocsShellProps, getDocsSideRail } from '../../../lib/docs-shell-config'
 // WHAT: Vanilla JavaScript OAuth 2.0 integration example without frameworks
 // WHY: Developers need pure JavaScript implementation for non-framework projects
@@ -25,30 +23,37 @@ export default function VanillaExample() {
         title="Vanilla JavaScript Integration Example"
       >
       <Stack gap="xl">
-        <Box>
-            <Title order={2} mb="sm">Overview</Title>
-            <Text size="sm">
-              This guide demonstrates OAuth 2.0 Authorization Code Flow integration using pure JavaScript
-              without any framework dependencies. The frontend handles authorization redirect while the backend
-              manages token exchange securely.
-            </Text>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Overview</h2>
+              <p>
+                This guide demonstrates OAuth 2.0 Authorization Code Flow integration using pure JavaScript
+                without any framework dependencies. The frontend handles authorization redirect while the backend
+                manages token exchange securely.
+              </p>
+            </GdsProse>
             <AccentPanel title="Security note" tone="red" variant="soft-outline">
-              <Text size="sm">
-                Never expose <code>client_secret</code> in your frontend code. All token operations must happen on your backend server.
-              </Text>
+              <GdsProse inheritColor size="sm">
+                <p>
+                  Never expose <code>client_secret</code> in your frontend code. All token operations must happen on your backend server.
+                </p>
+              </GdsProse>
             </AccentPanel>
             <AccentPanel title="Current contract note" tone="amber" variant="soft-outline">
-              <Text size="sm">
-                Your backend session layer should fetch canonical app-permission state from the permission APIs and return it to the frontend. Do not treat raw <code>id_token</code> claims as the source of truth for app approval status.
-              </Text>
+              <GdsProse inheritColor size="sm">
+                <p>
+                  Your backend session layer should fetch canonical app-permission state from the permission APIs and return it to the frontend. Do not treat raw <code>id_token</code> claims as the source of truth for app approval status.
+                </p>
+              </GdsProse>
             </AccentPanel>
-        </Box>
+        </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">1. HTML Structure</Title>
-            <Text size="sm">Basic HTML setup with login and user profile sections:</Text>
-            <Code block>
-              {`<!DOCTYPE html>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>1. HTML Structure</h2>
+              <p>Basic HTML setup with login and user profile sections:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -56,62 +61,59 @@ export default function VanillaExample() {
   <title>SSO Integration Example</title>
   <style>
     .hidden { display: none; }
-    .loading { opacity: 0.5; pointer-events: none; }
-    .error { color: red; margin: 10px 0; }
-    .success { color: green; margin: 10px 0; }
   </style>
 </head>
 <body>
   <div id="app">
     <!-- Loading State -->
     <div id="loading" class="hidden">
-      <Text size="sm">Loading...</Text>
+      <p>Loading...</p>
     </div>
 
     <!-- Login View -->
     <div id="login-view" class="hidden">
-      <Title order={1} mb="xs">Sign In</Title>
+      <h1>Sign In</h1>
       <button id="login-btn">Sign in with SSO</button>
     </div>
 
     <!-- Access Pending View -->
     <div id="pending-view" class="hidden">
-      <Title order={1} mb="xs">Access Pending</Title>
-      <Text size="sm">Your access request is pending approval.</Text>
-      <Text size="sm">An administrator will review your request shortly.</Text>
+      <h1>Access Pending</h1>
+      <p>Your access request is pending approval.</p>
+      <p>An administrator will review your request shortly.</p>
       <button id="logout-btn-pending">Sign Out</button>
     </div>
 
     <!-- Access Denied View -->
     <div id="denied-view" class="hidden">
-      <Title order={1} mb="xs">Access Denied</Title>
-      <Text size="sm">Your access to this application has been revoked.</Text>
+      <h1>Access Denied</h1>
+      <p>Your access to this application has been revoked.</p>
       <button id="logout-btn-denied">Sign Out</button>
     </div>
 
     <!-- Dashboard View -->
     <div id="dashboard-view" class="hidden">
-      <Title order={1} mb="xs">Dashboard</Title>
+      <h1>Dashboard</h1>
       <div id="user-info"></div>
       <button id="logout-btn">Sign Out</button>
     </div>
 
     <!-- Error Message -->
-    <div id="error-message" class="error hidden"></div>
+    <div id="error-message" class="hidden" role="alert"></div>
   </div>
 
   <script src="/js/auth.js"></script>
   <script src="/js/app.js"></script>
 </body>
-</html>`}
-            </Code>
-          </Box>
+</html>`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">2. Auth Module (auth.js)</Title>
-            <Text size="sm">Core authentication logic for OAuth 2.0 flow:</Text>
-            <Code block>
-              {`// js/auth.js
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>2. Auth Module (auth.js)</h2>
+              <p>Core authentication logic for OAuth 2.0 flow:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// js/auth.js
 
 // WHY: Configuration for SSO OAuth 2.0
 const SSO_CONFIG = {
@@ -180,15 +182,15 @@ async function logout() {
     console.error('Logout failed:', error);
     window.location.href = '/';
   }
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">3. App Logic (app.js)</Title>
-            <Text size="sm">Main application logic and UI state management:</Text>
-            <Code block>
-              {`// js/app.js
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>3. App Logic (app.js)</h2>
+              <p>Main application logic and UI state management:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// js/app.js
 
 // WHY: View management helper functions
 function hideAllViews() {
@@ -214,10 +216,10 @@ function renderUserInfo(user) {
   const userInfoEl = document.getElementById('user-info');
   userInfoEl.innerHTML = \`
     <div>
-      <Text size="sm"><strong>Name:</strong> \${user.name}</Text>
-      <Text size="sm"><strong>Email:</strong> \${user.email}</Text>
-      <Text size="sm"><strong>Role:</strong> \${user.role}</Text>
-      <Text size="sm"><strong>User ID:</strong> \${user.userId}</Text>
+      <p><strong>Name:</strong> \${user.name}</p>
+      <p><strong>Email:</strong> \${user.email}</p>
+      <p><strong>Role:</strong> \${user.role}</p>
+      <p><strong>User ID:</strong> \${user.userId}</p>
     </div>
   \`;
 }
@@ -262,15 +264,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Initialize app
   initApp();
-});`}
-            </Code>
-          </Box>
+});`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">4. OAuth Callback Handler (Backend)</Title>
-            <Text size="sm">Server-side callback handler (Node.js/Express example):</Text>
-            <Code block>
-              {`// server.js or routes/auth.js
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>4. OAuth Callback Handler (Backend)</h2>
+              <p>Server-side callback handler (Node.js/Express example):</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// server.js or routes/auth.js
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const fetch = require('node-fetch');
@@ -402,29 +404,29 @@ router.post('/api/auth/logout', (req, res) => {
   res.json({ success: true });
 });
 
-module.exports = router;`}
-            </Code>
-          </Box>
+module.exports = router;`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">5. Environment Configuration</Title>
-            <Text size="sm">Backend environment variables:</Text>
-            <Code block>
-              {`# .env (Backend - NEVER commit this file)
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>5. Environment Configuration</h2>
+              <p>Backend environment variables:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`# .env (Backend - NEVER commit this file)
 SSO_CLIENT_ID=your_client_id_here
 SSO_CLIENT_SECRET=your_client_secret_here
 SSO_REDIRECT_URI=https://yourapp.com/api/auth/callback
 SSO_BASE_URL=https://sso.doneisbetter.com
 NODE_ENV=production
-SESSION_SECRET=your_random_secret_here`}
-            </Code>
-          </Box>
+SESSION_SECRET=your_random_secret_here`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">6. Token Refresh (Optional)</Title>
-            <Text size="sm">Implement automatic token refresh:</Text>
-            <Code block>
-              {`// Add to auth.js
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>6. Token Refresh (Optional)</h2>
+              <p>Implement automatic token refresh:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`// Add to auth.js
 
 // WHY: Refresh access token before expiry
 async function refreshToken() {
@@ -495,28 +497,31 @@ router.post('/api/auth/refresh', async (req, res) => {
     console.error('Token refresh error:', error);
     res.status(500).json({ error: 'Token refresh failed' });
   }
-});`}
-            </Code>
-          </Box>
+});`} />
+          </Stack>
 
-          <Box>
-            <Title order={2} mb="sm">Summary</Title>
-            <List spacing="xs">
-              <List.Item>✅ Pure JavaScript OAuth 2.0 implementation (no frameworks)</List.Item>
-              <List.Item>✅ Secure token handling with HTTP-only cookies</List.Item>
-              <List.Item>✅ CSRF protection with state parameter</List.Item>
-              <List.Item>✅ App permission status handling (pending/approved/revoked)</List.Item>
-              <List.Item>✅ Clean separation of frontend and backend concerns</List.Item>
-              <List.Item>✅ Token refresh capability</List.Item>
-            </List>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Summary</h2>
+              <ul>
+                <li>✅ Pure JavaScript OAuth 2.0 implementation (no frameworks)</li>
+                <li>✅ Secure token handling with HTTP-only cookies</li>
+                <li>✅ CSRF protection with state parameter</li>
+                <li>✅ App permission status handling (pending/approved/revoked)</li>
+                <li>✅ Clean separation of frontend and backend concerns</li>
+                <li>✅ Token refresh capability</li>
+              </ul>
+            </GdsProse>
             <AccentPanel title="Next Steps" tone="red" variant="soft-outline">
-              <List spacing="xs">
-                <List.Item>Review <Anchor component={Link} href="/docs/authentication">Authentication Flow</Anchor> for detailed OAuth 2.0 explanation</List.Item>
-                <List.Item>Check <Anchor component={Link} href="/docs/app-permissions">App Permissions</Anchor> to understand permission lifecycle</List.Item>
-                <List.Item>See <Anchor component={Link} href="/docs/api/endpoints">API Reference</Anchor> for complete endpoint documentation</List.Item>
-              </List>
+              <GdsProse inheritColor size="sm">
+                <ul>
+                  <li>Review <Link href="/docs/authentication">Authentication Flow</Link> for detailed OAuth 2.0 explanation</li>
+                  <li>Check <Link href="/docs/app-permissions">App Permissions</Link> to understand permission lifecycle</li>
+                  <li>See <Link href="/docs/api/endpoints">API Reference</Link> for complete endpoint documentation</li>
+                </ul>
+              </GdsProse>
             </AccentPanel>
-          </Box>
+          </Stack>
         
       </Stack>
       </DocsPageShell>

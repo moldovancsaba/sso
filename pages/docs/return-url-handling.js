@@ -1,19 +1,16 @@
 import Link from 'next/link';
 import {
+  AccentPanel,
+  DocsPageShell,
+  GdsProse,
+  PublicShell,
   Stack,
-  Title,
-  Text,
-  Code,
-  List,
-  Box,
-  Anchor,
-} from '@mantine/core';
-import { AccentPanel } from '@sovereignsquad/gds-core/server'
+} from '@sovereignsquad/gds-core/server'
+import { DocsCodeBlock } from '@sovereignsquad/gds-core/client'
 // WHAT: Documentation for handling return URLs in OAuth flow
 // WHY: Developers need guidance on preserving user's location through OAuth redirects
 // HOW: Encode return URL in state parameter or use sessionStorage
 
-import { DocsPageShell, PublicShell } from '@sovereignsquad/gds-core/server'
 import { createDocsVersionMeta, getDocsShellProps, getDocsSideRail } from '../../lib/docs-shell-config'
 
 export default function ReturnUrlHandling() {
@@ -27,50 +24,59 @@ export default function ReturnUrlHandling() {
         title="Return URL Handling"
       >
       <Stack gap="xl">
-        <Box>
-            <Title order={2} mb="sm">The Problem</Title>
-            <Text size="sm">
-              When users click &quot;Login&quot; from a specific page in your app (e.g., <code>/settings/integrations</code>),
-              they go through the OAuth flow at the SSO service. After successfully authenticating, you want them
-              to return to that exact page—not just your homepage or dashboard.
-            </Text>
-            <div>
-              <Text size="sm">
-                <strong>Example Flow:</strong>
-              </Text>
-              <List spacing="xs" type="ordered">
-                <List.Item>User is on <code>https://yourapp.com/settings/integrations?tab=sso</code></List.Item>
-                <List.Item>Clicks &quot;Login&quot; → Redirected to SSO</List.Item>
-                <List.Item>Completes authentication (may register new account)</List.Item>
-                <List.Item>OAuth redirects to <code>https://yourapp.com/auth/callback?code=...</code></List.Item>
-                <List.Item><strong>Goal:</strong> Redirect user back to <code>/settings/integrations?tab=sso</code></List.Item>
-              </List>
-            </div>
-        </Box>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>The Problem</h2>
+              <p>
+                When users click &quot;Login&quot; from a specific page in your app (e.g., <code>/settings/integrations</code>),
+                they go through the OAuth flow at the SSO service. After successfully authenticating, you want them
+                to return to that exact page—not just your homepage or dashboard.
+              </p>
+              <div>
+                <p>
+                  <strong>Example Flow:</strong>
+                </p>
+                <ol>
+                  <li>User is on <code>https://yourapp.com/settings/integrations?tab=sso</code></li>
+                  <li>Clicks &quot;Login&quot; → Redirected to SSO</li>
+                  <li>Completes authentication (may register new account)</li>
+                  <li>OAuth redirects to <code>https://yourapp.com/auth/callback?code=...</code></li>
+                  <li><strong>Goal:</strong> Redirect user back to <code>/settings/integrations?tab=sso</code></li>
+                </ol>
+              </div>
+            </GdsProse>
+        </Stack>
 
-        <Box>
-            <Title order={2} mb="sm">The Solution</Title>
-            <Text size="sm">
-              The <code>state</code> parameter in OAuth 2.0 serves two purposes:
-            </Text>
-            <List spacing="xs">
-              <List.Item><strong>CSRF Protection</strong> (required): Prevents cross-site request forgery attacks</List.Item>
-              <List.Item><strong>App State Preservation</strong> (optional): Store return URL, UI state, etc.</List.Item>
-            </List>
-            <Text size="sm">
-              You can encode <strong>both</strong> the CSRF token and return URL in the state parameter.
-            </Text>
-        </Box>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>The Solution</h2>
+              <p>
+                The <code>state</code> parameter in OAuth 2.0 serves two purposes:
+              </p>
+              <ul>
+                <li><strong>CSRF Protection</strong> (required): Prevents cross-site request forgery attacks</li>
+                <li><strong>App State Preservation</strong> (optional): Store return URL, UI state, etc.</li>
+              </ul>
+              <p>
+                You can encode <strong>both</strong> the CSRF token and return URL in the state parameter.
+              </p>
+            </GdsProse>
+        </Stack>
 
-        <Box>
-            <Title order={2} mb="sm">Method 1: State Parameter (Recommended)</Title>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Method 1: State Parameter (Recommended)</h2>
+            </GdsProse>
             <AccentPanel title="Recommended" tone="amber" variant="soft-outline">
-              <Text size="sm">Works across tabs, survives page refreshes, and stays fully stateless.</Text>
+              <GdsProse inheritColor size="sm">
+                <p>Works across tabs, survives page refreshes, and stays fully stateless.</p>
+              </GdsProse>
             </AccentPanel>
 
-            <Title order={3} mb="xs">Step 1: Encode State When Initiating OAuth</Title>
-            <Code block>
-              {`// Frontend: When user clicks "Login"
+            <GdsProse>
+              <h3>Step 1: Encode State When Initiating OAuth</h3>
+            </GdsProse>
+            <DocsCodeBlock code={`// Frontend: When user clicks "Login"
 async function handleLogin() {
   // WHAT: Capture current page location
   const currentUrl = window.location.pathname + window.location.search
@@ -116,12 +122,12 @@ function base64URLEncode(buffer) {
     ? btoa(buffer)
     : btoa(String.fromCharCode(...new Uint8Array(buffer)))
   return base64.replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=/g, '')
-}`}
-            </Code>
+}`} />
 
-            <Title order={3} mb="xs">Step 2: Decode State in OAuth Callback</Title>
-            <Code block>
-              {`// Backend: /auth/callback endpoint
+            <GdsProse>
+              <h3>Step 2: Decode State in OAuth Callback</h3>
+            </GdsProse>
+            <DocsCodeBlock code={`// Backend: /auth/callback endpoint
 app.get('/auth/callback', async (req, res) => {
   const { code, state: encodedState } = req.query
   
@@ -187,20 +193,20 @@ function isValidReturnUrl(url) {
   if (url.startsWith('//')) return false        // No protocol-relative
   if (url.includes('<') || url.includes('>')) return false
   return true
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
           {/* Method 2: SessionStorage */}
-          <Box>
-            <Title order={2} mb="sm">Method 2: SessionStorage (Alternative)</Title>
-            <Text size="sm">
-              ⚠️ <strong>Limitations:</strong> Doesn&apos;t work across tabs, lost on page refresh
-            </Text>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Method 2: SessionStorage (Alternative)</h2>
+              <p>
+                ⚠️ <strong>Limitations:</strong> Doesn&apos;t work across tabs, lost on page refresh
+              </p>
 
-            <Title order={3} mb="xs">Frontend Implementation</Title>
-            <Code block>
-              {`// Store return URL before OAuth redirect
+              <h3>Frontend Implementation</h3>
+            </GdsProse>
+            <DocsCodeBlock code={`// Store return URL before OAuth redirect
 function handleLogin() {
   const currentUrl = window.location.pathname + window.location.search
   sessionStorage.setItem('oauth_return_to', currentUrl)
@@ -216,74 +222,76 @@ window.addEventListener('DOMContentLoaded', () => {
     sessionStorage.removeItem('oauth_return_to')
     window.location.href = returnTo
   }
-})`}
-            </Code>
-          </Box>
+})`} />
+          </Stack>
 
           {/* Security Best Practices */}
-          <Box>
-            <Title order={2} mb="sm">Security Best Practices</Title>
-            
-            <Title order={3} mb="xs">1. Always Validate Return URLs</Title>
-            <div>
-              <Text size="sm">
-                <strong>⚠️ Critical Security Warning:</strong><br />
-                Never blindly redirect to user-supplied URLs. This opens your app to <strong>open redirect attacks</strong>.
-              </Text>
-            </div>
-            <Text size="sm">
-              Malicious actors can craft URLs like:
-            </Text>
-            <div>
-              <code>
-                https://yourapp.com/login?return_to=https://evil.com/phishing
-              </code>
-            </div>
-            <Text size="sm">
-              <strong>Always validate:</strong>
-            </Text>
-            <List spacing="xs">
-              <List.Item>✅ Only allow relative URLs (starting with <code>/</code>)</List.Item>
-              <List.Item>✅ Reject protocol-relative URLs (<code>{'//evil.com'}</code>)</List.Item>
-              <List.Item>✅ Reject URLs with suspicious characters</List.Item>
-              <List.Item>✅ Use an allowlist of valid paths if possible</List.Item>
-            </List>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Security Best Practices</h2>
+              
+              <h3>1. Always Validate Return URLs</h3>
+              <div>
+                <p>
+                  <strong>⚠️ Critical Security Warning:</strong><br />
+                  Never blindly redirect to user-supplied URLs. This opens your app to <strong>open redirect attacks</strong>.
+                </p>
+              </div>
+              <p>
+                Malicious actors can craft URLs like:
+              </p>
+              <div>
+                <code>
+                  https://yourapp.com/login?return_to=https://evil.com/phishing
+                </code>
+              </div>
+              <p>
+                <strong>Always validate:</strong>
+              </p>
+              <ul>
+                <li>✅ Only allow relative URLs (starting with <code>/</code>)</li>
+                <li>✅ Reject protocol-relative URLs (<code>{'//evil.com'}</code>)</li>
+                <li>✅ Reject URLs with suspicious characters</li>
+                <li>✅ Use an allowlist of valid paths if possible</li>
+              </ul>
 
-            <Title order={3} mb="xs">2. State Parameter Best Practices</Title>
-            <List spacing="xs">
-              <List.Item><strong>Always include CSRF token</strong> - Required for security</List.Item>
-              <List.Item><strong>Add timestamp</strong> - Detect and reject expired states</List.Item>
-              <List.Item><strong>Keep it small</strong> - Some browsers limit URL length to ~2000 chars</List.Item>
-              <List.Item><strong>Use base64url encoding</strong> - Safe for URLs (not standard base64)</List.Item>
-            </List>
+              <h3>2. State Parameter Best Practices</h3>
+              <ul>
+                <li><strong>Always include CSRF token</strong> - Required for security</li>
+                <li><strong>Add timestamp</strong> - Detect and reject expired states</li>
+                <li><strong>Keep it small</strong> - Some browsers limit URL length to ~2000 chars</li>
+                <li><strong>Use base64url encoding</strong> - Safe for URLs (not standard base64)</li>
+              </ul>
 
-            <Title order={3} mb="xs">3. Don&apos;t Store Sensitive Data in State</Title>
+              <h3>3. Don&apos;t Store Sensitive Data in State</h3>
+            </GdsProse>
             <AccentPanel title="Security Warning" tone="amber" variant="soft-outline">
-              <Stack gap="xs">
-                <Text size="sm">
+              <GdsProse inheritColor size="sm">
+                <p>
                 The <code>state</code> parameter is visible in browser history, logs, and analytics.
                 Never include:
-              </Text>
-              <List spacing="xs">
-                <List.Item>❌ Passwords or tokens</List.Item>
-                <List.Item>❌ Personal information (SSN, credit cards)</List.Item>
-                <List.Item>❌ Session IDs</List.Item>
-                <List.Item>✅ Only non-sensitive navigation state</List.Item>
-              </List>
-              </Stack>
+              </p>
+              <ul>
+                <li>❌ Passwords or tokens</li>
+                <li>❌ Personal information (SSN, credit cards)</li>
+                <li>❌ Session IDs</li>
+                <li>✅ Only non-sensitive navigation state</li>
+              </ul>
+              </GdsProse>
             </AccentPanel>
-          </Box>
+          </Stack>
 
           {/* Complete Working Example */}
-          <Box>
-            <Title order={2} mb="sm">Complete Working Example</Title>
-            <Text size="sm">
-              Here&apos;s a full implementation using Next.js (adaptable to any framework):
-            </Text>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Complete Working Example</h2>
+              <p>
+                Here&apos;s a full implementation using Next.js (adaptable to any framework):
+              </p>
 
-            <Title order={3} mb="xs">Frontend Component</Title>
-            <Code block>
-              {`// components/LoginButton.jsx
+              <h3>Frontend Component</h3>
+            </GdsProse>
+            <DocsCodeBlock code={`// components/LoginButton.jsx
 export default function LoginButton() {
   const handleLogin = async () => {
     try {
@@ -339,12 +347,12 @@ function base64URLEncode(buffer) {
 
 function generateRandomString(length) {
   return base64URLEncode(crypto.getRandomValues(new Uint8Array(length)))
-}`}
-            </Code>
+}`} />
 
-            <Title order={3} mb="xs">Backend OAuth Callback</Title>
-            <Code block>
-              {`// pages/api/auth/callback.js (Next.js API route)
+            <GdsProse>
+              <h3>Backend OAuth Callback</h3>
+            </GdsProse>
+            <DocsCodeBlock code={`// pages/api/auth/callback.js (Next.js API route)
 export default async function handler(req, res) {
   const { code, state: encodedState } = req.query
   
@@ -395,41 +403,44 @@ export default async function handler(req, res) {
   }
   
   res.redirect('/dashboard')
-}`}
-            </Code>
-          </Box>
+}`} />
+          </Stack>
 
           {/* Common Issues */}
-          <Box>
-            <Title order={2} mb="sm">Troubleshooting</Title>
-            
-            <Title order={3} mb="xs">Issue: User Always Redirected to Homepage</Title>
-            <Text size="sm"><strong>Cause:</strong> Return URL not preserved in state parameter</Text>
-            <Text size="sm"><strong>Solution:</strong> Check that you&apos;re encoding <code>return_to</code> in state before OAuth redirect</Text>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Troubleshooting</h2>
+              
+              <h3>Issue: User Always Redirected to Homepage</h3>
+              <p><strong>Cause:</strong> Return URL not preserved in state parameter</p>
+              <p><strong>Solution:</strong> Check that you&apos;re encoding <code>return_to</code> in state before OAuth redirect</p>
 
-            <Title order={3} mb="xs">Issue: &quot;Invalid state parameter&quot; Error</Title>
-            <Text size="sm"><strong>Cause:</strong> State decoding failed or CSRF token missing</Text>
-            <Text size="sm"><strong>Solution:</strong> Ensure you&apos;re using base64url encoding (not standard base64) and including CSRF token</Text>
+              <h3>Issue: &quot;Invalid state parameter&quot; Error</h3>
+              <p><strong>Cause:</strong> State decoding failed or CSRF token missing</p>
+              <p><strong>Solution:</strong> Ensure you&apos;re using base64url encoding (not standard base64) and including CSRF token</p>
 
-            <Title order={3} mb="xs">Issue: Return URL Lost After Registration</Title>
-            <Text size="sm"><strong>Cause:</strong> SSO preserves OAuth parameters during registration flow</Text>
-            <Text size="sm"><strong>Solution:</strong> The current login and registration flow preserves the encoded return target through the auth round-trip. If this breaks, treat it as a regression.</Text>
+              <h3>Issue: Return URL Lost After Registration</h3>
+              <p><strong>Cause:</strong> SSO preserves OAuth parameters during registration flow</p>
+              <p><strong>Solution:</strong> The current login and registration flow preserves the encoded return target through the auth round-trip. If this breaks, treat it as a regression.</p>
 
-            <Title order={3} mb="xs">Issue: Open Redirect Warning</Title>
-            <Text size="sm"><strong>Cause:</strong> Not validating return URLs</Text>
-            <Text size="sm"><strong>Solution:</strong> Always validate that return URL is relative and safe before redirecting</Text>
-          </Box>
+              <h3>Issue: Open Redirect Warning</h3>
+              <p><strong>Cause:</strong> Not validating return URLs</p>
+              <p><strong>Solution:</strong> Always validate that return URL is relative and safe before redirecting</p>
+            </GdsProse>
+          </Stack>
 
           {/* Next Steps */}
-          <Box>
-            <Title order={2} mb="sm">Next Steps</Title>
-            <List spacing="xs">
-              <List.Item><Anchor component={Link} href="/docs/authentication">Full Authentication Guide</Anchor></List.Item>
-              <List.Item><Anchor component={Link} href="/docs/quickstart">Quick Start Guide</Anchor></List.Item>
-              <List.Item><Anchor component={Link} href="/docs/security/best-practices">Security Best Practices</Anchor></List.Item>
-              <List.Item><Anchor component={Link} href="/docs/api">API Reference</Anchor></List.Item>
-            </List>
-          </Box>
+          <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>Next Steps</h2>
+              <ul>
+                <li><Link href="/docs/authentication">Full Authentication Guide</Link></li>
+                <li><Link href="/docs/quickstart">Quick Start Guide</Link></li>
+                <li><Link href="/docs/security/best-practices">Security Best Practices</Link></li>
+                <li><Link href="/docs/api">API Reference</Link></li>
+              </ul>
+            </GdsProse>
+          </Stack>
         
       </Stack>
       </DocsPageShell>
