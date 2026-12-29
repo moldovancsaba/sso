@@ -13,12 +13,12 @@ import { useRouter } from 'next/router'
 import {
   Anchor,
   AuthShell,
+  BodyText,
   Button,
   GdsIcon,
   Group,
   InlineAlert,
   LabelText,
-  MetadataText,
   Modal,
   PasswordInput,
   ProviderIdentityButtonGroup,
@@ -27,7 +27,6 @@ import {
   TextInput,
   ThemeIcon,
 } from '@sovereignsquad/gds-core/server'
-import { useGdsToasts } from '@sovereignsquad/gds-core/client'
 import { loginErrorMessage } from '../lib/loginErrors.mjs'
 import { ACCOUNT_DISABLED_MESSAGE } from '../lib/userStatus.mjs'
 import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
@@ -60,7 +59,6 @@ export default function LoginPage({
   facebookEnabled,
 }) {
   const router = useRouter()
-  const { notifyActionComplete } = useGdsToasts()
   // WHAT: Use props as primary source, fallback to router.query
   // WHY: Props from getServerSideProps are reliable, router.query can be empty initially
   const redirect = initialRedirect || router.query.redirect
@@ -79,6 +77,7 @@ export default function LoginPage({
   const [pin, setPin] = useState('')
   const [pinLoading, setPinLoading] = useState(false)
   const [pinError, setPinError] = useState('')
+  const [pinEmailSent, setPinEmailSent] = useState(false)
   const [resendingPin, setResendingPin] = useState(false)
   const [loginSuccess, setLoginSuccess] = useState(false)
 
@@ -206,7 +205,8 @@ export default function LoginPage({
       const data = await res.json()
 
       if (res.ok && data.requiresPin) {
-        notifyActionComplete({ title: 'PIN sent to your email.' })
+        setPinEmailSent(true)
+        setTimeout(() => setPinEmailSent(false), 3000) // Hide success message after 3s
       } else {
         setPinError('Failed to resend PIN. Please try again.')
       }
@@ -381,9 +381,11 @@ export default function LoginPage({
         if (data.requiresPin) {
           console.log('[Login] PIN required')
           setPinRequired(true)
-          notifyActionComplete({ title: 'PIN sent to your email.' })
+          setPinEmailSent(true) // Show confirmation that email was sent
           setServerError('')
           setLoading(false)
+          // Hide email sent confirmation after 5 seconds
+          setTimeout(() => setPinEmailSent(false), 5000)
           return
         }
 
@@ -575,7 +577,7 @@ export default function LoginPage({
             Sign In
           </Button>
 
-          <MetadataText component="p" ta="center">or</MetadataText>
+          <BodyText ta="center">or</BodyText>
 
           <Button
             fullWidth
@@ -604,21 +606,21 @@ export default function LoginPage({
             ].filter(Boolean)}
           />
 
-          <Anchor component={Link} href="/forgot-password" ta="center">
+          <Button component={Link} href="/forgot-password" size="md" variant="subtle">
             Forgot password?
-          </Anchor>
+          </Button>
         </Stack>
 
-        <MetadataText component="p" ta="center">
+        <BodyText ta="center">
           Don&apos;t have an account?{' '}
           <Anchor component={Link} href={redirect ? `/register?redirect=${encodeURIComponent(redirect)}` : '/register'}>
             Create one
           </Anchor>
-        </MetadataText>
+        </BodyText>
 
-        <Anchor component={Link} href="/" ta="center">
+        <Button component={Link} href="/" size="md" variant="subtle">
           Back to home
-        </Anchor>
+        </Button>
       </Stack>
 
       <Modal
@@ -628,6 +630,7 @@ export default function LoginPage({
           setPinRequired(false)
           setPin('')
           setPinError('')
+          setPinEmailSent(false)
         }}
         title="Verify Your Identity"
         centered
@@ -637,17 +640,21 @@ export default function LoginPage({
         radius="lg"
       >
         <Stack gap="md">
-          <MetadataText component="p">
+          <BodyText>
             For additional security, we sent a 6-digit PIN to:
-          </MetadataText>
+          </BodyText>
 
           <SectionPanel>
             <LabelText component="p" ta="center"><code>{formData.email.toLowerCase().trim()}</code></LabelText>
           </SectionPanel>
 
-          <MetadataText component="p">
+          <BodyText>
             Enter the code below. The PIN expires in 5 minutes.
-          </MetadataText>
+          </BodyText>
+
+          {pinEmailSent && (
+            <InlineAlert severity="success" title="PIN sent to your email." />
+          )}
 
           {pinError && (
             <InlineAlert severity="error" title={pinError} />
@@ -655,6 +662,7 @@ export default function LoginPage({
 
           <TextInput
             label="Enter PIN"
+            size="md"
             value={pin}
             onChange={(e) => {
               const value = e.target.value.replace(/\D/g, '').slice(0, 6)
@@ -665,6 +673,7 @@ export default function LoginPage({
             maxLength={6}
             disabled={pinLoading}
             autoFocus
+            data-autofocus
             error={pinError ? ' ' : null}
             inputMode="numeric"
             styles={{
@@ -682,17 +691,19 @@ export default function LoginPage({
             }}
           />
 
-          <Button fullWidth onClick={handlePinVerify} loading={pinLoading} disabled={pin.length !== 6}>
+          <Button fullWidth onClick={handlePinVerify} loading={pinLoading} disabled={pin.length !== 6} size="md">
             Verify PIN
           </Button>
 
           <Button
             fullWidth
+            size="md"
             variant="default"
             onClick={() => {
               setPinRequired(false)
               setPin('')
               setPinError('')
+              setPinEmailSent(false)
             }}
             disabled={pinLoading}
           >
@@ -701,6 +712,7 @@ export default function LoginPage({
 
           <Group justify="center">
             <Button
+              size="md"
               variant="subtle"
               onClick={handleResendPin}
               loading={resendingPin}

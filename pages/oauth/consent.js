@@ -26,7 +26,6 @@ import {
   InlineEmphasis,
   InlineText,
   LabelText,
-  MetadataText,
   Stack,
   StateBlock,
   ThemeIcon,
@@ -204,7 +203,7 @@ export default function ConsentPage({ requestId, invalidLink }) {
     content = (
       <StateBlock
         action={(
-          <Button loading={busy === 'switch'} onClick={() => switchAccount(loginUrlFor(requestId))} type="button" variant="default">
+          <Button loading={busy === 'switch'} onClick={() => switchAccount(loginUrlFor(requestId))} type="button" variant="default" size="md">
             Switch account
           </Button>
         )}
@@ -217,7 +216,7 @@ export default function ConsentPage({ requestId, invalidLink }) {
     title = 'Something went wrong'
     content = (
       <StateBlock
-        action={<Button onClick={load} type="button" variant="default">Retry</Button>}
+        action={<Button onClick={load} type="button" variant="default" size="md">Retry</Button>}
         description="Check your connection and try again."
         title="The request could not be loaded"
         variant="error"
@@ -255,9 +254,9 @@ export default function ConsentPage({ requestId, invalidLink }) {
               {view.client.homepage_uri}
             </Anchor>
           ) : null}
-          <MetadataText component="p">
+          <BodyText>
             {view.user?.name ? `Signed in as ${view.user.name}` : 'Signed in'}
-          </MetadataText>
+          </BodyText>
         </Stack>
 
         <Stack gap="md">
@@ -280,7 +279,7 @@ export default function ConsentPage({ requestId, invalidLink }) {
         {retryDecision ? (
           <InlineAlert
             action={(
-              <Button onClick={() => decide(retryDecision)} size="xs" type="button" variant="default">
+              <Button onClick={() => decide(retryDecision)} size="md" type="button" variant="default">
                 Retry
               </Button>
             )}
@@ -303,7 +302,7 @@ export default function ConsentPage({ requestId, invalidLink }) {
           <Button
             disabled={Boolean(busy)}
             onClick={() => switchAccount(view.switch_account_url)}
-            size="sm"
+            size="md"
             type="button"
             variant="subtle"
           >
@@ -311,9 +310,9 @@ export default function ConsentPage({ requestId, invalidLink }) {
           </Button>
         </Group>
 
-        <MetadataText component="p">
+        <BodyText>
           You can remove this access later from your account page.
-        </MetadataText>
+        </BodyText>
       </Stack>
     )
   }

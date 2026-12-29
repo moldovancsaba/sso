@@ -13,11 +13,11 @@ import { useRouter } from 'next/router'
 import {
   Anchor,
   AuthShell,
+  BodyText,
   Button,
   GdsIcon,
   Group,
   InlineAlert,
-  MetadataText,
   PasswordInput,
   Stack,
   TextInput,
@@ -203,8 +203,8 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
           <InlineAlert
             action={(
               <Group gap="inline-gap">
-                <Anchor component={Link} href={loginHref}>Sign in</Anchor>
-                <Anchor component={Link} href="/forgot-password">Forgot password</Anchor>
+                <Button component={Link} href={loginHref} size="md">Sign in</Button>
+                <Button component={Link} href="/forgot-password" size="md" variant="default">Forgot password</Button>
               </Group>
             )}
             focusable
@@ -225,6 +225,7 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
               leftSection={<GdsIcon name="Profile" size="sm" />}
               onChange={handleChange('name')}
               placeholder="Enter your full name"
+              size="md"
               value={formData.name}
             />
             <TextInput
@@ -235,6 +236,7 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
               leftSection={<GdsIcon name="Mail" size="sm" />}
               onChange={handleChange('email')}
               placeholder="Enter your email"
+              size="md"
               type="email"
               value={formData.email}
             />
@@ -243,9 +245,9 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
               disabled={loading}
               error={errors.password}
               label="Password"
-              leftSection={<GdsIcon name="Lock" size="sm" />}
               onChange={handleChange('password')}
               placeholder="Create a strong password"
+              size="md"
               value={formData.password}
             />
             <PasswordInput
@@ -253,27 +255,27 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
               disabled={loading}
               error={errors.confirmPassword}
               label="Confirm password"
-              leftSection={<GdsIcon name="Lock" size="sm" />}
               onChange={handleChange('confirmPassword')}
               placeholder="Re-enter your password"
+              size="md"
               value={formData.confirmPassword}
             />
-            <Button fullWidth loading={loading} type="submit">
+            <Button fullWidth loading={loading} type="submit" size="md">
               Create Account
             </Button>
           </Stack>
         </form>
 
         <Stack align="center" gap={4}>
-          <MetadataText component="p">
+          <BodyText>
             Already have an account?{' '}
             <Anchor component={Link} href={loginHref}>
               Sign in
             </Anchor>
-          </MetadataText>
-          <Anchor component={Link} href="/">
+          </BodyText>
+          <Button component={Link} href="/" size="md" variant="subtle">
             Back to home
-          </Anchor>
+          </Button>
         </Stack>
       </Stack>
       </AuthShell>

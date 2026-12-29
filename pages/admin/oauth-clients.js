@@ -6,6 +6,7 @@ import {
   BodyText,
   Button,
   CardTitle,
+  Checkbox,
   Container,
   GdsIcon,
   Group,
@@ -19,7 +20,6 @@ import {
 } from '@sovereignsquad/gds-core/server'
 import { DocsCodeBlock, useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
 import {
-  AdminCheckbox,
   AdminCrudForm,
   AdminFormSection,
   AdminTextInput,
@@ -67,16 +67,16 @@ function ClientActions({ admin, client, onDelete, onEdit, onRegenerateSecret, on
 
   return (
     <Group gap="xs" wrap="wrap">
-      <Button onClick={() => onEdit(client)} size="compact-sm" variant="default">
+      <Button onClick={() => onEdit(client)} size="md" variant="default">
         Edit
       </Button>
-      <Button onClick={() => onRegenerateSecret(client.client_id, client.name)} size="compact-sm" variant="default">
+      <Button onClick={() => onRegenerateSecret(client.client_id, client.name)} size="md" variant="default">
         Regenerate Secret
       </Button>
-      <Button onClick={() => onToggleStatus(client.client_id, client.status)} size="compact-sm" variant="default">
+      <Button onClick={() => onToggleStatus(client.client_id, client.status)} size="md" variant="default">
         {client.status === 'active' ? 'Suspend' : 'Activate'}
       </Button>
-      <Button color="red" onClick={() => onDelete(client.client_id, client.name)} size="compact-sm">
+      <Button color="red" onClick={() => onDelete(client.client_id, client.name)} size="md">
         Delete
       </Button>
     </Group>
@@ -89,8 +89,8 @@ function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAc
     <AdminCrudForm
       actions={{
         submitting: loading,
-        submitAction: { action: submitAction },
-        cancelAction: onCancel ? { action: 'cancel', onClick: onCancel } : undefined,
+        submitAction: { action: submitAction, size: 'md' },
+        cancelAction: onCancel ? { action: 'cancel', onClick: onCancel, size: 'md' } : undefined,
       }}
       ariaLabel={ariaLabel}
       onSubmit={onSubmit}
@@ -102,6 +102,7 @@ function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAc
         onChange={(value) => onChange('name', value)}
         placeholder="e.g., Narimato"
         required
+        size="md"
         value={formData.name}
       />
 
@@ -110,6 +111,7 @@ function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAc
         name="description"
         onChange={(value) => onChange('description', value)}
         placeholder="Brief description of the application"
+        size="md"
         value={formData.description}
       />
 
@@ -121,6 +123,7 @@ function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAc
         onChange={(value) => onChange('redirect_uris', value)}
         placeholder={'https://example.com/auth/callback\nhttps://example.com/api/oauth/callback'}
         required={!isMachineOnly(formData.grant_types)}
+        size="md"
         value={formData.redirect_uris}
       />
 
@@ -129,6 +132,7 @@ function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAc
         name="allowed_scopes"
         onChange={(value) => onChange('allowed_scopes', value)}
         placeholder="openid profile email read:cards write:cards"
+        size="md"
         value={formData.allowed_scopes}
       />
 
@@ -137,6 +141,7 @@ function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAc
         name="homepage_uri"
         onChange={(value) => onChange('homepage_uri', value)}
         placeholder="https://example.com"
+        size="md"
         type="url"
         value={formData.homepage_uri}
       />
@@ -146,46 +151,47 @@ function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAc
         name="logo_uri"
         onChange={(value) => onChange('logo_uri', value)}
         placeholder="https://example.com/logo.png"
+        size="md"
         type="url"
         value={formData.logo_uri}
       />
 
       {creating && (
-        <AdminCheckbox
+        <Checkbox
           checked={publicClient}
           description="Use authorization code with PKCE. The app does not store a client secret."
           label="Public native or browser client"
           name="public_client"
-          onChange={(checked) => onChange('token_endpoint_auth_method', checked ? 'none' : 'client_secret_post')}
+          onChange={(event) => onChange('token_endpoint_auth_method', event.currentTarget.checked ? 'none' : 'client_secret_post')}
         />
       )}
-      <AdminCheckbox
+      <Checkbox
         checked={formData.require_pkce}
         description="Enable this for public clients such as SPAs or mobile apps."
         disabled={publicClient}
         label="Require PKCE"
         name="require_pkce"
-        onChange={(checked) => onChange('require_pkce', checked)}
+        onChange={(event) => onChange('require_pkce', event.currentTarget.checked)}
       />
 
-      <AdminCheckbox
+      <Checkbox
         checked={formData.preserve_initiating_origin}
         description="For one application served on several domains. Returns the user to whichever registered domain they started on, instead of the one the application hardcoded into redirect_uri. Only ever redirects to a URI already registered above, on the same path. Requires redirect URIs on at least two different origins."
         label="Preserve initiating origin"
         name="preserve_initiating_origin"
-        onChange={(checked) => onChange('preserve_initiating_origin', checked)}
+        onChange={(event) => onChange('preserve_initiating_origin', event.currentTarget.checked)}
       />
 
       <AdminFormSection title="Grant Types" withDivider={false}>
         {GRANT_TYPE_OPTIONS.map((option) => (
-          <AdminCheckbox
+          <Checkbox
             key={option.value}
             checked={formData.grant_types.includes(option.value)}
             description={option.description}
             disabled={publicClient && option.value === 'client_credentials'}
             label={option.label}
             name={`grant_type_${option.value}`}
-            onChange={(checked) => onChange('grant_types', toggleGrantType(formData.grant_types, option.value, checked))}
+            onChange={(event) => onChange('grant_types', toggleGrantType(formData.grant_types, option.value, event.currentTarget.checked))}
           />
         ))}
       </AdminFormSection>
@@ -474,6 +480,7 @@ export default function OAuthClientsPage() {
                   setFormData(initialClientForm())
                   setShowCreateForm((current) => !current)
                 }}
+                size="md"
               >
                 {showCreateForm ? 'Close Create Form' : 'New Client'}
               </Button>
@@ -490,7 +497,7 @@ export default function OAuthClientsPage() {
             <Stack gap="sm">
               <DocsCodeBlock code={newClientSecret} title="Client secret" />
               <Group justify="flex-end">
-                <Button onClick={() => setNewClientSecret(null)} variant="default">
+                <Button onClick={() => setNewClientSecret(null)} variant="default" size="md">
                   I&apos;ve saved it
                 </Button>
               </Group>
@@ -534,13 +541,13 @@ export default function OAuthClientsPage() {
         </SectionPanel>
       ) : null}
 
-      <SectionPanel>
+      <SectionPanel
+        action={<Badge variant="light">{clients.length}</Badge>}
+        divided={false}
+        title="Registered Clients"
+        titleOrder={2}
+      >
         <Stack gap="md">
-          <Group justify="space-between">
-            <CardTitle order={2}>Registered Clients</CardTitle>
-            <Badge variant="light">{clients.length}</Badge>
-          </Group>
-
           <ResponsiveDataView
             columns={[
               {
@@ -667,7 +674,7 @@ function ClientCardContent({
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
         <Stack gap={4}>
-          <CardTitle order={2}>
+          <CardTitle order={3}>
             {client.name}
           </CardTitle>
           {client.description ? (

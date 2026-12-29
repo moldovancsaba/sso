@@ -6,7 +6,6 @@ import {
   BodyText,
   Box,
   Button,
-  CardTitle,
   Container,
   DataToolbar,
   DetailFactsTable,
@@ -158,19 +157,14 @@ export default function ActivityDashboard({ admin }) {
             onLogout={handleLogout}
           />
 
-          <SectionPanel>
+          <SectionPanel
+            action={<Badge variant="light">{pagination.total}</Badge>}
+            description="Filter audit activity by time range and event family."
+            divided={false}
+            title="Activity Filters"
+            titleOrder={2}
+          >
           <Stack gap="md">
-            <Group align="flex-start" justify="space-between">
-              <Stack gap={4}>
-                <CardTitle order={2}>
-                  Activity Filters
-                </CardTitle>
-                <MetadataText component="p">
-                  Filter audit activity by time range and event family.
-                </MetadataText>
-              </Stack>
-              <Badge variant="light">{pagination.total}</Badge>
-            </Group>
             <DataToolbar />
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <Select
@@ -185,6 +179,7 @@ export default function ActivityDashboard({ admin }) {
                 setTimeRange(value)
                 setSkip(0)
               }}
+              size="md"
               value={timeRange}
               allowDeselect={false}
             />
@@ -200,6 +195,7 @@ export default function ActivityDashboard({ admin }) {
                 setEventType(value)
                 setSkip(0)
               }}
+              size="md"
               value={eventType}
               allowDeselect={false}
             />
@@ -266,7 +262,7 @@ export default function ActivityDashboard({ admin }) {
                         aria-controls={expandedLog === log._id ? `activity-log-details-${log._id}` : undefined}
                         aria-expanded={expandedLog === log._id}
                         onClick={() => setExpandedLog(expandedLog === log._id ? null : log._id)}
-                        size="xs"
+                        size="md"
                         variant="subtle"
                       >
                         {expandedLog === log._id ? 'Hide details' : 'Show details'}
@@ -293,7 +289,7 @@ export default function ActivityDashboard({ admin }) {
 
               {pagination.hasMore ? (
                 <Group justify="center">
-                  <Button onClick={() => setSkip(skip + 50)} variant="default">
+                  <Button onClick={() => setSkip(skip + 50)} variant="default" size="md">
                     Load More
                   </Button>
                 </Group>

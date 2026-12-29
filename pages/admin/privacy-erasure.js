@@ -190,7 +190,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
       key: 'actions',
       label: 'Actions',
       render: (row) => (
-        <Button size="xs" variant="default" onClick={() => setSelectedCase(row)}>
+        <Button size="md" variant="default" onClick={() => setSelectedCase(row)}>
           Details
         </Button>
       ),
@@ -213,7 +213,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
               <Button
                 leftSection={<GdsIcon name="Refresh" size="sm" />}
                 loading={loading}
-                size="xs"
+                size="md"
                 variant="default"
                 onClick={() => void loadData()}
               >
@@ -230,25 +230,20 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
             />
           )}
 
-          <SectionPanel>
+          <SectionPanel
+            action={<Badge variant="light">{filteredCases.length}</Badge>}
+            description={`Showing ${filteredCases.length} of ${cases.length} privacy cases.`}
+            divided={false}
+            title="Erasure Filters"
+            titleOrder={2}
+          >
             <Stack gap="md">
-              <Group align="flex-start" justify="space-between">
-                <Stack gap={4}>
-                  <CardTitle order={2}>
-                    Erasure Filters
-                  </CardTitle>
-                  <MetadataText component="p">
-                    Showing {filteredCases.length} of {cases.length} privacy cases.
-                  </MetadataText>
-                </Stack>
-                <Badge variant="light">{filteredCases.length}</Badge>
-              </Group>
               <DataToolbar />
               <Group gap="sm" wrap="wrap">
                 <TextInput
                   aria-label="Search cases by ID or confirmation code"
                   placeholder="Search by Request ID..."
-                  size="sm"
+                  size="md"
                   flex={1}
                   miw={200}
                   value={search}
@@ -265,7 +260,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                     { value: 'completed', label: 'Completed' },
                     { value: 'rejected', label: 'Rejected' },
                   ]}
-                  size="sm"
+                  size="md"
                   value={filterState}
                   onChange={(value) => setFilterState(value)}
                   allowDeselect={false}
@@ -304,7 +299,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                         <MetadataText component="p">Source: {row.source}</MetadataText>
                         <MetadataText component="p">Decision: {row.decision?.outcome || 'pending'}</MetadataText>
                       </Group>
-                      <Button fullWidth size="xs" variant="default" onClick={() => setSelectedCase(row)}>
+                      <Button fullWidth size="md" variant="default" onClick={() => setSelectedCase(row)}>
                         View details
                       </Button>
                     </Stack>
@@ -420,7 +415,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                         component="a"
                         download
                         href={selectedCase.certificate.downloadUrl}
-                        size="xs"
+                        size="md"
                         variant="light"
                       >
                         Download PDF
@@ -442,7 +437,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                         color="red"
                         leftSection={<GdsIcon name="Close" size="sm" />}
                         loading={submittingAction}
-                        size="sm"
+                        size="md"
                         variant="outline"
                         onClick={() => setShowRejectInput(true)}
                       >
@@ -452,7 +447,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                         color="green"
                         leftSection={<GdsIcon name="Success" size="sm" />}
                         loading={submittingAction}
-                        size="sm"
+                        size="md"
                         onClick={() => void handleApprove(selectedCase.requestId)}
                       >
                         Approve
@@ -464,18 +459,18 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                         label="Refusal reason"
                         placeholder="e.g. Legal obligation to retain audit trail"
                         required
-                        size="xs"
+                        size="md"
                         value={rejectReason}
                         onChange={(e) => setRejectReason(e.currentTarget.value)}
                       />
                       <Group justify="flex-end" gap="xs">
-                        <Button size="xs" variant="default" onClick={() => setShowRejectInput(false)}>
+                        <Button size="md" variant="default" onClick={() => setShowRejectInput(false)}>
                           Cancel
                         </Button>
                         <Button
                           color="red"
                           loading={submittingAction}
-                          size="xs"
+                          size="md"
                           onClick={() => void handleReject(selectedCase.requestId)}
                         >
                           Confirm rejection
@@ -491,7 +486,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                   color="blue"
                   leftSection={<GdsIcon name="Play" size="sm" />}
                   loading={submittingAction}
-                  size="sm"
+                  size="md"
                   onClick={() => void handleResume(selectedCase.requestId)}
                 >
                   Resume coordinator
@@ -499,7 +494,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
               )}
 
               <Button
-                size="sm"
+                size="md"
                 variant="default"
                 onClick={() => {
                   setSelectedCase(null)

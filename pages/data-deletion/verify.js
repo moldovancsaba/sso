@@ -61,7 +61,7 @@ export default function VerifyErasureRequestPage() {
     ) : status === 'error' ? (
       <Stack gap="md">
         <InlineAlert title="Unable to verify" message={error} severity="error" />
-        <Button component={Link} href="/data-deletion">Request a new verification link</Button>
+        <Button component={Link} href="/data-deletion" size="md">Request a new verification link</Button>
       </Stack>
     ) : <BodyText>Verifying the link…</BodyText>,
   }

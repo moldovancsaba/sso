@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import {
-  Anchor,
   AuthShell,
+  BodyText,
   Button,
   GdsProse,
   InlineAlert,
   LabelText,
-  MetadataText,
   SectionPanel,
   Stack,
   TextInput,
@@ -82,22 +81,23 @@ export default function AdminForgotPassword() {
               label="Email Address"
               onChange={(event) => setEmail(event.currentTarget.value)}
               placeholder="admin or sso@doneisbetter.com"
+              size="md"
               type="email"
               value={email}
             />
-            <Button loading={loading} type="submit">
+            <Button loading={loading} type="submit" size="md">
               Send New Password
             </Button>
           </>
         ) : (
-          <MetadataText component="p">
+          <BodyText>
             If an admin account exists with this email, a replacement password will arrive shortly.
-          </MetadataText>
+          </BodyText>
         )}
 
-        <Anchor component={Link} href="/admin">
+        <Button component={Link} href="/admin" size="md" variant="subtle">
           Back to Login
-        </Anchor>
+        </Button>
       </Stack>
     </SectionPanel>
 

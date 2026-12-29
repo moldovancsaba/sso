@@ -147,11 +147,11 @@ export default function Home() {
     <PublicShell
       actions={
         <Group gap="md">
-          <Button component={Link} href="/docs" leftSection={<GdsIcon name="Course" size="sm" />} size="compact-md" variant="subtle">
+          <Button component={Link} href="/docs" leftSection={<GdsIcon name="Course" size="sm" />} size="md" variant="subtle">
             Docs
           </Button>
           {!publicUser ? (
-            <Button component={Link} href="/login" leftSection={<GdsIcon name="Login" size="sm" />} size="compact-md">
+            <Button component={Link} href="/login" leftSection={<GdsIcon name="Login" size="sm" />} size="md">
               Sign In
             </Button>
           ) : null}
@@ -170,12 +170,12 @@ export default function Home() {
           actions={
             <CtaButtonGroup
               primary={
-                <Button component={Link} href="/docs/quickstart" leftSection={<GdsIcon name="ChevronRight" size="sm" />}>
+                <Button component={Link} href="/docs/quickstart" leftSection={<GdsIcon name="ChevronRight" size="sm" />} size="md">
                   Quick Start
                 </Button>
               }
               secondary={
-                <Button component={Link} href="/docs/api" leftSection={<GdsIcon name="Course" size="sm" />} variant="default">
+                <Button component={Link} href="/docs/api" leftSection={<GdsIcon name="Course" size="sm" />} variant="default" size="md">
                   API Reference
                 </Button>
               }

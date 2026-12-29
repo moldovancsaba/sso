@@ -78,7 +78,7 @@ export default function TestFetch() {
             title="Fetch Test"
           >
         <Stack gap="lg">
-          <Button leftSection={<GdsIcon name="Tool" size="sm" />} onClick={testLogin} w="fit-content">
+          <Button leftSection={<GdsIcon name="Tool" size="sm" />} onClick={testLogin} w="fit-content" size="md">
             Test Login API
           </Button>
 

@@ -140,12 +140,13 @@ export default function DataDeletionPage() {
                   onChange={(event) => setEmail(event.currentTarget.value)}
                   placeholder="you@example.com"
                   required
+                  size="md"
                   type="email"
                   value={email}
                 />
               </FormField>
             )}
-            <Button disabled={busy} loading={busy} type="submit">
+            <Button disabled={busy} loading={busy} type="submit" size="md">
               {session === 'authenticated' ? 'Submit deletion request' : 'Send verification link'}
             </Button>
           </Stack>
@@ -165,10 +166,11 @@ export default function DataDeletionPage() {
                 disabled={busy}
                 id="privacy-confirmation-code"
                 onChange={(event) => setConfirmationCode(event.currentTarget.value)}
+                size="md"
                 value={confirmationCode}
               />
             </FormField>
-            <Button disabled={busy} loading={busy} type="submit" variant="outline">Check request status</Button>
+            <Button disabled={busy} loading={busy} type="submit" variant="outline" size="md">Check request status</Button>
           </Stack>
         </form>
         <BodyText>

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
   Button,
-  CardTitle,
   Container,
   GdsIcon,
   InlineAlert,
@@ -123,25 +122,26 @@ export default function AdminDashboard() {
           />
         </SimpleGrid>
 
-        <SectionPanel>
+        <SectionPanel
+          divided={false}
+          title="Quick Actions"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <CardTitle order={2}>
-              Quick Actions
-            </CardTitle>
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <Button component={Link} fullWidth href="/admin/users" leftSection={<GdsIcon name="Users" size="md" />}>
+              <Button component={Link} fullWidth href="/admin/users" leftSection={<GdsIcon name="Users" size="md" />} size="md">
                 Manage Users
               </Button>
-              <Button component={Link} fullWidth href="/admin/oauth-clients" leftSection={<GdsIcon name="Grid" size="md" />} variant="default">
+              <Button component={Link} fullWidth href="/admin/oauth-clients" leftSection={<GdsIcon name="Grid" size="md" />} variant="default" size="md">
                 Manage OAuth Clients
               </Button>
-              <Button component={Link} fullWidth href="/admin/activity" leftSection={<GdsIcon name="Checklist" size="md" />} variant="default">
+              <Button component={Link} fullWidth href="/admin/activity" leftSection={<GdsIcon name="Checklist" size="md" />} variant="default" size="md">
                 View Activity
               </Button>
-              <Button component={Link} fullWidth href="/admin/privacy-erasure" leftSection={<GdsIcon name="Checklist" size="md" />} variant="default">
+              <Button component={Link} fullWidth href="/admin/privacy-erasure" leftSection={<GdsIcon name="Checklist" size="md" />} variant="default" size="md">
                 Review erasure requests
               </Button>
-              <Button component={Link} fullWidth href="/docs" leftSection={<GdsIcon name="Checklist" size="md" />} variant="default">
+              <Button component={Link} fullWidth href="/docs" leftSection={<GdsIcon name="Checklist" size="md" />} variant="default" size="md">
                 Open Documentation
               </Button>
             </SimpleGrid>

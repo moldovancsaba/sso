@@ -112,6 +112,7 @@ export default function DemoPage({ user }) {
                     leftSection={<GdsIcon name="Logout" size="sm" />}
                     loading={loggingOut}
                     onClick={handleLogout}
+                    size="md"
                     variant="light"
                   >
                     Logout
@@ -120,7 +121,7 @@ export default function DemoPage({ user }) {
               }
               title={`Welcome, ${user.name}!`}
               primaryAction={
-                <Button component={Link} href="/" size="compact-sm" variant="subtle">
+                <Button component={Link} href="/" size="md" variant="subtle">
                   Back to home
                 </Button>
               }
@@ -165,10 +166,10 @@ export default function DemoPage({ user }) {
                 <li>Sessions use a 30-day lifetime with cleanup.</li>
               </ul></GdsProse>
               <Group>
-                <Button component={Link} href="/">
+                <Button component={Link} href="/" size="md">
                   Back to Home
                 </Button>
-                <Button color="red" onClick={handleLogout} variant="subtle">
+                <Button color="red" onClick={handleLogout} variant="subtle" size="md">
                   Logout
                 </Button>
               </Group>

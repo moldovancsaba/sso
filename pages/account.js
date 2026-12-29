@@ -5,7 +5,6 @@ import RedirectNotice from '../lib/RedirectNotice.js'
 import {
   BodyText,
   Button,
-  CardTitle,
   Container,
   Group,
   InlineAlert,
@@ -18,11 +17,7 @@ import {
   StatusBadge,
   TextInput,
 } from '@sovereignsquad/gds-core/server'
-import {
-  SectionPanel,
-  useGdsConfirm,
-  useGdsToasts,
-} from '@sovereignsquad/gds-core/client'
+import { SectionPanel, useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
 
 
@@ -295,26 +290,27 @@ export default function AccountPage({ initialUser }) {
               description="Manage your SSO profile, login methods, and connected services."
               secondaryActions={
                 <Group gap="sm">
-                  <Button component={Link} href="/logout" variant="default">
+                  <Button component={Link} href="/logout" variant="default" size="md">
                     Logout
                   </Button>
                 </Group>
               }
               title="My Account"
               primaryAction={
-                <Button component={Link} href="/" size="compact-sm" variant="subtle">
+                <Button component={Link} href="/" size="md" variant="subtle">
                   Back to home
                 </Button>
               }
             />
           </SectionPanel>
 
-        <SectionPanel>
+        <SectionPanel
+          description="You can use any linked method to access your account."
+          divided={false}
+          title="Login Methods"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <CardTitle order={2}>Login Methods</CardTitle>
-            <MetadataText component="p">
-              You can use any linked method to access your account.
-            </MetadataText>
             <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
               {['password', 'facebook', 'google'].map((method) => {
                 const linked = user.loginMethods?.includes(method)
@@ -335,7 +331,7 @@ export default function AccountPage({ initialUser }) {
                             color="red"
                             disabled={unlinkLoading || disableUnlink}
                             onClick={() => handleUnlinkProvider(method)}
-                            size="compact-sm"
+                            size="md"
                             variant="light"
                           >
                             {unlinkingProvider === method ? 'Unlinking...' : 'Unlink'}
@@ -358,20 +354,18 @@ export default function AccountPage({ initialUser }) {
           </Stack>
         </SectionPanel>
 
-        <SectionPanel>
+        <SectionPanel
+          action={!editingProfile ? (
+            <Button onClick={() => setEditingProfile(true)} variant="default" size="md">
+              Edit
+            </Button>
+          ) : null}
+          description="Your basic account information."
+          divided={false}
+          title="Profile"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <Group justify="space-between" align="flex-start">
-              <div>
-                <CardTitle order={2}>Profile</CardTitle>
-                <MetadataText component="p">Your basic account information.</MetadataText>
-              </div>
-              {!editingProfile ? (
-                <Button onClick={() => setEditingProfile(true)} variant="default">
-                  Edit
-                </Button>
-              ) : null}
-            </Group>
-
             {editingProfile ? (
               <Stack component="form" gap="md" onSubmit={handleProfileUpdate}>
                 {profileError ? (
@@ -384,17 +378,19 @@ export default function AccountPage({ initialUser }) {
                 <TextInput
                   label="Name"
                   onChange={(event) => setProfileData({ ...profileData, name: event.currentTarget.value })}
+                  size="md"
                   value={profileData.name}
                 />
                 <TextInput
                   disabled
                   label="Email"
+                  size="md"
                   value={user.email}
                 />
                 <MetadataText component="p">Email cannot be changed.</MetadataText>
 
                 <Group>
-                  <Button loading={profileLoading} type="submit">
+                  <Button loading={profileLoading} type="submit" size="md">
                     Save Changes
                   </Button>
                   <Button
@@ -403,6 +399,7 @@ export default function AccountPage({ initialUser }) {
                       setProfileData({ name: user.name || '' })
                       setProfileError('')
                     }}
+                    size="md"
                     type="button"
                     variant="default"
                   >
@@ -419,11 +416,13 @@ export default function AccountPage({ initialUser }) {
           </Stack>
         </SectionPanel>
 
-        <SectionPanel>
+        <SectionPanel
+          description="Services that currently have access to your SSO account."
+          divided={false}
+          title="Connected Services"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <CardTitle order={2}>Connected Services</CardTitle>
-            <MetadataText component="p">Services that currently have access to your SSO account.</MetadataText>
-
             {authsLoading ? (
               <StateBlock compact title="Loading connected services" variant="loading" />
             ) : authorizations.length === 0 ? (
@@ -447,6 +446,7 @@ export default function AccountPage({ initialUser }) {
                       <Button
                         color="red"
                         onClick={() => handleRevokeService(auth._id, auth.clientName || auth.clientId)}
+                        size="md"
                         variant="light"
                       >
                         Revoke
@@ -459,20 +459,18 @@ export default function AccountPage({ initialUser }) {
           </Stack>
         </SectionPanel>
 
-        <SectionPanel>
+        <SectionPanel
+          action={!changingPassword ? (
+            <Button onClick={() => setChangingPassword(true)} variant="default" size="md">
+              Change Password
+            </Button>
+          ) : null}
+          description="Change your password."
+          divided={false}
+          title="Security"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <Group justify="space-between" align="flex-start">
-              <div>
-                <CardTitle order={2}>Security</CardTitle>
-                <MetadataText component="p">Change your password.</MetadataText>
-              </div>
-              {!changingPassword ? (
-                <Button onClick={() => setChangingPassword(true)} variant="default">
-                  Change Password
-                </Button>
-              ) : null}
-            </Group>
-
             {changingPassword ? (
               <Stack component="form" gap="md" onSubmit={handlePasswordChange}>
                 {passwordError ? (
@@ -485,21 +483,24 @@ export default function AccountPage({ initialUser }) {
                 <PasswordInput
                   label="Current Password"
                   onChange={(event) => setPasswordData({ ...passwordData, currentPassword: event.currentTarget.value })}
+                  size="md"
                   value={passwordData.currentPassword}
                 />
                 <PasswordInput
                   label="New Password"
                   onChange={(event) => setPasswordData({ ...passwordData, newPassword: event.currentTarget.value })}
+                  size="md"
                   value={passwordData.newPassword}
                 />
                 <PasswordInput
                   label="Confirm New Password"
                   onChange={(event) => setPasswordData({ ...passwordData, confirmPassword: event.currentTarget.value })}
+                  size="md"
                   value={passwordData.confirmPassword}
                 />
 
                 <Group>
-                  <Button loading={passwordLoading} type="submit">
+                  <Button loading={passwordLoading} type="submit" size="md">
                     Change Password
                   </Button>
                   <Button
@@ -508,6 +509,7 @@ export default function AccountPage({ initialUser }) {
                       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
                       setPasswordError('')
                     }}
+                    size="md"
                     type="button"
                     variant="default"
                   >
@@ -525,7 +527,7 @@ export default function AccountPage({ initialUser }) {
           title="Account and photo deletion"
           tone="warning"
         >
-          <Button component={Link} href="/data-deletion">Request account and photo deletion</Button>
+          <Button component={Link} href="/data-deletion" size="md">Request account and photo deletion</Button>
         </SectionPanel>
         </Stack>
       </Container>

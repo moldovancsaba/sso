@@ -423,20 +423,20 @@ export default function AdminUsersPage() {
           <InlineAlert severity={message.type === 'error' ? 'error' : 'success'} title={message.text} />
         ) : null}
 
-        <SectionPanel>
+        <SectionPanel
+          description="Search, filter, and sort the public user directory."
+          divided={false}
+          title="Directory Controls"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <Stack gap={4}>
-              <CardTitle order={2}>Directory Controls</CardTitle>
-              <MetadataText component="p">
-                Search, filter, and sort the public user directory.
-              </MetadataText>
-            </Stack>
             <DataToolbar />
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <TextInput
               label="Search"
               onChange={(event) => setSearch(event.currentTarget.value)}
               placeholder="Email, name, or ID..."
+              size="md"
               value={search}
             />
             <Select
@@ -447,6 +447,7 @@ export default function AdminUsersPage() {
               ]}
               label="Status Filter"
               onChange={(value) => setFilter(value)}
+              size="md"
               value={filter}
               allowDeselect={false}
             />
@@ -458,6 +459,7 @@ export default function AdminUsersPage() {
               ]}
               label="Sort By"
               onChange={(value) => setSortBy(value)}
+              size="md"
               value={sortBy}
               allowDeselect={false}
             />
@@ -468,6 +470,7 @@ export default function AdminUsersPage() {
               ]}
               label="Sort Order"
               onChange={(value) => setSortOrder(value)}
+              size="md"
               value={sortOrder}
               allowDeselect={false}
             />
@@ -475,13 +478,13 @@ export default function AdminUsersPage() {
           </Stack>
         </SectionPanel>
 
-        <SectionPanel>
+        <SectionPanel
+          action={<Badge variant="light">{filteredUsers.length}</Badge>}
+          divided={false}
+          title="Users"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <Group justify="space-between">
-              <CardTitle order={2}>Users</CardTitle>
-              <Badge variant="light">{filteredUsers.length}</Badge>
-            </Group>
-
             <ResponsiveDataView
               columns={[
                 { key: 'email', label: 'Email' },
@@ -511,9 +514,11 @@ export default function AdminUsersPage() {
                   key: 'status',
                   label: 'Status',
                   render: (user) => (
-                    <StatusBadge status={(user.status || 'active') === 'active' ? 'success' : 'danger'}>
-                      {user.status || 'active'}
-                    </StatusBadge>
+                    <Group miw="max-content">
+                      <StatusBadge status={(user.status || 'active') === 'active' ? 'success' : 'danger'}>
+                        {user.status || 'active'}
+                      </StatusBadge>
+                    </Group>
                   ),
                 },
                 {
@@ -532,7 +537,7 @@ export default function AdminUsersPage() {
                   render: (user) => (
                     <Button
                       onClick={() => openUserDetails(user, setSelectedUser, setShowDetails)}
-                      size="compact-sm"
+                      size="md"
                       variant="default"
                     >
                       Manage
@@ -568,6 +573,7 @@ export default function AdminUsersPage() {
                     <MetadataText component="p">Last login: {formatDate(user.lastLoginAt)}</MetadataText>
                     <Button
                       onClick={() => openUserDetails(user, setSelectedUser, setShowDetails)}
+                      size="md"
                       variant="default"
                     >
                       Manage
@@ -616,7 +622,7 @@ export default function AdminUsersPage() {
                           color="red"
                           disabled={unlinkLoading || disableUnlink}
                           onClick={() => handleAdminUnlinkProvider(selectedUser.id, method)}
-                          size="compact-sm"
+                          size="md"
                           variant="light"
                         >
                           Unlink
@@ -633,7 +639,7 @@ export default function AdminUsersPage() {
               {appPermissionsError ? (
                 <InlineAlert
                   action={(
-                    <Button onClick={() => fetchAppPermissions(selectedUser.id)} size="compact-sm" variant="default">
+                    <Button onClick={() => fetchAppPermissions(selectedUser.id)} size="md" variant="default">
                       Retry
                     </Button>
                   )}
@@ -683,6 +689,7 @@ export default function AdminUsersPage() {
                               { label: 'Admin', value: 'admin' },
                             ]}
                             onChange={(value) => handleRoleSelectChange(app.clientId, value)}
+                            size="md"
                             value={isApproved ? app.role : currentRole}
                             allowDeselect={false}
                           />
@@ -692,6 +699,7 @@ export default function AdminUsersPage() {
                               disabled={isLoading || appPermissionsLoading}
                               onClick={() => handleGrantAccess(selectedUser.id, app.clientId, currentRole)}
                               loading={isLoading}
+                              size="md"
                             >
                               {isPending ? 'Approve' : 'Grant Access'}
                             </Button>
@@ -701,6 +709,7 @@ export default function AdminUsersPage() {
                                 disabled={isLoading || appPermissionsLoading}
                                 onClick={() => handleChangeRole(selectedUser.id, app.clientId, selectedRoles[app.clientId] || app.role)}
                                 loading={isLoading}
+                                size="md"
                                 variant="default"
                               >
                                 Update Role
@@ -710,6 +719,7 @@ export default function AdminUsersPage() {
                                 disabled={isLoading || appPermissionsLoading}
                                 onClick={() => handleRevokeAccess(selectedUser.id, app.clientId, app.name)}
                                 loading={isLoading}
+                                size="md"
                               >
                                 Revoke
                               </Button>
@@ -752,34 +762,39 @@ export default function AdminUsersPage() {
                         setLinkingProvider(null)
                         setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
                         setLinkError('')
-                      }} size="compact-sm" variant="default">
+                      }} size="md" variant="default">
                         Cancel
                       </Button>
                     </Group>
                     <TextInput
                       label={`${linkingProvider === 'facebook' ? 'Facebook' : 'Google'} ID`}
                       onChange={(event) => setLinkFormData({ ...linkFormData, providerId: event.currentTarget.value })}
+                      size="md"
                       value={linkFormData.providerId}
                     />
                     <TextInput
                       label="Email"
                       onChange={(event) => setLinkFormData({ ...linkFormData, email: event.currentTarget.value })}
+                      size="md"
                       value={linkFormData.email}
                     />
                     <TextInput
                       label="Name"
                       onChange={(event) => setLinkFormData({ ...linkFormData, name: event.currentTarget.value })}
+                      size="md"
                       value={linkFormData.name}
                     />
                     <TextInput
                       label="Picture URL"
                       onChange={(event) => setLinkFormData({ ...linkFormData, picture: event.currentTarget.value })}
+                      size="md"
                       value={linkFormData.picture}
                     />
                     <Button
                       disabled={linkLoading || !linkFormData.providerId || !linkFormData.email || !linkFormData.name}
                       onClick={() => handleLinkProvider(selectedUser.id, linkingProvider, linkFormData)}
                       loading={linkLoading}
+                      size="md"
                     >
                       Link {linkingProvider === 'facebook' ? 'Facebook' : 'Google'} Account
                     </Button>
@@ -793,15 +808,15 @@ export default function AdminUsersPage() {
               <CardTitle order={3}>Account Actions</CardTitle>
               <Group>
                 {selectedUser.status !== 'disabled' ? (
-                  <Button color="yellow" loading={actionLoading} onClick={() => handleDisableUser(selectedUser.id)} variant="light">
+                  <Button color="yellow" loading={actionLoading} onClick={() => handleDisableUser(selectedUser.id)} variant="light" size="md">
                     Disable Account
                   </Button>
                 ) : (
-                  <Button color="green" loading={actionLoading} onClick={() => handleEnableUser(selectedUser.id)} variant="light">
+                  <Button color="green" loading={actionLoading} onClick={() => handleEnableUser(selectedUser.id)} variant="light" size="md">
                     Enable Account
                   </Button>
                 )}
-                <Button color="red" loading={actionLoading} onClick={() => handleDeleteUser(selectedUser.id, selectedUser.email)}>
+                <Button color="red" loading={actionLoading} onClick={() => handleDeleteUser(selectedUser.id, selectedUser.email)} size="md">
                   Delete User Permanently
                 </Button>
               </Group>

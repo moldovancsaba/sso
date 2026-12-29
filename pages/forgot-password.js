@@ -3,11 +3,11 @@ import Link from 'next/link'
 import {
   Anchor,
   AuthShell,
+  BodyText,
   Button,
   GdsIcon,
   GdsProse,
   InlineAlert,
-  MetadataText,
   Stack,
   TextInput,
   ThemeIcon,
@@ -75,10 +75,11 @@ export default function ForgotPassword() {
               leftSection={<GdsIcon name="Mail" size="sm" />}
               onChange={(event) => setEmail(event.currentTarget.value)}
               placeholder="you@example.com"
+              size="md"
               type="email"
               value={email}
             />
-            <Button fullWidth loading={loading} type="submit">
+            <Button fullWidth loading={loading} type="submit" size="md">
               Reset Password
             </Button>
           </Stack>
@@ -105,15 +106,15 @@ export default function ForgotPassword() {
       />
 
       <Stack align="center" gap={4}>
-        <MetadataText component="p">
+        <BodyText>
           Remember your password?{' '}
           <Anchor component={Link} href="/login">
             Sign in
           </Anchor>
-        </MetadataText>
-        <Anchor component={Link} href="/">
+        </BodyText>
+        <Button component={Link} href="/" size="md" variant="subtle">
           Back to home
-        </Anchor>
+        </Button>
       </Stack>
     </Stack>
     </AuthShell>
