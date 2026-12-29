@@ -1,8 +1,19 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.46.2-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.47.0-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
 
 The design-system packages move from 6.8.0 to 7.4.1 and now install from the public npm registry. The look comes from the design system's Cobalt theme, built from SSO's own blue and typefaces, and is in place from the first paint. The page background now has a soft blue wash, secondary buttons and text links use the text colour instead of blue, and form fields have a light blue tint. An expired or already-used sign-in link now takes you to the sign-in page with a clear message. Before this, it showed a page whose text could not be read. In the admin activity log, each entry has a "Show details" button that works from the keyboard. The admin dashboard shows user and client counts in the design system's metric cards and no longer shows a fixed "Operational" status. The demo page lists account details as a table. The design-system stylesheet is loaded, so icon badges and labels on the sign-in and home pages take their intended light blue tint, and buttons and inputs are slightly taller. Confirmations for deleting, revoking and unlinking open a design-system dialog instead of the browser's, success messages appear as short notifications, and statuses in the admin pages show as labelled badges. Failed loads on the user admin and consent pages offer a Retry button. The admin "Link Facebook" and "Link Google" buttons use the design system's provider buttons, and linked-account labels on the account and user admin pages no longer use provider colours, so Google's no longer shows in red.
+
+## [v5.47.0] - 2026-12-25
+
+### Added
+
+- Machine scope `classscout:content.edit`: maintains live listings, editorial pieces and settings through the ClassScout admin API with no human login. Obtainable only through `client_credentials`.
+- The `client_credentials` grant accepts the client ID and secret as an HTTP Basic header as well as in the body, one method per request. The other grants are unchanged and discovery still advertises `client_secret_post`.
+
+### Changed
+
+- The admin page and API register a machine-only client without a redirect address, as `registerClient()` already allowed.
 
 ## [v5.46.2] - 2026-12-11
 

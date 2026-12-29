@@ -32,6 +32,7 @@ import {
 import { DocsCodeBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
 import { InlineAlert, StatusBadge } from '@sovereignsquad/gds-core/server'
+import { isMachineOnly } from '../../lib/oauth/grantTypes.mjs'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
 
 const adminNavItems = [
@@ -131,7 +132,7 @@ function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAc
         name="redirect_uris"
         onChange={(value) => onChange('redirect_uris', value)}
         placeholder={'https://example.com/auth/callback\nhttps://example.com/api/oauth/callback'}
-        required
+        required={!isMachineOnly(formData.grant_types)}
         value={formData.redirect_uris}
       />
 
@@ -263,7 +264,7 @@ export default function OAuthClientsPage() {
       .map((uri) => uri.trim())
       .filter(Boolean)
 
-    if (redirectUris.length === 0) {
+    if (redirectUris.length === 0 && !isMachineOnly(formData.grant_types)) {
       throw new Error('At least one redirect URI is required')
     }
 

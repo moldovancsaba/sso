@@ -33,6 +33,15 @@ const base = {
   allowed_scopes: ['manage_permissions'],
 }
 
+const { isMachineOnly } = await import('../lib/oauth/grantTypes.mjs')
+
+test('only a client whose sole grant is client_credentials needs no redirect URI', () => {
+  expect(isMachineOnly(['client_credentials'])).toBe(true)
+  for (const grants of [[], undefined, 'client_credentials', ['authorization_code'], ['client_credentials', 'authorization_code']]) {
+    expect(isMachineOnly(grants)).toBe(false)
+  }
+})
+
 describe('registerClient redirect_uris validation', () => {
   test('registers a client_credentials-only client with no redirect URIs', async () => {
     const { client, client_secret } = await registerClient({
