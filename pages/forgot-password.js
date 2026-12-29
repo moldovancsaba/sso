@@ -2,16 +2,16 @@ import { useState } from 'react'
 import Link from 'next/link'
 import {
   Anchor,
-  Box,
+  AuthShell,
   Button,
-  List,
+  GdsIcon,
+  GdsProse,
+  InlineAlert,
+  MetadataText,
   Stack,
-  Text,
   TextInput,
   ThemeIcon,
-} from '@mantine/core'
-import { AuthShell, InlineAlert } from '@sovereignsquad/gds-core/server'
-import { IconCheck, IconKey, IconMail } from '@tabler/icons-react'
+} from '@sovereignsquad/gds-core/server'
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('')
@@ -55,76 +55,67 @@ export default function ForgotPassword() {
   }
 
   return (
-    <Box maw={520} mx="auto">
-      <AuthShell
-        brand={
-          <ThemeIcon radius="xl" size={56} variant="light">
-            <IconKey size={28} stroke={1.8} />
-          </ThemeIcon>
+    <AuthShell
+      brand={
+        <ThemeIcon radius="xl" size={56} variant="light">
+          <GdsIcon name="Key" size={28} />
+        </ThemeIcon>
+      }
+      description="No worries. Enter your email and we will send a replacement password if the account exists."
+      title="Forgot Password?"
+    >
+    <Stack gap="lg">
+      {!success ? (
+        <form onSubmit={handleSubmit}>
+          <Stack gap="md">
+            <TextInput
+              autoComplete="email"
+              disabled={loading}
+              label="Email address"
+              leftSection={<GdsIcon name="Mail" size="sm" />}
+              onChange={(event) => setEmail(event.currentTarget.value)}
+              placeholder="you@example.com"
+              type="email"
+              value={email}
+            />
+            <Button fullWidth loading={loading} type="submit">
+              Reset Password
+            </Button>
+          </Stack>
+        </form>
+      ) : (
+        <InlineAlert message="If an account exists with this email, you will receive a new password shortly." severity="success" title="Check your email" />
+      )}
+
+      {message && !success ? (
+        <InlineAlert message={message} severity="warning" title="Unable to send reset" />
+      ) : null}
+
+      <InlineAlert
+        severity="neutral"
+        title="What happens next"
+        message={
+        <GdsProse size="sm"><ul>
+          <li>We email a secure, auto-generated password.</li>
+          <li>Use it to sign in immediately.</li>
+          <li>Change it after login to something memorable.</li>
+          <li>Keep the replacement password private.</li>
+        </ul></GdsProse>
         }
-        description="No worries. Enter your email and we will send a replacement password if the account exists."
-        title="Forgot Password?"
-      >
-      <Stack gap="lg">
-        {!success ? (
-          <form onSubmit={handleSubmit}>
-            <Stack gap="md">
-              <TextInput
-                autoComplete="email"
-                disabled={loading}
-                label="Email address"
-                leftSection={<IconMail size={16} stroke={1.8} />}
-                onChange={(event) => setEmail(event.currentTarget.value)}
-                placeholder="you@example.com"
-                type="email"
-                value={email}
-              />
-              <Button fullWidth loading={loading} type="submit">
-                Reset Password
-              </Button>
-            </Stack>
-          </form>
-        ) : (
-          <InlineAlert message="If an account exists with this email, you will receive a new password shortly." severity="success" title="Check your email" />
-        )}
+      />
 
-        {message && !success ? (
-          <InlineAlert message={message} severity="warning" title="Unable to send reset" />
-        ) : null}
-
-        <InlineAlert
-          severity="neutral"
-          title="What happens next"
-          message={
-          <List
-            spacing="xs"
-            icon={
-              <ThemeIcon radius="xl" size={18} variant="light">
-                <IconCheck size={12} stroke={2} />
-              </ThemeIcon>
-            }
-          >
-            <List.Item>We email a secure, auto-generated password.</List.Item>
-            <List.Item>Use it to sign in immediately.</List.Item>
-            <List.Item>Change it after login to something memorable.</List.Item>
-            <List.Item>Keep the replacement password private.</List.Item>
-          </List>
-          }
-        />
-
-        <Stack align="center" gap={4}>
-          <Text c="dimmed" size="sm">
-            Remember your password?{' '}
-            <Anchor component={Link} href="/login" fw={600}>
-              Sign in
-            </Anchor>
-          </Text>
-          <Anchor component={Link} href="/" size="sm">
-            Back to home
+      <Stack align="center" gap={4}>
+        <MetadataText component="p">
+          Remember your password?{' '}
+          <Anchor component={Link} href="/login">
+            Sign in
           </Anchor>
-        </Stack>
+        </MetadataText>
+        <Anchor component={Link} href="/">
+          Back to home
+        </Anchor>
       </Stack>
-      </AuthShell>
-    </Box>
+    </Stack>
+    </AuthShell>
   )
 }

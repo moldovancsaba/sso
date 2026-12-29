@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Anchor, BodyText, Button, InlineAlert, PublicFlowShell, Stack } from '@sovereignsquad/gds-core/client'
 import { PublicBrandFooter, PublicShell } from '@sovereignsquad/gds-core/server'
+import {
+  Anchor,
+  BodyText,
+  Button,
+  InlineAlert,
+  PublicFlowShell,
+  Stack,
+} from '@sovereignsquad/gds-core/client'
 
 export default function VerifyErasureRequestPage() {
   const [status, setStatus] = useState('loading')

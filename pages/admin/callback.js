@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
-import { Box, ThemeIcon } from '@mantine/core'
-import { AuthShell } from '@sovereignsquad/gds-core/server'
-import { IconAlertCircle, IconLock } from '@tabler/icons-react'
-import { decodeAdminLoginState, sanitizeAdminRedirectPath } from '../../lib/adminAuthFlow.js'
-import { StateBlock } from '@sovereignsquad/gds-core/server'
+import { AuthShell, GdsIcon, StateBlock, ThemeIcon } from '@sovereignsquad/gds-core/server'
 import { AccessRecoveryPanel } from '@sovereignsquad/gds-core/client'
+import { decodeAdminLoginState, sanitizeAdminRedirectPath } from '../../lib/adminAuthFlow.js'
 
 /**
  * Admin OAuth Callback
@@ -87,41 +84,37 @@ export default function AdminCallbackPage() {
 
   if (error) {
     return (
-      <Box maw={520} mx="auto">
-        <AuthShell
-          brand={
-            <ThemeIcon color="red" radius="xl" size={56} variant="light">
-              <IconAlertCircle size={28} stroke={1.8} />
-            </ThemeIcon>
-          }
-          description="The admin authorization flow could not be completed."
-          title="Access Denied"
-        >
-        <AccessRecoveryPanel
-          compact
-          description={error}
-          onBack={() => router.push('/')}
-          state="forbidden"
-          title="Authorization failed"
-        />
-        </AuthShell>
-      </Box>
+      <AuthShell
+        brand={
+          <ThemeIcon color="red" radius="xl" size={56} variant="light">
+            <GdsIcon name="Danger" size={28} />
+          </ThemeIcon>
+        }
+        description="The admin authorization flow could not be completed."
+        title="Access Denied"
+      >
+      <AccessRecoveryPanel
+        compact
+        description={error}
+        onBack={() => router.push('/')}
+        state="forbidden"
+        title="Authorization failed"
+      />
+      </AuthShell>
     )
   }
 
   return (
-    <Box maw={520} mx="auto">
-      <AuthShell
-        brand={
-          <ThemeIcon radius="xl" size={56} variant="light">
-            <IconLock size={28} stroke={1.8} />
-          </ThemeIcon>
-        }
-        description="Finalizing admin authorization and restoring your dashboard session."
-        title="SSO Admin"
-      >
-      <StateBlock compact title="Completing authorization..." variant="loading" />
-      </AuthShell>
-    </Box>
+    <AuthShell
+      brand={
+        <ThemeIcon radius="xl" size={56} variant="light">
+          <GdsIcon name="Lock" size={28} />
+        </ThemeIcon>
+      }
+      description="Finalizing admin authorization and restoring your dashboard session."
+      title="SSO Admin"
+    >
+    <StateBlock compact title="Completing authorization..." variant="loading" />
+    </AuthShell>
   )
 }

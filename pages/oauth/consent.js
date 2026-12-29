@@ -11,9 +11,26 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Head from 'next/head'
-import { Anchor, Box, Button, Group, Image, List, Stack, Text, ThemeIcon } from '@mantine/core'
-import { IconShieldCheck } from '@tabler/icons-react'
-import { AuthShell, InlineAlert, StateBlock } from '@sovereignsquad/gds-core/server'
+import {
+  Anchor,
+  AuthShell,
+  BodyText,
+  Box,
+  Button,
+  GdsIcon,
+  GdsLogoLockup,
+  GdsMediaFrame,
+  GdsProse,
+  Group,
+  InlineAlert,
+  InlineEmphasis,
+  InlineText,
+  LabelText,
+  MetadataText,
+  Stack,
+  StateBlock,
+  ThemeIcon,
+} from '@sovereignsquad/gds-core/server'
 import { consentPageServerProps } from '../../lib/oauth/consentPage.mjs'
 
 export async function getServerSideProps(context) {
@@ -46,7 +63,7 @@ function groupScopes(scopes) {
 function ShieldMark() {
   return (
     <ThemeIcon radius="xl" size={56} variant="light">
-      <IconShieldCheck aria-hidden="true" size={28} stroke={1.8} />
+      <GdsIcon name="Verify" size={28} />
     </ThemeIcon>
   )
 }
@@ -150,7 +167,13 @@ export default function ConsentPage({ requestId, invalidLink }) {
 
   const clientName = view?.client?.name || null
   const brand = view?.client?.logo_uri && !logoFailed ? (
-    <Image alt={clientName || ''} fit="contain" h={56} onError={() => setLogoFailed(true)} src={view.client.logo_uri} w={56} />
+    <GdsLogoLockup
+      mark={(
+        <GdsMediaFrame aspectRatio="square" fit="contain">
+          <Box alt={clientName || ''} component="img" h={56} onError={() => setLogoFailed(true)} src={view.client.logo_uri} w={56} />
+        </GdsMediaFrame>
+      )}
+    />
   ) : (
     <ShieldMark />
   )
@@ -224,32 +247,32 @@ export default function ConsentPage({ requestId, invalidLink }) {
     content = (
       <Stack gap="lg">
         <Stack gap={4}>
-          <Text>
-            <Text component="span" fw={600}>{clientName}</Text> is asking for access to your account.
-          </Text>
+          <BodyText>
+            <InlineEmphasis>{clientName}</InlineEmphasis> is asking for access to your account.
+          </BodyText>
           {view.client.homepage_uri ? (
-            <Anchor href={view.client.homepage_uri} rel="noopener noreferrer" size="sm" target="_blank">
+            <Anchor href={view.client.homepage_uri} rel="noopener noreferrer" target="_blank">
               {view.client.homepage_uri}
             </Anchor>
           ) : null}
-          <Text c="dimmed" size="sm">
+          <MetadataText component="p">
             {view.user?.name ? `Signed in as ${view.user.name}` : 'Signed in'}
-          </Text>
+          </MetadataText>
         </Stack>
 
         <Stack gap="md">
-          <Text component="h3" fw={600} size="md">This app will be able to:</Text>
+          <LabelText component="p">This app will be able to:</LabelText>
           {groups.map((group) => (
             <Stack gap={4} key={group.key}>
-              <Text c="dimmed" component="h4" fw={600} size="sm">{group.label}</Text>
-              <List spacing="xs">
+              <LabelText component="p">{group.label}</LabelText>
+              <GdsProse size="sm"><ul>
                 {group.items.map((scope) => (
-                  <List.Item key={`${group.key}-${scope.name}`}>
-                    <Text component="span" fw={600}>{scope.name}</Text>
-                    <Text c="dimmed" component="span">{` — ${scope.description}`}</Text>
-                  </List.Item>
+                  <li key={`${group.key}-${scope.name}`}>
+                    <InlineEmphasis>{scope.name}</InlineEmphasis>
+                    <InlineText>{` — ${scope.description}`}</InlineText>
+                  </li>
                 ))}
-              </List>
+              </ul></GdsProse>
             </Stack>
           ))}
         </Stack>
@@ -288,9 +311,9 @@ export default function ConsentPage({ requestId, invalidLink }) {
           </Button>
         </Group>
 
-        <Text c="dimmed" size="sm">
+        <MetadataText component="p">
           You can remove this access later from your account page.
-        </Text>
+        </MetadataText>
       </Stack>
     )
   }
@@ -300,13 +323,11 @@ export default function ConsentPage({ requestId, invalidLink }) {
       <Head>
         <title>Allow access</title>
       </Head>
-      <Box maw={560} mx="auto">
-        <AuthShell brand={brand} title={title}>
-          <Box aria-busy={phase === 'loading' || phase === 'redirecting'} aria-live="polite">
-            {content}
-          </Box>
-        </AuthShell>
-      </Box>
+      <AuthShell brand={brand} title={title}>
+        <Box aria-busy={phase === 'loading' || phase === 'redirecting'} aria-live="polite">
+          {content}
+        </Box>
+      </AuthShell>
     </>
   )
 }

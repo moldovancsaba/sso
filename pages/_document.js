@@ -1,16 +1,18 @@
 import { Head, Html, Main, NextScript } from 'next/document';
-import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
+import { getGdsAppearanceScript } from '@sovereignsquad/gds-theme/server';
 import { SSO_COLOR_SCHEME, ssoThemeDocument } from '../lib/theme/mantineTheme';
 
+const appearanceScript = getGdsAppearanceScript({ forceColorScheme: SSO_COLOR_SCHEME });
+
 // WHAT: Passes the per-request CSP nonce from middleware.js (x-nonce) to every script Next.js
-//       and Mantine render, so the nonce policy can allow exactly these scripts.
+//       and this file render, so the nonce policy can allow exactly these scripts.
 // NOTE: A page rendered at build time has no request and so no nonce. pages/_app.js renders every
 //       page per request; do not add getStaticProps to a page.
 export default function SsoDocument({ nonce }) {
   return (
-    <Html lang="en" {...mantineHtmlProps} {...ssoThemeDocument.htmlAttributes}>
+    <Html lang="en" suppressHydrationWarning {...ssoThemeDocument.htmlAttributes}>
       <Head nonce={nonce}>
-        <ColorSchemeScript defaultColorScheme={SSO_COLOR_SCHEME} nonce={nonce} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: appearanceScript }} />
         {/*
           WHAT: The cobalt preset, rendered on the server: its CSS variables for both schemes and
                 the stylesheets of its font lanes other than Inter (which the GDS stylesheet loads).

@@ -5,20 +5,18 @@ import { useRouter } from 'next/router'
 import {
   Badge,
   Button,
-  Card,
-  Code,
+  CardTitle,
   Container,
+  DetailFactsTable,
+  GdsIcon,
+  GdsProse,
   Group,
-  List,
-  Paper,
+  InlineText,
+  MetadataText,
+  SectionPanel,
   Stack,
-  Text,
-  ThemeIcon,
-  Title,
-} from '@mantine/core'
-import { DetailFactsTable } from '@sovereignsquad/gds-core/server'
+} from '@sovereignsquad/gds-core/server'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
-import { IconCheck, IconLogout } from '@tabler/icons-react'
 import { getPublicUserFromRequest } from '../lib/publicSessions.mjs'
 
 export async function getServerSideProps({ req }) {
@@ -104,14 +102,14 @@ export default function DemoPage({ user }) {
 
       <Container py="xl" size="md">
         <Stack gap="lg">
-          <Paper p="lg">
+          <SectionPanel>
             <PageHeader
               description="You are successfully authenticated through the public SSO flow."
               secondaryActions={
                 <Group gap="sm">
                   <Button
                     color="red"
-                    leftSection={<IconLogout size={16} />}
+                    leftSection={<GdsIcon name="Logout" size="sm" />}
                     loading={loggingOut}
                     onClick={handleLogout}
                     variant="light"
@@ -127,13 +125,13 @@ export default function DemoPage({ user }) {
                 </Button>
               }
             />
-          </Paper>
+          </SectionPanel>
 
         <Stack gap="lg">
-          <Card p="lg">
+          <SectionPanel>
             <Stack gap="md">
               <Group justify="space-between" wrap="wrap">
-                <Title order={2}>Your Account Information</Title>
+                <CardTitle order={2}>Your Account Information</CardTitle>
                 <Badge color={user.status === 'active' ? 'green' : 'gray'} variant="light">
                   {user.status}
                 </Badge>
@@ -141,38 +139,31 @@ export default function DemoPage({ user }) {
 
               <DetailFactsTable
                 facts={[
-                  { id: 'user-id', label: 'User ID', value: <Code>{user.id}</Code> },
+                  { id: 'user-id', label: 'User ID', value: <code>{user.id}</code> },
                   { id: 'email', label: 'Email address', value: user.email },
                   { id: 'name', label: 'Full name', value: user.name },
-                  { id: 'role', label: 'Role', value: <Text span tt="capitalize">{user.role || 'user'}</Text> },
+                  { id: 'role', label: 'Role', value: <InlineText>{user.role || 'user'}</InlineText> },
                   { id: 'created', label: 'Account created', value: formatDate(user.createdAt) },
                   { id: 'last-login', label: 'Last login', value: formatDate(user.lastLoginAt) },
                 ]}
               />
             </Stack>
-          </Card>
+          </SectionPanel>
 
-          <Card p="lg">
+          <SectionPanel>
             <Stack gap="md">
-              <Title order={2}>SSO Authentication Success</Title>
-              <Text c="dimmed" size="sm">
+              <CardTitle order={2}>SSO Authentication Success</CardTitle>
+              <MetadataText component="p">
                 You have successfully registered and logged in using the SSO service. This confirms the
                 public user authentication path is working correctly.
-              </Text>
-              <List
-                spacing="xs"
-                icon={
-                  <ThemeIcon radius="xl" size={18} variant="light">
-                    <IconCheck size={12} stroke={2} />
-                  </ThemeIcon>
-                }
-              >
-                <List.Item>HttpOnly cookies protect the active session token.</List.Item>
-                <List.Item>Bcrypt password hashing uses 12 salt rounds.</List.Item>
-                <List.Item>Session tokens are hashed with SHA-256 at rest.</List.Item>
-                <List.Item>Server-side authentication guards protect the route.</List.Item>
-                <List.Item>Sessions use a 30-day lifetime with cleanup.</List.Item>
-              </List>
+              </MetadataText>
+              <GdsProse size="sm"><ul>
+                <li>HttpOnly cookies protect the active session token.</li>
+                <li>Bcrypt password hashing uses 12 salt rounds.</li>
+                <li>Session tokens are hashed with SHA-256 at rest.</li>
+                <li>Server-side authentication guards protect the route.</li>
+                <li>Sessions use a 30-day lifetime with cleanup.</li>
+              </ul></GdsProse>
               <Group>
                 <Button component={Link} href="/">
                   Back to Home
@@ -182,7 +173,7 @@ export default function DemoPage({ user }) {
                 </Button>
               </Group>
             </Stack>
-          </Card>
+          </SectionPanel>
         </Stack>
         </Stack>
       </Container>

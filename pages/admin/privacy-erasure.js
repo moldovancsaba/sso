@@ -1,46 +1,29 @@
 import { useCallback, useEffect, useState } from 'react'
 import Head from 'next/head'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
 import {
-  ActionIcon,
-  Alert,
   Badge,
+  BodyText,
   Button,
-  Card,
+  CardTitle,
   Container,
-  Divider,
+  DataToolbar,
+  GdsIcon,
   Group,
+  InlineAlert,
+  LabelText,
+  MetadataText,
   Modal,
-  NativeSelect,
-  Paper,
+  SectionPanel,
+  Select,
   SimpleGrid,
   Stack,
-  Text,
+  StateBlock,
   TextInput,
-  Title,
-} from '@mantine/core'
-import {
-  IconAlertCircle,
-  IconCheck,
-  IconCircleCheck,
-  IconLogout,
-  IconPlayerPlay,
-  IconRefresh,
-  IconX,
-} from '@tabler/icons-react'
-import { DataToolbar, StateBlock } from '@sovereignsquad/gds-core/server'
+} from '@sovereignsquad/gds-core/server'
 import { ResponsiveDataView } from '@sovereignsquad/gds-admin/client'
-import { PageHeader } from '@sovereignsquad/gds-admin/server'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
-
-const adminNavItems = [
-  { href: '/admin/dashboard', label: 'Dashboard' },
-  { href: '/admin/users', label: 'Users' },
-  { href: '/admin/activity', label: 'Activity' },
-  { href: '/admin/oauth-clients', label: 'Clients' },
-  { href: '/admin/privacy-erasure', label: 'Privacy erasure' },
-]
+import AdminPageHeader from '../../lib/AdminPageHeader.js'
 
 function stateBadgeColor(state) {
   switch (state) {
@@ -70,7 +53,6 @@ function formatDate(isoString) {
 }
 
 export default function AdminPrivacyErasurePage({ initialAdmin }) {
-  const router = useRouter()
   const [admin, setAdmin] = useState(initialAdmin || null)
   const [cases, setCases] = useState([])
   const [loading, setLoading] = useState(true)
@@ -191,18 +173,18 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
   })
 
   const tableColumns = [
-    { key: 'requestId', label: 'Request ID', render: (row) => <Text size="sm" ff="monospace">{row.requestId}</Text> },
-    { key: 'source', label: 'Source', render: (row) => <Text size="sm">{row.source}</Text> },
+    { key: 'requestId', label: 'Request ID', render: (row) => <BodyText><code>{row.requestId}</code></BodyText> },
+    { key: 'source', label: 'Source', render: (row) => <BodyText>{row.source}</BodyText> },
     {
       key: 'state',
       label: 'State',
       render: (row) => <Badge color={stateBadgeColor(row.state)} size="sm">{row.state}</Badge>,
     },
-    { key: 'createdAt', label: 'Created', render: (row) => <Text size="sm">{formatDate(row.createdAt)}</Text> },
+    { key: 'createdAt', label: 'Created', render: (row) => <BodyText>{formatDate(row.createdAt)}</BodyText> },
     {
       key: 'decision',
       label: 'Decision',
-      render: (row) => <Text size="sm">{row.decision?.outcome || 'pending'}</Text>,
+      render: (row) => <BodyText>{row.decision?.outcome || 'pending'}</BodyText>,
     },
     {
       key: 'actions',
@@ -222,76 +204,42 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
       </Head>
       <Container size="xl" py="lg">
         <Stack gap="lg">
-          <Paper p="lg">
-            <Stack gap="md">
-              <PageHeader
-                description="Inspect, approve, monitor, and recover cross-product privacy erasure cases."
-                primaryAction={(
-                  <ActionIcon
-                    aria-label="Logout"
-                    color="gray"
-                    onClick={handleLogout}
-                    variant="default"
-                  >
-                    <IconLogout size={18} />
-                  </ActionIcon>
-                )}
-                secondaryActions={(
-                  <Group gap="sm" justify="flex-end" wrap="wrap">
-                    <Button
-                      leftSection={<IconRefresh size={16} />}
-                      loading={loading}
-                      size="xs"
-                      variant="default"
-                      onClick={() => void loadData()}
-                    >
-                      Refresh
-                    </Button>
-                    {admin && (
-                      <Text c="dimmed" size="sm">
-                        {admin.email} ({admin.role})
-                      </Text>
-                    )}
-                  </Group>
-                )}
-                title="Privacy Erasure Console"
-              />
-              <Group gap="sm" wrap="wrap">
-                {adminNavItems.map((item) => (
-                  <Button
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    variant={router.pathname === item.href ? 'filled' : 'default'}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </Group>
-            </Stack>
-          </Paper>
+          <AdminPageHeader
+            description="Inspect, approve, monitor, and recover cross-product privacy erasure cases."
+            title="Privacy Erasure Console"
+            admin={admin}
+            onLogout={handleLogout}
+            actions={(
+              <Button
+                leftSection={<GdsIcon name="Refresh" size="sm" />}
+                loading={loading}
+                size="xs"
+                variant="default"
+                onClick={() => void loadData()}
+              >
+                Refresh
+              </Button>
+            )}
+          />
 
           {actionNotice && (
-            <Alert
-              color={actionNotice.type === 'error' ? 'red' : 'green'}
-              icon={actionNotice.type === 'error' ? <IconAlertCircle size={16} /> : <IconCircleCheck size={16} />}
+            <InlineAlert
               onClose={() => setActionNotice(null)}
-              withCloseButton
-            >
-              {actionNotice.message}
-            </Alert>
+              severity={actionNotice.type === 'error' ? 'error' : 'success'}
+              title={actionNotice.message}
+            />
           )}
 
-          <Card>
+          <SectionPanel>
             <Stack gap="md">
               <Group align="flex-start" justify="space-between">
                 <Stack gap={4}>
-                  <Text fw={700} size="lg">
+                  <CardTitle order={2}>
                     Erasure Filters
-                  </Text>
-                  <Text c="dimmed" size="sm">
+                  </CardTitle>
+                  <MetadataText component="p">
                     Showing {filteredCases.length} of {cases.length} privacy cases.
-                  </Text>
+                  </MetadataText>
                 </Stack>
                 <Badge variant="light">{filteredCases.length}</Badge>
               </Group>
@@ -306,7 +254,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                   value={search}
                   onChange={(e) => setSearch(e.currentTarget.value)}
                 />
-                <NativeSelect
+                <Select
                   aria-label="Filter by case state"
                   data={[
                     { value: 'all', label: 'All states' },
@@ -319,11 +267,12 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                   ]}
                   size="sm"
                   value={filterState}
-                  onChange={(e) => setFilterState(e.currentTarget.value)}
+                  onChange={(value) => setFilterState(value)}
+                  allowDeselect={false}
                 />
               </Group>
             </Stack>
-          </Card>
+          </SectionPanel>
 
           {loading && cases.length === 0 ? (
             <StateBlock
@@ -338,31 +287,31 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
               variant="empty"
             />
           ) : (
-            <Paper p="md" radius="sm" withBorder>
+            <SectionPanel>
               <ResponsiveDataView
                 columns={tableColumns}
                 data={filteredCases}
                 keyField="requestId"
                 renderCard={(row) => (
-                  <Card key={row.requestId} p="sm" radius="sm" withBorder>
+                  <SectionPanel key={row.requestId}>
                     <Stack gap="xs">
                       <Group justify="space-between">
                         <Badge color={stateBadgeColor(row.state)} size="sm">{row.state}</Badge>
-                        <Text c="dimmed" size="xs">{formatDate(row.createdAt)}</Text>
+                        <MetadataText component="p">{formatDate(row.createdAt)}</MetadataText>
                       </Group>
-                      <Text ff="monospace" fw={600} size="sm">{row.requestId}</Text>
+                      <LabelText component="p"><code>{row.requestId}</code></LabelText>
                       <Group gap="xs">
-                        <Text c="dimmed" size="xs">Source: {row.source}</Text>
-                        <Text c="dimmed" size="xs">Decision: {row.decision?.outcome || 'pending'}</Text>
+                        <MetadataText component="p">Source: {row.source}</MetadataText>
+                        <MetadataText component="p">Decision: {row.decision?.outcome || 'pending'}</MetadataText>
                       </Group>
                       <Button fullWidth size="xs" variant="default" onClick={() => setSelectedCase(row)}>
                         View details
                       </Button>
                     </Stack>
-                  </Card>
+                  </SectionPanel>
                 )}
               />
-            </Paper>
+            </SectionPanel>
           )}
         </Stack>
       </Container>
@@ -370,7 +319,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
       <Modal
         opened={Boolean(selectedCase)}
         size="lg"
-        title={<Title order={4}>Privacy Case Details</Title>}
+        title="Privacy Case Details"
         onClose={() => {
           setSelectedCase(null)
           setShowRejectInput(false)
@@ -381,90 +330,90 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
           <Stack gap="md">
             <SimpleGrid cols={2}>
               <div>
-                <Text c="dimmed" size="xs">Request ID</Text>
-                <Text ff="monospace" fw={600} size="sm">{selectedCase.requestId}</Text>
+                <MetadataText component="p">Request ID</MetadataText>
+                <LabelText component="p"><code>{selectedCase.requestId}</code></LabelText>
               </div>
               <div>
-                <Text c="dimmed" size="xs">State</Text>
+                <MetadataText component="p">State</MetadataText>
                 <Badge color={stateBadgeColor(selectedCase.state)} size="sm">{selectedCase.state}</Badge>
               </div>
               <div>
-                <Text c="dimmed" size="xs">Source</Text>
-                <Text size="sm">{selectedCase.source}</Text>
+                <MetadataText component="p">Source</MetadataText>
+                <BodyText>{selectedCase.source}</BodyText>
               </div>
               <div>
-                <Text c="dimmed" size="xs">Confirmation Code</Text>
-                <Text ff="monospace" size="sm">{selectedCase.confirmationCode || '—'}</Text>
+                <MetadataText component="p">Confirmation Code</MetadataText>
+                <BodyText><code>{selectedCase.confirmationCode || '—'}</code></BodyText>
               </div>
               <div>
-                <Text c="dimmed" size="xs">Created</Text>
-                <Text size="sm">{formatDate(selectedCase.createdAt)}</Text>
+                <MetadataText component="p">Created</MetadataText>
+                <BodyText>{formatDate(selectedCase.createdAt)}</BodyText>
               </div>
               <div>
-                <Text c="dimmed" size="xs">Updated</Text>
-                <Text size="sm">{formatDate(selectedCase.updatedAt)}</Text>
+                <MetadataText component="p">Updated</MetadataText>
+                <BodyText>{formatDate(selectedCase.updatedAt)}</BodyText>
               </div>
             </SimpleGrid>
 
             {selectedCase.decision && (
               <>
-                <Divider label="Decision" labelPosition="left" />
-                <Paper p="sm" radius="xs" withBorder>
+                <CardTitle order={3}>Decision</CardTitle>
+                <SectionPanel>
                   <Stack gap={4}>
                     <Group justify="space-between">
-                      <Text size="sm" fw={600}>Outcome: {selectedCase.decision.outcome}</Text>
-                      <Text c="dimmed" size="xs">{formatDate(selectedCase.decision.decidedAt)}</Text>
+                      <LabelText component="p">Outcome: {selectedCase.decision.outcome}</LabelText>
+                      <MetadataText component="p">{formatDate(selectedCase.decision.decidedAt)}</MetadataText>
                     </Group>
                     {selectedCase.decision.decidedBy && (
-                      <Text size="xs" c="dimmed">Decided by: {selectedCase.decision.decidedBy}</Text>
+                      <MetadataText component="p">Decided by: {selectedCase.decision.decidedBy}</MetadataText>
                     )}
                     {selectedCase.decision.refusalReason && (
-                      <Text size="xs" c="red">Refusal reason: {selectedCase.decision.refusalReason}</Text>
+                      <BodyText>Refusal reason: {selectedCase.decision.refusalReason}</BodyText>
                     )}
                   </Stack>
-                </Paper>
+                </SectionPanel>
               </>
             )}
 
             {selectedCase.coordinator && (
               <>
-                <Divider label="Coordinator Fan-out" labelPosition="left" />
-                <Paper p="sm" radius="xs" withBorder>
+                <CardTitle order={3}>Coordinator Fan-out</CardTitle>
+                <SectionPanel>
                   <Stack gap="xs">
                     <Group justify="space-between">
-                      <Text size="sm" fw={600}>Status: {selectedCase.coordinator.status}</Text>
+                      <LabelText component="p">Status: {selectedCase.coordinator.status}</LabelText>
                       {selectedCase.coordinator.blocked && <Badge color="red" size="sm">Blocked</Badge>}
                     </Group>
                     {selectedCase.coordinator.activeReasonCode && (
-                      <Text size="xs" c="dimmed">Reason: {selectedCase.coordinator.activeReasonCode}</Text>
+                      <MetadataText component="p">Reason: {selectedCase.coordinator.activeReasonCode}</MetadataText>
                     )}
                     {Array.isArray(selectedCase.coordinator.downstreams) && selectedCase.coordinator.downstreams.length > 0 && (
                       <Stack gap={4} mt="xs">
-                        <Text size="xs" fw={600}>Downstream targets:</Text>
+                        <LabelText component="p">Downstream targets:</LabelText>
                         {selectedCase.coordinator.downstreams.map((d) => (
                           <Group key={d.target} justify="space-between">
-                            <Text size="xs">{d.target}</Text>
+                            <BodyText>{d.target}</BodyText>
                             <Group gap="xs">
                               <Badge size="xs" variant="light">{d.status}</Badge>
-                              {d.attempts > 1 && <Text size="xs" c="dimmed">({d.attempts} attempts)</Text>}
+                              {d.attempts > 1 && <MetadataText component="p">({d.attempts} attempts)</MetadataText>}
                             </Group>
                           </Group>
                         ))}
                       </Stack>
                     )}
                   </Stack>
-                </Paper>
+                </SectionPanel>
               </>
             )}
 
             {selectedCase.certificate && (
               <>
-                <Divider label="Deletion Certificate" labelPosition="left" />
-                <Paper p="sm" radius="xs" withBorder>
+                <CardTitle order={3}>Deletion Certificate</CardTitle>
+                <SectionPanel>
                   <Group justify="space-between">
                     <div>
-                      <Text size="xs" c="dimmed">Certificate ID</Text>
-                      <Text size="xs" ff="monospace">{selectedCase.certificate.certificateId}</Text>
+                      <MetadataText component="p">Certificate ID</MetadataText>
+                      <BodyText><code>{selectedCase.certificate.certificateId}</code></BodyText>
                     </div>
                     {selectedCase.certificate.downloadUrl && (
                       <Button
@@ -478,11 +427,11 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                       </Button>
                     )}
                   </Group>
-                </Paper>
+                </SectionPanel>
               </>
             )}
 
-            <Divider />
+            
 
             <Group justify="flex-end" gap="sm">
               {selectedCase.state === 'submitted' && (
@@ -491,7 +440,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                     <>
                       <Button
                         color="red"
-                        leftSection={<IconX size={16} />}
+                        leftSection={<GdsIcon name="Close" size="sm" />}
                         loading={submittingAction}
                         size="sm"
                         variant="outline"
@@ -501,7 +450,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                       </Button>
                       <Button
                         color="green"
-                        leftSection={<IconCheck size={16} />}
+                        leftSection={<GdsIcon name="Success" size="sm" />}
                         loading={submittingAction}
                         size="sm"
                         onClick={() => void handleApprove(selectedCase.requestId)}
@@ -540,7 +489,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
               {(selectedCase.coordinator?.blocked || selectedCase.coordinator?.status === 'needs_review') && (
                 <Button
                   color="blue"
-                  leftSection={<IconPlayerPlay size={16} />}
+                  leftSection={<GdsIcon name="Play" size="sm" />}
                   loading={submittingAction}
                   size="sm"
                   onClick={() => void handleResume(selectedCase.requestId)}

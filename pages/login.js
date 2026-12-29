@@ -11,26 +11,22 @@ import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import {
-  Alert,
   Anchor,
-  Box,
+  AuthShell,
   Button,
-  Divider,
+  GdsIcon,
   Group,
+  InlineAlert,
+  LabelText,
+  MetadataText,
   Modal,
-  Paper,
   PasswordInput,
+  ProviderIdentityButtonGroup,
+  SectionPanel,
   Stack,
-  Text,
   TextInput,
   ThemeIcon,
-} from '@mantine/core'
-import {
-  IconAlertCircle,
-  IconLink,
-  IconLock,
-} from '@tabler/icons-react'
-import { AuthShell, InlineAlert, ProviderIdentityButtonGroup } from '@sovereignsquad/gds-core/server'
+} from '@sovereignsquad/gds-core/server'
 import { useGdsToasts } from '@sovereignsquad/gds-core/client'
 import { loginErrorMessage } from '../lib/loginErrors.mjs'
 import { ACCOUNT_DISABLED_MESSAGE } from '../lib/userStatus.mjs'
@@ -527,216 +523,195 @@ export default function LoginPage({
         <meta name="description" content="Sign in to your SSO account" />
       </Head>
 
-      <Box maw={520} mx="auto">
-        <AuthShell
-          brand={
-            <ThemeIcon radius="xl" size={56} variant="light">
-              <IconLock size={28} stroke={1.8} />
-            </ThemeIcon>
-          }
-          description={subtitle}
-          title="Welcome Back"
-        >
-        <Stack gap="lg">
-          {loginSuccess && (
-            <InlineAlert message="Redirecting now." severity="success" title="Login successful." />
-          )}
+      <AuthShell
+        brand={
+          <ThemeIcon radius="xl" size={56} variant="light">
+            <GdsIcon name="Lock" size={28} />
+          </ThemeIcon>
+        }
+        description={subtitle}
+        title="Welcome Back"
+      >
+      <Stack gap="lg">
+        {loginSuccess && (
+          <InlineAlert message="Redirecting now." severity="success" title="Login successful." />
+        )}
 
-          {magicLinkSent && !loginSuccess && (
-            <InlineAlert severity="success" title="Magic link sent. Check your email and follow the sign-in link." />
-          )}
+        {magicLinkSent && !loginSuccess && (
+          <InlineAlert severity="success" title="Magic link sent. Check your email and follow the sign-in link." />
+        )}
 
-          {serverError && (
-            <Alert
-              color="red"
-              icon={<IconAlertCircle size={18} />}
-              radius="md"
-              ref={serverErrorRef}
-              role="alert"
-              tabIndex={-1}
-              variant="light"
-            >
-              {serverError}
-            </Alert>
-          )}
+        {serverError && (
+          <InlineAlert focusable ref={serverErrorRef} severity="error" title={serverError} />
+        )}
 
-          <Paper withBorder p="lg" radius="lg">
-            <Stack gap="md">
-              <TextInput
-                label="Email address"
-                name="email"
-                type="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="Enter your email"
-                disabled={loading}
-                autoComplete="email"
-                error={errors.email || null}
-                size="md"
-              />
+        <Stack gap="md">
+          <TextInput
+            label="Email address"
+            name="email"
+            type="email"
+            value={formData.email}
+            onChange={handleChange}
+            placeholder="Enter your email"
+            disabled={loading}
+            autoComplete="email"
+            error={errors.email || null}
+            size="md"
+          />
 
-              <PasswordInput
-                label="Password"
-                name="password"
-                value={formData.password}
-                onChange={handleChange}
-                placeholder="Enter your password"
-                disabled={loading}
-                autoComplete="current-password"
-                error={errors.password || null}
-                size="md"
-              />
+          <PasswordInput
+            label="Password"
+            name="password"
+            value={formData.password}
+            onChange={handleChange}
+            placeholder="Enter your password"
+            disabled={loading}
+            autoComplete="current-password"
+            error={errors.password || null}
+            size="md"
+          />
 
-              <Button fullWidth size="md" onClick={handleSubmit} loading={loading}>
-                Sign In
-              </Button>
+          <Button fullWidth size="md" onClick={handleSubmit} loading={loading}>
+            Sign In
+          </Button>
 
-              <Divider label="OR" labelPosition="center" />
+          <MetadataText component="p" ta="center">or</MetadataText>
 
-              <Button
-                fullWidth
-                size="md"
-                variant="default"
-                onClick={handleMagicLink}
-                loading={magicLinkLoading}
-                leftSection={<IconLink size={18} />}
-                disabled={loading}
-              >
-                Login with Magic Link
-              </Button>
+          <Button
+            fullWidth
+            size="md"
+            variant="default"
+            onClick={handleMagicLink}
+            loading={magicLinkLoading}
+            leftSection={<GdsIcon name="Link" size="md" />}
+            disabled={loading}
+          >
+            Login with Magic Link
+          </Button>
 
-              <ProviderIdentityButtonGroup
-                providers={[
-                  facebookEnabled ? {
-                    provider: 'facebook',
-                    onClick: () => handleSocialLogin('facebook'),
-                    disabled: loading,
-                  } : null,
-                  googleEnabled ? {
-                    provider: 'google',
-                    onClick: () => handleSocialLogin('google'),
-                    disabled: loading,
-                  } : null,
-                ].filter(Boolean)}
-              />
+          <ProviderIdentityButtonGroup
+            providers={[
+              facebookEnabled ? {
+                provider: 'facebook',
+                onClick: () => handleSocialLogin('facebook'),
+                disabled: loading,
+              } : null,
+              googleEnabled ? {
+                provider: 'google',
+                onClick: () => handleSocialLogin('google'),
+                disabled: loading,
+              } : null,
+            ].filter(Boolean)}
+          />
 
-              <Anchor component={Link} href="/forgot-password" ta="center" size="sm">
-                Forgot password?
-              </Anchor>
-            </Stack>
-          </Paper>
-
-          <Text c="dimmed" size="sm" ta="center">
-            Don&apos;t have an account?{' '}
-            <Anchor
-              component={Link}
-              href={redirect ? `/register?redirect=${encodeURIComponent(redirect)}` : '/register'}
-              fw={600}
-            >
-              Create one
-            </Anchor>
-          </Text>
-
-          <Anchor component={Link} href="/" ta="center" size="xs" c="dimmed">
-            Back to home
+          <Anchor component={Link} href="/forgot-password" ta="center">
+            Forgot password?
           </Anchor>
         </Stack>
 
-        <Modal
-          opened={pinRequired}
-          onClose={() => {
-            if (pinLoading) return
-            setPinRequired(false)
-            setPin('')
-            setPinError('')
-          }}
-          title="Verify Your Identity"
-          centered
-          closeOnEscape={!pinLoading}
-          closeOnClickOutside={!pinLoading}
-          withCloseButton={!pinLoading}
-          radius="lg"
-        >
-          <Stack gap="md">
-            <Text size="sm" c="dimmed">
-              For additional security, we sent a 6-digit PIN to:
-            </Text>
+        <MetadataText component="p" ta="center">
+          Don&apos;t have an account?{' '}
+          <Anchor component={Link} href={redirect ? `/register?redirect=${encodeURIComponent(redirect)}` : '/register'}>
+            Create one
+          </Anchor>
+        </MetadataText>
 
-            <Paper withBorder p="sm" radius="md" bg="var(--mantine-color-gray-0)">
-              <Text ff="monospace" fw={600} ta="center">
-                {formData.email.toLowerCase().trim()}
-              </Text>
-            </Paper>
+        <Anchor component={Link} href="/" ta="center">
+          Back to home
+        </Anchor>
+      </Stack>
 
-            <Text size="xs" c="dimmed">
-              Enter the code below. The PIN expires in 5 minutes.
-            </Text>
+      <Modal
+        opened={pinRequired}
+        onClose={() => {
+          if (pinLoading) return
+          setPinRequired(false)
+          setPin('')
+          setPinError('')
+        }}
+        title="Verify Your Identity"
+        centered
+        closeOnEscape={!pinLoading}
+        closeOnClickOutside={!pinLoading}
+        withCloseButton={!pinLoading}
+        radius="lg"
+      >
+        <Stack gap="md">
+          <MetadataText component="p">
+            For additional security, we sent a 6-digit PIN to:
+          </MetadataText>
 
-            {pinError && (
-              <InlineAlert severity="error" title={pinError} />
-            )}
+          <SectionPanel>
+            <LabelText component="p" ta="center"><code>{formData.email.toLowerCase().trim()}</code></LabelText>
+          </SectionPanel>
 
-            <TextInput
-              label="Enter PIN"
-              value={pin}
-              onChange={(e) => {
-                const value = e.target.value.replace(/\D/g, '').slice(0, 6)
-                setPin(value)
-                setPinError('')
-              }}
-              placeholder="123456"
-              maxLength={6}
-              disabled={pinLoading}
-              autoFocus
-              error={pinError ? ' ' : null}
-              inputMode="numeric"
-              styles={{
-                input: {
-                  textAlign: 'center',
-                  letterSpacing: '0.3em',
-                  fontFamily: 'var(--gds-font-family-mono)',
-                  fontSize: 'var(--gds-font-size-lg)',
-                },
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && pin.length === 6) {
-                  handlePinVerify()
-                }
-              }}
-            />
+          <MetadataText component="p">
+            Enter the code below. The PIN expires in 5 minutes.
+          </MetadataText>
 
-            <Button fullWidth onClick={handlePinVerify} loading={pinLoading} disabled={pin.length !== 6}>
-              Verify PIN
-            </Button>
+          {pinError && (
+            <InlineAlert severity="error" title={pinError} />
+          )}
 
+          <TextInput
+            label="Enter PIN"
+            value={pin}
+            onChange={(e) => {
+              const value = e.target.value.replace(/\D/g, '').slice(0, 6)
+              setPin(value)
+              setPinError('')
+            }}
+            placeholder="123456"
+            maxLength={6}
+            disabled={pinLoading}
+            autoFocus
+            error={pinError ? ' ' : null}
+            inputMode="numeric"
+            styles={{
+              input: {
+                textAlign: 'center',
+                letterSpacing: '0.3em',
+                fontFamily: 'var(--gds-font-family-mono)',
+                fontSize: 'var(--gds-font-size-lg)',
+              },
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && pin.length === 6) {
+                handlePinVerify()
+              }
+            }}
+          />
+
+          <Button fullWidth onClick={handlePinVerify} loading={pinLoading} disabled={pin.length !== 6}>
+            Verify PIN
+          </Button>
+
+          <Button
+            fullWidth
+            variant="default"
+            onClick={() => {
+              setPinRequired(false)
+              setPin('')
+              setPinError('')
+            }}
+            disabled={pinLoading}
+          >
+            Cancel
+          </Button>
+
+          <Group justify="center">
             <Button
-              fullWidth
-              variant="default"
-              onClick={() => {
-                setPinRequired(false)
-                setPin('')
-                setPinError('')
-              }}
+              variant="subtle"
+              onClick={handleResendPin}
+              loading={resendingPin}
               disabled={pinLoading}
             >
-              Cancel
+              Didn&apos;t receive the PIN? Resend it
             </Button>
-
-            <Group justify="center">
-              <Button
-                variant="subtle"
-                size="compact-sm"
-                onClick={handleResendPin}
-                loading={resendingPin}
-                disabled={pinLoading}
-              >
-                Didn&apos;t receive the PIN? Resend it
-              </Button>
-            </Group>
-          </Stack>
-        </Modal>
-        </AuthShell>
-      </Box>
+          </Group>
+        </Stack>
+      </Modal>
+      </AuthShell>
     </>
   )
 }

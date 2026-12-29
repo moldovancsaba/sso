@@ -1,26 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
 import {
   ActionIcon,
   Badge,
+  BodyText,
   Button,
-  Card,
-  Code,
+  CardTitle,
   Container,
-  CopyButton,
+  GdsIcon,
   Group,
+  InlineAlert,
+  LabelText,
+  MetadataText,
   Modal,
-  Paper,
+  SectionPanel,
   Stack,
-  Text,
-  Title,
-} from '@mantine/core'
-import {
-  IconCopy,
-  IconLogout,
-  IconPlus,
-} from '@tabler/icons-react'
+  StatusBadge,
+} from '@sovereignsquad/gds-core/server'
+import { DocsCodeBlock, useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
 import {
   AdminCheckbox,
   AdminCrudForm,
@@ -29,18 +26,9 @@ import {
   AdminTextarea,
   ResponsiveDataView,
 } from '@sovereignsquad/gds-admin/client'
-import { DocsCodeBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client'
-import { PageHeader } from '@sovereignsquad/gds-admin/server'
-import { InlineAlert, StatusBadge } from '@sovereignsquad/gds-core/server'
 import { isMachineOnly } from '../../lib/oauth/grantTypes.mjs'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
-
-const adminNavItems = [
-  { href: '/admin/dashboard', label: 'Dashboard' },
-  { href: '/admin/users', label: 'Users' },
-  { href: '/admin/activity', label: 'Activity' },
-  { href: '/admin/oauth-clients', label: 'Clients' },
-]
+import AdminPageHeader from '../../lib/AdminPageHeader.js'
 
 function initialClientForm() {
   return {
@@ -206,8 +194,8 @@ function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAc
 }
 
 export default function OAuthClientsPage() {
-  const router = useRouter()
   const { confirm, confirmDestructive } = useGdsConfirm()
+  const { notifyActionComplete, notifyError } = useGdsToasts()
   const [admin, setAdmin] = useState(null)
   const [clients, setClients] = useState([])
   const [editingClientId, setEditingClientId] = useState(null)
@@ -438,6 +426,15 @@ export default function OAuthClientsPage() {
     setShowCreateForm(false)
   }
 
+  async function handleCopyClientId(clientId) {
+    try {
+      await navigator.clipboard.writeText(clientId)
+      notifyActionComplete({ title: 'Client ID copied' })
+    } catch {
+      notifyError({ title: 'Client ID not copied', message: 'Select the ID and copy it by hand.' })
+    }
+  }
+
   async function handleLogout() {
     try {
       await logoutAdmin()
@@ -451,26 +448,10 @@ export default function OAuthClientsPage() {
     return (
       <Container py="xl" size="xl">
         <Stack gap="lg">
-          <Paper p="lg">
-            <Stack gap="md">
-              <PageHeader
-                description="Admin login is required for OAuth client management."
-                title="OAuth Clients"
-              />
-              <Group gap="sm" wrap="wrap">
-                {adminNavItems.map((item) => (
-                  <Button
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    variant={router.pathname === item.href ? 'filled' : 'default'}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </Group>
-            </Stack>
-          </Paper>
+          <AdminPageHeader
+            description="Admin login is required for OAuth client management."
+            title="OAuth Clients"
+          />
           <InlineAlert severity="error" title="Please log in to access OAuth client management." />
         </Stack>
       </Container>
@@ -480,55 +461,24 @@ export default function OAuthClientsPage() {
   return (
     <Container py="xl" size="xl">
       <Stack gap="lg">
-        <Paper p="lg">
-          <Stack gap="md">
-            <PageHeader
-              description="Create, rotate, suspend, and inspect OAuth client applications."
-              primaryAction={(
-                <ActionIcon
-                  aria-label="Logout"
-                  color="gray"
-                  onClick={handleLogout}
-                  variant="default"
-                >
-                  <IconLogout size={18} />
-                </ActionIcon>
-              )}
-              secondaryActions={(
-                <Group gap="sm" justify="flex-end" wrap="wrap">
-                  <Text c="dimmed" size="sm">
-                    {admin?.email} ({admin?.role})
-                  </Text>
-                  {admin?.role === 'admin' ? (
-                    <Button
-                      leftSection={<IconPlus size={18} />}
-                      onClick={() => {
-                        setEditingClientId(null)
-                        setFormData(initialClientForm())
-                        setShowCreateForm((current) => !current)
-                      }}
-                    >
-                      {showCreateForm ? 'Close Create Form' : 'New Client'}
-                    </Button>
-                  ) : null}
-                </Group>
-              )}
-              title="OAuth Clients"
-            />
-            <Group gap="sm" wrap="wrap">
-              {adminNavItems.map((item) => (
-                <Button
-                  key={item.href}
-                  component={Link}
-                  href={item.href}
-                  variant={router.pathname === item.href ? 'filled' : 'default'}
-                >
-                  {item.label}
-                </Button>
-              ))}
-            </Group>
-          </Stack>
-        </Paper>
+        <AdminPageHeader
+          description="Create, rotate, suspend, and inspect OAuth client applications."
+          title="OAuth Clients"
+          admin={admin}
+          onLogout={handleLogout}
+          actions={admin?.role === 'admin' ? (
+              <Button
+                leftSection={<GdsIcon name="Add" size="md" />}
+                onClick={() => {
+                  setEditingClientId(null)
+                  setFormData(initialClientForm())
+                  setShowCreateForm((current) => !current)
+                }}
+              >
+                {showCreateForm ? 'Close Create Form' : 'New Client'}
+              </Button>
+            ) : null}
+        />
 
       {message ? (
         <InlineAlert severity={isErrorMessage(message) ? 'error' : 'info'} title={message} />
@@ -570,7 +520,7 @@ export default function OAuthClientsPage() {
       </Modal>
 
       {showCreateForm && admin?.role === 'admin' ? (
-        <Paper p="lg">
+        <SectionPanel>
           <ClientForm
             formData={formData}
             loading={loading}
@@ -581,13 +531,13 @@ export default function OAuthClientsPage() {
             submitAction="add"
             title="Create OAuth Client"
           />
-        </Paper>
+        </SectionPanel>
       ) : null}
 
-      <Card>
+      <SectionPanel>
         <Stack gap="md">
           <Group justify="space-between">
-            <Title order={2}>Registered Clients</Title>
+            <CardTitle order={2}>Registered Clients</CardTitle>
             <Badge variant="light">{clients.length}</Badge>
           </Group>
 
@@ -598,11 +548,11 @@ export default function OAuthClientsPage() {
                 label: 'Client',
                 render: (client) => (
                   <Stack gap={4}>
-                    <Text fw={700}>{client.name}</Text>
+                    <LabelText component="p">{client.name}</LabelText>
                     {client.description ? (
-                      <Text c="dimmed" size="sm">
+                      <MetadataText component="p">
                         {client.description}
-                      </Text>
+                      </MetadataText>
                     ) : null}
                   </Stack>
                 ),
@@ -616,19 +566,10 @@ export default function OAuthClientsPage() {
                 label: 'Client ID',
                 render: (client) => (
                   <Group align="center" gap="xs" wrap="nowrap">
-                    <Code>{client.client_id}</Code>
-                    <CopyButton value={client.client_id}>
-                      {({ copied, copy }) => (
-                        <ActionIcon
-                          aria-label="Copy client ID"
-                          color={copied ? 'teal' : 'gray'}
-                          onClick={copy}
-                          variant="subtle"
-                        >
-                          <IconCopy size={16} />
-                        </ActionIcon>
-                      )}
-                    </CopyButton>
+                    <code>{client.client_id}</code>
+                    <ActionIcon aria-label="Copy client ID" onClick={() => handleCopyClientId(client.client_id)} size="xl" variant="default">
+                      <GdsIcon name="Copy" size="sm" />
+                    </ActionIcon>
                   </Group>
                 ),
               },
@@ -695,7 +636,7 @@ export default function OAuthClientsPage() {
             getRowKey={(client) => client.client_id}
             loading={loading}
             renderCard={(client) => (
-              <Paper key={client.client_id} p="lg">
+              <SectionPanel key={client.client_id}>
                 <ClientCardContent
                   admin={admin}
                   client={client}
@@ -704,11 +645,11 @@ export default function OAuthClientsPage() {
                   handleStartEdit={handleStartEdit}
                   handleToggleStatus={handleToggleStatus}
                 />
-              </Paper>
+              </SectionPanel>
             )}
           />
         </Stack>
-      </Card>
+      </SectionPanel>
       </Stack>
     </Container>
   )
@@ -726,13 +667,13 @@ function ClientCardContent({
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
         <Stack gap={4}>
-          <Text fw={700} size="lg">
+          <CardTitle order={2}>
             {client.name}
-          </Text>
+          </CardTitle>
           {client.description ? (
-            <Text c="dimmed" size="sm">
+            <MetadataText component="p">
               {client.description}
-            </Text>
+            </MetadataText>
           ) : null}
           <Group gap="xs">
             <StatusBadge status={client.status === 'active' ? 'success' : 'warning'}>
@@ -767,16 +708,16 @@ function ClientCardContent({
       <DocsCodeBlock code={client.client_id} title="Client ID" />
 
       <div>
-        <Text fw={600} size="sm">Redirect URIs</Text>
+        <LabelText component="p">Redirect URIs</LabelText>
         <Stack gap={4} mt="xs">
           {client.redirect_uris.map((uri) => (
-            <Code key={uri} block>{uri}</Code>
+            <DocsCodeBlock key={uri} code={uri} />
           ))}
         </Stack>
       </div>
 
       <div>
-        <Text fw={600} size="sm">Allowed Scopes</Text>
+        <LabelText component="p">Allowed Scopes</LabelText>
         <Group gap="xs" mt="xs">
           {client.allowed_scopes.map((scope) => (
             <Badge key={scope} variant="light">
@@ -787,8 +728,8 @@ function ClientCardContent({
       </div>
 
       <Group c="dimmed" gap="md">
-        <Text size="sm">Created: {new Date(client.created_at).toLocaleDateString()}</Text>
-        <Text size="sm">Updated: {new Date(client.updated_at).toLocaleDateString()}</Text>
+        <BodyText>Created: {new Date(client.created_at).toLocaleDateString()}</BodyText>
+        <BodyText>Updated: {new Date(client.updated_at).toLocaleDateString()}</BodyText>
       </Group>
     </Stack>
   )

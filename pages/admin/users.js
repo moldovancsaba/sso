@@ -1,38 +1,31 @@
 import { useCallback, useEffect, useState } from 'react'
 import Head from 'next/head'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
 import {
-  ActionIcon,
   Badge,
+  BodyText,
   Button,
-  Card,
+  CardTitle,
   Container,
-  Divider,
-  Grid,
+  DataToolbar,
   Group,
+  InlineAlert,
+  LabelText,
+  MetadataText,
   Modal,
-  NativeSelect,
-  Paper,
+  ProviderIdentityButtonGroup,
+  SectionPanel,
+  Select,
   SimpleGrid,
   Stack,
-  Text,
+  StateBlock,
+  StatusBadge,
   TextInput,
-  Title,
-} from '@mantine/core'
-import { IconLogout } from '@tabler/icons-react'
-import { DataToolbar, InlineAlert, ProviderIdentityButtonGroup, StateBlock, StatusBadge } from '@sovereignsquad/gds-core/server'
-import { ResponsiveDataView } from '@sovereignsquad/gds-admin/client'
+} from '@sovereignsquad/gds-core/server'
 import { useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
-import { PageHeader } from '@sovereignsquad/gds-admin/server'
+import { ResponsiveDataView } from '@sovereignsquad/gds-admin/client'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
-
-const adminNavItems = [
-  { href: '/admin/dashboard', label: 'Dashboard' },
-  { href: '/admin/users', label: 'Users' },
-  { href: '/admin/activity', label: 'Activity' },
-  { href: '/admin/oauth-clients', label: 'Clients' },
-]
+import AdminPageHeader from '../../lib/AdminPageHeader.js'
 
 function loginMethodLabel(method) {
   if (method === 'password') return 'Email+Password'
@@ -47,7 +40,6 @@ function openUserDetails(user, setSelectedUser, setShowDetails) {
 export default function AdminUsersPage() {
   const { confirm, confirmDestructive } = useGdsConfirm()
   const { notifyActionComplete, notifyError } = useGdsToasts()
-  const router = useRouter()
   const [admin, setAdmin] = useState(null)
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -225,14 +217,9 @@ export default function AdminUsersPage() {
       title: 'Permanently delete user',
       message: 'This cannot be undone and removes all associated data.',
       targetName: userEmail,
+      requireTypedTarget: true,
     })
     if (!confirmed) return
-    // Typed check stays on prompt() until GDS confirm supports it (sovereignsquad/general-design-system#1107).
-    const confirmation = prompt(`Type "${userEmail}" to confirm deletion:`)
-    if (confirmation !== userEmail) {
-      notifyError({ title: 'User not deleted', message: 'The typed email did not match.' })
-      return
-    }
 
     setActionLoading(true)
     try {
@@ -401,33 +388,17 @@ export default function AdminUsersPage() {
     return (
       <Container py="xl" size="xl">
         <Stack gap="lg">
-          <Paper p="lg">
-            <Stack gap="md">
-              <PageHeader
-                description="Loading the admin user list."
-                title="User Management"
-              />
-              <Group gap="sm" wrap="wrap">
-                {adminNavItems.map((item) => (
-                  <Button
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    variant={router.pathname === item.href ? 'filled' : 'default'}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </Group>
-            </Stack>
-          </Paper>
-          <Card>
+          <AdminPageHeader
+            description="Loading the admin user list."
+            title="User Management"
+          />
+          <SectionPanel>
             <StateBlock
               description="Loading the current admin user list."
               variant="loading"
               title="Loading users"
             />
-          </Card>
+          </SectionPanel>
         </Stack>
       </Container>
     )
@@ -441,109 +412,73 @@ export default function AdminUsersPage() {
 
       <Container py="xl" size="xl">
         <Stack gap="lg">
-          <Paper p="lg">
-            <Stack gap="md">
-              <PageHeader
-                description="Manage public users, linked login methods, and per-application access."
-                primaryAction={(
-                  <ActionIcon
-                    aria-label="Logout"
-                    color="gray"
-                    onClick={handleLogout}
-                    variant="default"
-                  >
-                    <IconLogout size={18} />
-                  </ActionIcon>
-                )}
-                secondaryActions={(
-                  <Group gap="sm" justify="flex-end" wrap="wrap">
-                    <Text c="dimmed" size="sm">
-                      {admin.email} ({admin.role})
-                    </Text>
-                  </Group>
-                )}
-                title="User Management"
-              />
-              <Group gap="sm" wrap="wrap">
-                {adminNavItems.map((item) => (
-                  <Button
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    variant={router.pathname === item.href ? 'filled' : 'default'}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </Group>
-            </Stack>
-          </Paper>
+          <AdminPageHeader
+            description="Manage public users, linked login methods, and per-application access."
+            title="User Management"
+            admin={admin}
+            onLogout={handleLogout}
+          />
 
         {message ? (
           <InlineAlert severity={message.type === 'error' ? 'error' : 'success'} title={message.text} />
         ) : null}
 
-        <Card>
+        <SectionPanel>
           <Stack gap="md">
             <Stack gap={4}>
-              <Title order={2}>Directory Controls</Title>
-              <Text c="dimmed" size="sm">
+              <CardTitle order={2}>Directory Controls</CardTitle>
+              <MetadataText component="p">
                 Search, filter, and sort the public user directory.
-              </Text>
+              </MetadataText>
             </Stack>
             <DataToolbar />
-            <Grid>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <TextInput
-                label="Search"
-                onChange={(event) => setSearch(event.currentTarget.value)}
-                placeholder="Email, name, or ID..."
-                value={search}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <NativeSelect
-                data={[
-                  { label: 'All Users', value: 'all' },
-                  { label: 'Active Only', value: 'active' },
-                  { label: 'Disabled Only', value: 'disabled' },
-                ]}
-                label="Status Filter"
-                onChange={(event) => setFilter(event.currentTarget.value)}
-                value={filter}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <NativeSelect
-                data={[
-                  { label: 'Registration Date', value: 'createdAt' },
-                  { label: 'Email', value: 'email' },
-                  { label: 'Last Login', value: 'lastLoginAt' },
-                ]}
-                label="Sort By"
-                onChange={(event) => setSortBy(event.currentTarget.value)}
-                value={sortBy}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <NativeSelect
-                data={[
-                  { label: 'Newest First', value: 'desc' },
-                  { label: 'Oldest First', value: 'asc' },
-                ]}
-                label="Sort Order"
-                onChange={(event) => setSortOrder(event.currentTarget.value)}
-                value={sortOrder}
-              />
-            </Grid.Col>
-            </Grid>
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            <TextInput
+              label="Search"
+              onChange={(event) => setSearch(event.currentTarget.value)}
+              placeholder="Email, name, or ID..."
+              value={search}
+            />
+            <Select
+              data={[
+                { label: 'All Users', value: 'all' },
+                { label: 'Active Only', value: 'active' },
+                { label: 'Disabled Only', value: 'disabled' },
+              ]}
+              label="Status Filter"
+              onChange={(value) => setFilter(value)}
+              value={filter}
+              allowDeselect={false}
+            />
+            <Select
+              data={[
+                { label: 'Registration Date', value: 'createdAt' },
+                { label: 'Email', value: 'email' },
+                { label: 'Last Login', value: 'lastLoginAt' },
+              ]}
+              label="Sort By"
+              onChange={(value) => setSortBy(value)}
+              value={sortBy}
+              allowDeselect={false}
+            />
+            <Select
+              data={[
+                { label: 'Newest First', value: 'desc' },
+                { label: 'Oldest First', value: 'asc' },
+              ]}
+              label="Sort Order"
+              onChange={(value) => setSortOrder(value)}
+              value={sortOrder}
+              allowDeselect={false}
+            />
+            </SimpleGrid>
           </Stack>
-        </Card>
+        </SectionPanel>
 
-        <Card>
+        <SectionPanel>
           <Stack gap="md">
             <Group justify="space-between">
-              <Title order={2}>Users</Title>
+              <CardTitle order={2}>Users</CardTitle>
               <Badge variant="light">{filteredUsers.length}</Badge>
             </Group>
 
@@ -565,9 +500,9 @@ export default function AdminUsersPage() {
                           {loginMethodLabel(method)}
                         </StatusBadge>
                       )) : (
-                        <Text c="dimmed" size="sm">
+                        <MetadataText component="p">
                           -
-                        </Text>
+                        </MetadataText>
                       )}
                     </Group>
                   ),
@@ -611,12 +546,12 @@ export default function AdminUsersPage() {
               getRowKey={(user) => user.id}
               loading={loading}
               renderCard={(user) => (
-                <Paper key={user.id} p="md">
+                <SectionPanel key={user.id}>
                   <Stack gap="sm">
                     <Group justify="space-between" align="flex-start">
                       <Stack gap={4}>
-                        <Text fw={600}>{user.email}</Text>
-                        <Text c="dimmed" size="sm">{user.name || 'No name set'}</Text>
+                        <LabelText component="p">{user.email}</LabelText>
+                        <MetadataText component="p">{user.name || 'No name set'}</MetadataText>
                       </Stack>
                       <StatusBadge status={(user.status || 'active') === 'active' ? 'success' : 'danger'}>
                         {user.status || 'active'}
@@ -627,10 +562,10 @@ export default function AdminUsersPage() {
                         <StatusBadge key={method} status="neutral">
                           {loginMethodLabel(method)}
                         </StatusBadge>
-                      )) : <Text c="dimmed" size="sm">No login methods</Text>}
+                      )) : <MetadataText component="p">No login methods</MetadataText>}
                     </Group>
-                    <Text c="dimmed" size="sm">Registered: {formatDate(user.createdAt)}</Text>
-                    <Text c="dimmed" size="sm">Last login: {formatDate(user.lastLoginAt)}</Text>
+                    <MetadataText component="p">Registered: {formatDate(user.createdAt)}</MetadataText>
+                    <MetadataText component="p">Last login: {formatDate(user.lastLoginAt)}</MetadataText>
                     <Button
                       onClick={() => openUserDetails(user, setSelectedUser, setShowDetails)}
                       variant="default"
@@ -638,11 +573,11 @@ export default function AdminUsersPage() {
                       Manage
                     </Button>
                   </Stack>
-                </Paper>
+                </SectionPanel>
               )}
             />
           </Stack>
-        </Card>
+        </SectionPanel>
 
         <Modal
           onClose={() => {
@@ -656,25 +591,25 @@ export default function AdminUsersPage() {
           {selectedUser ? (
             <Stack gap="lg">
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <Text size="sm"><strong>ID:</strong> {selectedUser.id}</Text>
-                <Text size="sm"><strong>Email:</strong> {selectedUser.email}</Text>
-                <Text size="sm"><strong>Name:</strong> {selectedUser.name || 'Not set'}</Text>
-                <Text size="sm"><strong>Status:</strong> {selectedUser.status || 'active'}</Text>
-                <Text size="sm"><strong>Email Verified:</strong> {selectedUser.emailVerified !== false ? 'Yes' : 'No'}</Text>
-                <Text size="sm"><strong>Created:</strong> {formatDate(selectedUser.createdAt)}</Text>
-                <Text size="sm"><strong>Last Login:</strong> {formatDate(selectedUser.lastLoginAt)}</Text>
-                <Text size="sm"><strong>Login Count:</strong> {selectedUser.loginCount || 0}</Text>
+                <BodyText><strong>ID:</strong> {selectedUser.id}</BodyText>
+                <BodyText><strong>Email:</strong> {selectedUser.email}</BodyText>
+                <BodyText><strong>Name:</strong> {selectedUser.name || 'Not set'}</BodyText>
+                <BodyText><strong>Status:</strong> {selectedUser.status || 'active'}</BodyText>
+                <BodyText><strong>Email Verified:</strong> {selectedUser.emailVerified !== false ? 'Yes' : 'No'}</BodyText>
+                <BodyText><strong>Created:</strong> {formatDate(selectedUser.createdAt)}</BodyText>
+                <BodyText><strong>Last Login:</strong> {formatDate(selectedUser.lastLoginAt)}</BodyText>
+                <BodyText><strong>Login Count:</strong> {selectedUser.loginCount || 0}</BodyText>
               </SimpleGrid>
 
-              <Divider label="Login Methods" labelPosition="left" />
+              <CardTitle order={3}>Login Methods</CardTitle>
               <Group gap="sm" wrap="wrap">
                 {selectedUser.loginMethods?.length ? selectedUser.loginMethods.map((method) => {
                   const disableUnlink = (selectedUser.loginMethods?.length || 0) <= 1
                   return (
-                    <Card key={method} padding="md" miw={220}>
+                    <SectionPanel key={method}>
                       <Group justify="space-between" align="flex-start">
                         <Stack gap={4}>
-                          <Text fw={600} size="sm">{loginMethodLabel(method)}</Text>
+                          <LabelText component="p">{loginMethodLabel(method)}</LabelText>
                           <StatusBadge status="success">Linked</StatusBadge>
                         </Stack>
                         <Button
@@ -687,12 +622,12 @@ export default function AdminUsersPage() {
                           Unlink
                         </Button>
                       </Group>
-                    </Card>
+                    </SectionPanel>
                   )
-                }) : <Text c="dimmed" size="sm">No login methods available.</Text>}
+                }) : <MetadataText component="p">No login methods available.</MetadataText>}
               </Group>
 
-              <Divider label="Application Access" labelPosition="left" />
+              <CardTitle order={3}>Application Access</CardTitle>
               <InlineAlert severity="info" title="You are acting as an SSO administrator. Assigned roles here apply within the selected application, not within the SSO system itself." />
 
               {appPermissionsError ? (
@@ -728,12 +663,12 @@ export default function AdminUsersPage() {
                     const currentRole = selectedRoles[app.clientId] || 'user'
 
                     return (
-                      <Paper key={app.clientId} p="md">
+                      <SectionPanel key={app.clientId}>
                         <Stack gap="sm">
                           <div>
-                            <Text fw={600}>{app.name}</Text>
+                            <LabelText component="p">{app.name}</LabelText>
                             {app.description ? (
-                              <Text c="dimmed" size="sm">{app.description}</Text>
+                              <MetadataText component="p">{app.description}</MetadataText>
                             ) : null}
                           </div>
                           <Group gap="xs">
@@ -742,13 +677,14 @@ export default function AdminUsersPage() {
                             </StatusBadge>
                             <Badge variant="outline">Role: {app.role}</Badge>
                           </Group>
-                          <NativeSelect
+                          <Select
                             data={[
                               { label: 'User', value: 'user' },
                               { label: 'Admin', value: 'admin' },
                             ]}
-                            onChange={(event) => handleRoleSelectChange(app.clientId, event.currentTarget.value)}
+                            onChange={(value) => handleRoleSelectChange(app.clientId, value)}
                             value={isApproved ? app.role : currentRole}
+                            allowDeselect={false}
                           />
 
                           {!isApproved ? (
@@ -780,13 +716,13 @@ export default function AdminUsersPage() {
                             </Group>
                           )}
                         </Stack>
-                      </Paper>
+                      </SectionPanel>
                     )
                   })}
                 </SimpleGrid>
               )}
 
-              <Divider label="Link Social Provider" labelPosition="left" />
+              <CardTitle order={3}>Link Social Provider</CardTitle>
               {!linkingProvider ? (
                 <Stack gap="xs">
                   <ProviderIdentityButtonGroup
@@ -804,14 +740,14 @@ export default function AdminUsersPage() {
                       }))}
                   />
                   {selectedUser.loginMethods?.includes('facebook') && selectedUser.loginMethods?.includes('google') ? (
-                    <Text c="dimmed" size="sm">All social providers are already linked.</Text>
+                    <MetadataText component="p">All social providers are already linked.</MetadataText>
                   ) : null}
                 </Stack>
               ) : (
-                <Paper p="md">
+                <SectionPanel>
                   <Stack gap="sm">
                     <Group justify="space-between">
-                      <Text fw={600}>Link {linkingProvider === 'facebook' ? 'Facebook' : 'Google'} Account</Text>
+                      <LabelText component="p">Link {linkingProvider === 'facebook' ? 'Facebook' : 'Google'} Account</LabelText>
                       <Button onClick={() => {
                         setLinkingProvider(null)
                         setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
@@ -851,10 +787,10 @@ export default function AdminUsersPage() {
                       <InlineAlert severity="error" title={linkError} />
                     ) : null}
                   </Stack>
-                </Paper>
+                </SectionPanel>
               )}
 
-              <Divider label="Account Actions" labelPosition="left" />
+              <CardTitle order={3}>Account Actions</CardTitle>
               <Group>
                 {selectedUser.status !== 'disabled' ? (
                   <Button color="yellow" loading={actionLoading} onClick={() => handleDisableUser(selectedUser.id)} variant="light">

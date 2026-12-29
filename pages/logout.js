@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
-import { Box, ThemeIcon } from '@mantine/core'
-import { AuthShell } from '@sovereignsquad/gds-core/server'
-import { IconLogout } from '@tabler/icons-react'
+import { AuthShell, GdsIcon, StateBlock, ThemeIcon } from '@sovereignsquad/gds-core/server'
 import { revokeAllSessions } from '../lib/adminAuthFlow.js'
 import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
-import { StateBlock } from '@sovereignsquad/gds-core/server'
 
 export default function LogoutPage() {
   const router = useRouter()
@@ -57,19 +54,17 @@ export default function LogoutPage() {
         <meta name="description" content="Logging out of SSO" />
       </Head>
 
-      <Box maw={520} mx="auto">
-        <AuthShell
-          brand={
-            <ThemeIcon radius="xl" size={56} variant="light">
-              <IconLogout size={28} stroke={1.8} />
-            </ThemeIcon>
-          }
-          description="Please wait while we clear your active sessions and return you to a safe destination."
-          title={status}
-        >
-        <StateBlock compact title="Please wait..." variant="loading" />
-        </AuthShell>
-      </Box>
+      <AuthShell
+        brand={
+          <ThemeIcon radius="xl" size={56} variant="light">
+            <GdsIcon name="Logout" size={28} />
+          </ThemeIcon>
+        }
+        description="Please wait while we clear your active sessions and return you to a safe destination."
+        title={status}
+      >
+      <StateBlock compact title="Please wait..." variant="loading" />
+      </AuthShell>
     </>
   )
 }

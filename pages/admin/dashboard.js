@@ -1,39 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
 import {
-  ActionIcon,
   Button,
-  Card,
+  CardTitle,
   Container,
-  Grid,
-  Group,
-  Paper,
+  GdsIcon,
+  InlineAlert,
+  MetricCard,
+  SectionPanel,
   SimpleGrid,
   Stack,
-  Text,
-} from '@mantine/core'
-import {
-  IconApps,
-  IconChecklist,
-  IconLogout,
-  IconUsers,
-} from '@tabler/icons-react'
+  StateBlock,
+} from '@sovereignsquad/gds-core/server'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
-import { InlineAlert, MetricCard } from '@sovereignsquad/gds-core/server'
-import { PageHeader as GdsPageHeader } from '@sovereignsquad/gds-admin/server'
-import { StateBlock } from '@sovereignsquad/gds-core/server'
-
-const adminNavItems = [
-  { href: '/admin/dashboard', label: 'Dashboard' },
-  { href: '/admin/users', label: 'Users' },
-  { href: '/admin/activity', label: 'Activity' },
-  { href: '/admin/oauth-clients', label: 'Clients' },
-  { href: '/admin/privacy-erasure', label: 'Privacy erasure' },
-]
+import AdminPageHeader from '../../lib/AdminPageHeader.js'
 
 export default function AdminDashboard() {
-  const router = useRouter()
   const [admin, setAdmin] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -88,26 +70,10 @@ export default function AdminDashboard() {
     return (
       <Container py="xl" size="xl">
         <Stack gap="lg">
-          <Paper p="lg">
-            <Stack gap="md">
-              <GdsPageHeader
-                description="Loading the current admin session."
-                title="Admin Dashboard"
-              />
-              <Group gap="sm" wrap="wrap">
-                {adminNavItems.map((item) => (
-                  <Button
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    variant={router.pathname === item.href ? 'filled' : 'default'}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </Group>
-            </Stack>
-          </Paper>
+          <AdminPageHeader
+            description="Loading the current admin session."
+            title="Admin Dashboard"
+          />
           <StateBlock title="Loading dashboard" variant="loading" />
         </Stack>
       </Container>
@@ -118,26 +84,10 @@ export default function AdminDashboard() {
     return (
       <Container py="xl" size="xl">
         <Stack gap="lg">
-          <Paper p="lg">
-            <Stack gap="md">
-              <GdsPageHeader
-                description="Admin session is not available."
-                title="Admin Dashboard"
-              />
-              <Group gap="sm" wrap="wrap">
-                {adminNavItems.map((item) => (
-                  <Button
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    variant={router.pathname === item.href ? 'filled' : 'default'}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </Group>
-            </Stack>
-          </Paper>
+          <AdminPageHeader
+            description="Admin session is not available."
+            title="Admin Dashboard"
+          />
           <InlineAlert severity="error" title={error || 'Admin session is not available.'} />
         </Stack>
       </Container>
@@ -147,43 +97,12 @@ export default function AdminDashboard() {
   return (
     <Container py="xl" size="xl">
       <Stack gap="lg">
-        <Paper p="lg">
-          <Stack gap="md">
-            <GdsPageHeader
-              description="Operational overview for public users, OAuth clients, and system access."
-              primaryAction={
-                <ActionIcon
-                  aria-label="Logout"
-                  color="gray"
-                  onClick={handleLogout}
-                  variant="default"
-                >
-                  <IconLogout size={18} />
-                </ActionIcon>
-              }
-              secondaryActions={(
-                <Group gap="sm" justify="flex-end" wrap="wrap">
-                  <Text c="dimmed" size="sm">
-                    {admin.email} ({admin.role})
-                  </Text>
-                </Group>
-              )}
-              title="Admin Dashboard"
-            />
-            <Group gap="sm" wrap="wrap">
-              {adminNavItems.map((item) => (
-                <Button
-                  key={item.href}
-                  component={Link}
-                  href={item.href}
-                  variant={router.pathname === item.href ? 'filled' : 'default'}
-                >
-                  {item.label}
-                </Button>
-              ))}
-            </Group>
-          </Stack>
-        </Paper>
+        <AdminPageHeader
+          description="Operational overview for public users, OAuth clients, and system access."
+          title="Admin Dashboard"
+          admin={admin}
+          onLogout={handleLogout}
+        />
 
         {error ? (
           <InlineAlert severity="error" title={error} />
@@ -192,52 +111,42 @@ export default function AdminDashboard() {
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <MetricCard
             description="Registered public accounts managed by this SSO instance."
-            icon={<IconUsers size={22} />}
+            icon={<GdsIcon name="Users" size="lg" />}
             label="Total users"
             value={stats.totalUsers}
           />
           <MetricCard
             description="OAuth applications currently configured for the platform."
-            icon={<IconApps size={22} />}
+            icon={<GdsIcon name="Grid" size="lg" />}
             label="OAuth clients"
             value={stats.totalClients}
           />
         </SimpleGrid>
 
-        <Card>
+        <SectionPanel>
           <Stack gap="md">
-            <Text fw={600} size="lg">
+            <CardTitle order={2}>
               Quick Actions
-            </Text>
-            <Grid>
-              <Grid.Col span={{ base: 12, sm: 6 }}>
-                <Button component={Link} fullWidth href="/admin/users" leftSection={<IconUsers size={18} />}>
-                  Manage Users
-                </Button>
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 6 }}>
-                <Button component={Link} fullWidth href="/admin/oauth-clients" leftSection={<IconApps size={18} />} variant="default">
-                  Manage OAuth Clients
-                </Button>
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 6 }}>
-                <Button component={Link} fullWidth href="/admin/activity" leftSection={<IconChecklist size={18} />} variant="default">
-                  View Activity
-                </Button>
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 6 }}>
-                <Button component={Link} fullWidth href="/admin/privacy-erasure" leftSection={<IconChecklist size={18} />} variant="default">
-                  Review erasure requests
-                </Button>
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 6 }}>
-                <Button component={Link} fullWidth href="/docs" leftSection={<IconChecklist size={18} />} variant="default">
-                  Open Documentation
-                </Button>
-              </Grid.Col>
-            </Grid>
+            </CardTitle>
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <Button component={Link} fullWidth href="/admin/users" leftSection={<GdsIcon name="Users" size="md" />}>
+                Manage Users
+              </Button>
+              <Button component={Link} fullWidth href="/admin/oauth-clients" leftSection={<GdsIcon name="Grid" size="md" />} variant="default">
+                Manage OAuth Clients
+              </Button>
+              <Button component={Link} fullWidth href="/admin/activity" leftSection={<GdsIcon name="Checklist" size="md" />} variant="default">
+                View Activity
+              </Button>
+              <Button component={Link} fullWidth href="/admin/privacy-erasure" leftSection={<GdsIcon name="Checklist" size="md" />} variant="default">
+                Review erasure requests
+              </Button>
+              <Button component={Link} fullWidth href="/docs" leftSection={<GdsIcon name="Checklist" size="md" />} variant="default">
+                Open Documentation
+              </Button>
+            </SimpleGrid>
           </Stack>
-        </Card>
+        </SectionPanel>
 
         <InlineAlert
           live={false}

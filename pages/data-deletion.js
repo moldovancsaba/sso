@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
+import { PublicBrandFooter, PublicShell } from '@sovereignsquad/gds-core/server'
 import {
   Anchor,
   BodyText,
@@ -11,7 +12,6 @@ import {
   Stack,
   TextInput,
 } from '@sovereignsquad/gds-core/client'
-import { PublicBrandFooter, PublicShell } from '@sovereignsquad/gds-core/server'
 
 const GENERIC_VERIFICATION_MESSAGE = 'If you can access that inbox, a confirmation link will be sent.'
 

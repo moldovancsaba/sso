@@ -3,21 +3,28 @@ import Head from 'next/head'
 import Link from 'next/link'
 import RedirectNotice from '../lib/RedirectNotice.js'
 import {
+  BodyText,
   Button,
-  Card,
+  CardTitle,
   Container,
   Group,
+  InlineAlert,
+  LabelText,
+  MetadataText,
   PasswordInput,
   SimpleGrid,
-  Paper,
   Stack,
-  Text,
+  StateBlock,
+  StatusBadge,
   TextInput,
-} from '@mantine/core'
+} from '@sovereignsquad/gds-core/server'
+import {
+  SectionPanel,
+  useGdsConfirm,
+  useGdsToasts,
+} from '@sovereignsquad/gds-core/client'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
-import { Button as GdsButton, SectionPanel, useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
 
-import { InlineAlert, StateBlock, StatusBadge } from '@sovereignsquad/gds-core/server'
 
 export async function getServerSideProps(context) {
   const { getPublicUserFromRequest } = await import('../lib/publicSessions.mjs')
@@ -283,7 +290,7 @@ export default function AccountPage({ initialUser }) {
       <Container py="xl" size="md">
         <Stack gap="lg">
           <RedirectNotice />
-          <Paper p="lg">
+          <SectionPanel>
             <PageHeader
               description="Manage your SSO profile, login methods, and connected services."
               secondaryActions={
@@ -300,25 +307,25 @@ export default function AccountPage({ initialUser }) {
                 </Button>
               }
             />
-          </Paper>
+          </SectionPanel>
 
-        <Card>
+        <SectionPanel>
           <Stack gap="md">
-            <Text fw={600} size="lg">Login Methods</Text>
-            <Text c="dimmed" size="sm">
+            <CardTitle order={2}>Login Methods</CardTitle>
+            <MetadataText component="p">
               You can use any linked method to access your account.
-            </Text>
+            </MetadataText>
             <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
               {['password', 'facebook', 'google'].map((method) => {
                 const linked = user.loginMethods?.includes(method)
                 const disableUnlink = (user.loginMethods?.length || 0) <= 1
 
                 return (
-                  <Card key={method} padding="md">
+                  <SectionPanel key={method}>
                     <Stack gap="sm">
                       <Group justify="space-between" align="flex-start">
                         <Stack gap={2}>
-                          <Text fw={600}>{loginMethodLabel(method)}</Text>
+                          <LabelText component="p">{loginMethodLabel(method)}</LabelText>
                           <StatusBadge status={linked ? 'success' : 'neutral'}>
                             {linked ? 'Linked' : 'Not linked'}
                           </StatusBadge>
@@ -336,7 +343,7 @@ export default function AccountPage({ initialUser }) {
                         ) : null}
                       </Group>
                     </Stack>
-                  </Card>
+                  </SectionPanel>
                 )
               })}
             </SimpleGrid>
@@ -345,18 +352,18 @@ export default function AccountPage({ initialUser }) {
               <InlineAlert severity="error" title={unlinkError} />
             ) : null}
 
-            <Text c="dimmed" size="xs">
+            <MetadataText component="p">
               Link multiple login methods to the same account by using the same email address when logging in.
-            </Text>
+            </MetadataText>
           </Stack>
-        </Card>
+        </SectionPanel>
 
-        <Card>
+        <SectionPanel>
           <Stack gap="md">
             <Group justify="space-between" align="flex-start">
               <div>
-                <Text fw={600} size="lg">Profile</Text>
-                <Text c="dimmed" size="sm">Your basic account information.</Text>
+                <CardTitle order={2}>Profile</CardTitle>
+                <MetadataText component="p">Your basic account information.</MetadataText>
               </div>
               {!editingProfile ? (
                 <Button onClick={() => setEditingProfile(true)} variant="default">
@@ -384,7 +391,7 @@ export default function AccountPage({ initialUser }) {
                   label="Email"
                   value={user.email}
                 />
-                <Text c="dimmed" size="xs">Email cannot be changed.</Text>
+                <MetadataText component="p">Email cannot be changed.</MetadataText>
 
                 <Group>
                   <Button loading={profileLoading} type="submit">
@@ -405,36 +412,36 @@ export default function AccountPage({ initialUser }) {
               </Stack>
             ) : (
               <Stack gap={4}>
-                <Text><strong>Name:</strong> {user.name || 'Not set'}</Text>
-                <Text><strong>Email:</strong> {user.email}</Text>
+                <BodyText><strong>Name:</strong> {user.name || 'Not set'}</BodyText>
+                <BodyText><strong>Email:</strong> {user.email}</BodyText>
               </Stack>
             )}
           </Stack>
-        </Card>
+        </SectionPanel>
 
-        <Card>
+        <SectionPanel>
           <Stack gap="md">
-            <Text fw={600} size="lg">Connected Services</Text>
-            <Text c="dimmed" size="sm">Services that currently have access to your SSO account.</Text>
+            <CardTitle order={2}>Connected Services</CardTitle>
+            <MetadataText component="p">Services that currently have access to your SSO account.</MetadataText>
 
             {authsLoading ? (
               <StateBlock compact title="Loading connected services" variant="loading" />
             ) : authorizations.length === 0 ? (
-              <Text c="dimmed" size="sm">No connected services yet.</Text>
+              <MetadataText component="p">No connected services yet.</MetadataText>
             ) : (
               <Stack gap="sm">
                 {authorizations.map((auth) => (
-                  <Card key={auth._id} withBorder>
+                  <SectionPanel key={auth._id}>
                     <Group justify="space-between" align="flex-start">
                       <Stack gap={2}>
-                        <Text fw={600}>{auth.clientName || auth.clientId}</Text>
-                        <Text c="dimmed" size="xs">
+                        <LabelText component="p">{auth.clientName || auth.clientId}</LabelText>
+                        <MetadataText component="p">
                           Granted: {new Date(auth.createdAt).toLocaleDateString()}
-                        </Text>
+                        </MetadataText>
                         {auth.scope ? (
-                          <Text c="dimmed" size="xs">
+                          <MetadataText component="p">
                             Scopes: {auth.scope}
-                          </Text>
+                          </MetadataText>
                         ) : null}
                       </Stack>
                       <Button
@@ -445,19 +452,19 @@ export default function AccountPage({ initialUser }) {
                         Revoke
                       </Button>
                     </Group>
-                  </Card>
+                  </SectionPanel>
                 ))}
               </Stack>
             )}
           </Stack>
-        </Card>
+        </SectionPanel>
 
-        <Card>
+        <SectionPanel>
           <Stack gap="md">
             <Group justify="space-between" align="flex-start">
               <div>
-                <Text fw={600} size="lg">Security</Text>
-                <Text c="dimmed" size="sm">Change your password.</Text>
+                <CardTitle order={2}>Security</CardTitle>
+                <MetadataText component="p">Change your password.</MetadataText>
               </div>
               {!changingPassword ? (
                 <Button onClick={() => setChangingPassword(true)} variant="default">
@@ -510,7 +517,7 @@ export default function AccountPage({ initialUser }) {
               </Stack>
             ) : null}
           </Stack>
-        </Card>
+        </SectionPanel>
 
         <SectionPanel
           description="Submit an authenticated request for review. Your account is not removed until the SSO case is approved and each connected system reports its deletion evidence."
@@ -518,7 +525,7 @@ export default function AccountPage({ initialUser }) {
           title="Account and photo deletion"
           tone="warning"
         >
-          <GdsButton component={Link} href="/data-deletion">Request account and photo deletion</GdsButton>
+          <Button component={Link} href="/data-deletion">Request account and photo deletion</Button>
         </SectionPanel>
         </Stack>
       </Container>

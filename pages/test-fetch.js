@@ -1,9 +1,20 @@
 import { useState } from 'react'
 import Head from 'next/head'
 import Link from 'next/link'
-import { Anchor, Box, Button, Code, Group, Stack, Text } from '@mantine/core'
-import { ArticleShell, InlineAlert, PublicBrandFooter, PublicShell } from '@sovereignsquad/gds-core/server'
-import { IconBug } from '@tabler/icons-react'
+import {
+  Anchor,
+  ArticleShell,
+  Box,
+  Button,
+  GdsIcon,
+  Group,
+  InlineAlert,
+  MetadataText,
+  PublicBrandFooter,
+  PublicShell,
+  Stack,
+} from '@sovereignsquad/gds-core/server'
+import { DocsCodeBlock } from '@sovereignsquad/gds-core/client'
 
 export default function TestFetch() {
   const [result, setResult] = useState('')
@@ -38,7 +49,7 @@ export default function TestFetch() {
       </Head>
       <PublicShell
         brand={
-          <Anchor component={Link} href="/" fw={700} td="none">
+          <Anchor component={Link} href="/" td="none">
             DoneIsBetter SSO
           </Anchor>
         }
@@ -48,12 +59,12 @@ export default function TestFetch() {
             brandTitle="DoneIsBetter"
             compact
             description="Universal SSO service for shared identity, OAuth, and centralized account access."
-            legal={<Text c="dimmed" size="xs">© 2025 DoneIsBetter. All rights reserved.</Text>}
+            legal={<MetadataText component="p">© 2025 DoneIsBetter. All rights reserved.</MetadataText>}
             secondary={
               <Group gap="md">
-                <Anchor component={Link} href="/" size="xs">Home</Anchor>
-                <Anchor component={Link} href="/docs" size="xs">Documentation</Anchor>
-                <Anchor component={Link} href="/privacy" size="xs">Privacy Policy</Anchor>
+                <Anchor component={Link} href="/">Home</Anchor>
+                <Anchor component={Link} href="/docs">Documentation</Anchor>
+                <Anchor component={Link} href="/privacy">Privacy Policy</Anchor>
               </Group>
             }
           />
@@ -67,22 +78,22 @@ export default function TestFetch() {
             title="Fetch Test"
           >
         <Stack gap="lg">
-          <Button leftSection={<IconBug size={16} />} onClick={testLogin} w="fit-content">
+          <Button leftSection={<GdsIcon name="Tool" size="sm" />} onClick={testLogin} w="fit-content">
             Test Login API
           </Button>
 
           {result ? (
-            <InlineAlert message={<Code block>{result}</Code>} severity="success" title="Success" />
+            <InlineAlert message={<DocsCodeBlock code={result} />} severity="success" title="Success" />
           ) : null}
 
           {error ? (
-            <InlineAlert message={<Code block>{error}</Code>} severity="error" title="Error" />
+            <InlineAlert message={<DocsCodeBlock code={error} />} severity="error" title="Error" />
           ) : null}
 
           {!result && !error ? (
-            <Text c="dimmed" size="sm">
+            <MetadataText component="p">
               Run the request to inspect the API response payload in this environment.
-            </Text>
+            </MetadataText>
           ) : null}
         </Stack>
           </ArticleShell>

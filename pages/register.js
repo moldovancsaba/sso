@@ -11,19 +11,19 @@ import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import {
-  Alert,
   Anchor,
-  Box,
+  AuthShell,
   Button,
+  GdsIcon,
+  Group,
+  InlineAlert,
+  MetadataText,
   PasswordInput,
   Stack,
-  Text,
   TextInput,
   ThemeIcon,
-} from '@mantine/core'
-import { AuthShell, InlineAlert } from '@sovereignsquad/gds-core/server'
+} from '@sovereignsquad/gds-core/server'
 import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
-import { IconAlertCircle, IconAt, IconLock, IconUser, IconUserPlus } from '@tabler/icons-react'
 
 export async function getServerSideProps(context) {
   const { redirect, oauth_request } = context.query
@@ -185,110 +185,98 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
         <meta name="description" content="Create your SSO account" />
       </Head>
 
-      <Box maw={560} mx="auto">
-        <AuthShell
-          brand={(
-            <ThemeIcon radius="xl" size={56} variant="light">
-              <IconUserPlus size={28} stroke={1.8} />
-            </ThemeIcon>
-          )}
-          description="Create your account to continue into the SSO service."
-          title="Create Account"
-        >
-        <Stack gap="lg">
-          {serverError ? (
-            <InlineAlert message={serverError} severity="error" title="Registration failed" />
-          ) : null}
+      <AuthShell
+        brand={(
+          <ThemeIcon radius="xl" size={56} variant="light">
+            <GdsIcon name="Register" size={28} />
+          </ThemeIcon>
+        )}
+        description="Create your account to continue into the SSO service."
+        title="Create Account"
+      >
+      <Stack gap="lg">
+        {serverError ? (
+          <InlineAlert message={serverError} severity="error" title="Registration failed" />
+        ) : null}
 
-          {accountExists ? (
-            <Alert
-              color="blue"
-              icon={<IconAlertCircle size={16} />}
-              ref={accountExistsRef}
-              role="alert"
-              tabIndex={-1}
-              title="This account already exists"
-            >
-              <Stack gap={6}>
-                <Text size="sm">
-                  An account with this e-mail already exists. Sign in, or use Forgot password to set a password.
-                </Text>
-                <Text size="sm">
-                  <Anchor component={Link} href={loginHref} fw={600}>
-                    Sign in
-                  </Anchor>
-                  {' · '}
-                  <Anchor component={Link} href="/forgot-password" fw={600}>
-                    Forgot password
-                  </Anchor>
-                </Text>
-              </Stack>
-            </Alert>
-          ) : null}
+        {accountExists ? (
+          <InlineAlert
+            action={(
+              <Group gap="inline-gap">
+                <Anchor component={Link} href={loginHref}>Sign in</Anchor>
+                <Anchor component={Link} href="/forgot-password">Forgot password</Anchor>
+              </Group>
+            )}
+            focusable
+            message="An account with this e-mail already exists. Sign in, or use Forgot password to set a password."
+            ref={accountExistsRef}
+            severity="error"
+            title="This account already exists"
+          />
+        ) : null}
 
-          <form onSubmit={handleSubmit}>
-            <Stack gap="md">
-              <TextInput
-                autoComplete="name"
-                disabled={loading}
-                error={errors.name}
-                label="Full name"
-                leftSection={<IconUser size={16} stroke={1.8} />}
-                onChange={handleChange('name')}
-                placeholder="Enter your full name"
-                value={formData.name}
-              />
-              <TextInput
-                autoComplete="email"
-                disabled={loading}
-                error={errors.email}
-                label="Email address"
-                leftSection={<IconAt size={16} stroke={1.8} />}
-                onChange={handleChange('email')}
-                placeholder="Enter your email"
-                type="email"
-                value={formData.email}
-              />
-              <PasswordInput
-                autoComplete="new-password"
-                disabled={loading}
-                error={errors.password}
-                label="Password"
-                leftSection={<IconLock size={16} stroke={1.8} />}
-                onChange={handleChange('password')}
-                placeholder="Create a strong password"
-                value={formData.password}
-              />
-              <PasswordInput
-                autoComplete="new-password"
-                disabled={loading}
-                error={errors.confirmPassword}
-                label="Confirm password"
-                leftSection={<IconLock size={16} stroke={1.8} />}
-                onChange={handleChange('confirmPassword')}
-                placeholder="Re-enter your password"
-                value={formData.confirmPassword}
-              />
-              <Button fullWidth loading={loading} type="submit">
-                Create Account
-              </Button>
-            </Stack>
-          </form>
-
-          <Stack align="center" gap={4}>
-            <Text c="dimmed" size="sm">
-              Already have an account?{' '}
-              <Anchor component={Link} href={loginHref} fw={600}>
-                Sign in
-              </Anchor>
-            </Text>
-            <Anchor component={Link} href="/" size="sm">
-              Back to home
-            </Anchor>
+        <form onSubmit={handleSubmit}>
+          <Stack gap="md">
+            <TextInput
+              autoComplete="name"
+              disabled={loading}
+              error={errors.name}
+              label="Full name"
+              leftSection={<GdsIcon name="Profile" size="sm" />}
+              onChange={handleChange('name')}
+              placeholder="Enter your full name"
+              value={formData.name}
+            />
+            <TextInput
+              autoComplete="email"
+              disabled={loading}
+              error={errors.email}
+              label="Email address"
+              leftSection={<GdsIcon name="Mail" size="sm" />}
+              onChange={handleChange('email')}
+              placeholder="Enter your email"
+              type="email"
+              value={formData.email}
+            />
+            <PasswordInput
+              autoComplete="new-password"
+              disabled={loading}
+              error={errors.password}
+              label="Password"
+              leftSection={<GdsIcon name="Lock" size="sm" />}
+              onChange={handleChange('password')}
+              placeholder="Create a strong password"
+              value={formData.password}
+            />
+            <PasswordInput
+              autoComplete="new-password"
+              disabled={loading}
+              error={errors.confirmPassword}
+              label="Confirm password"
+              leftSection={<GdsIcon name="Lock" size="sm" />}
+              onChange={handleChange('confirmPassword')}
+              placeholder="Re-enter your password"
+              value={formData.confirmPassword}
+            />
+            <Button fullWidth loading={loading} type="submit">
+              Create Account
+            </Button>
           </Stack>
+        </form>
+
+        <Stack align="center" gap={4}>
+          <MetadataText component="p">
+            Already have an account?{' '}
+            <Anchor component={Link} href={loginHref}>
+              Sign in
+            </Anchor>
+          </MetadataText>
+          <Anchor component={Link} href="/">
+            Back to home
+          </Anchor>
         </Stack>
-        </AuthShell>
-      </Box>
+      </Stack>
+      </AuthShell>
     </>
   )
 }

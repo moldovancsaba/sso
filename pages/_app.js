@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import NextApp from 'next/app';
 import { notifications } from '@mantine/notifications';
 import { GdsProvider, showGdsNotification } from '@sovereignsquad/gds-theme/client';
-import { GdsConfirmProvider, GdsToastProvider } from '@sovereignsquad/gds-core/client';
+import { GdsConfirmProvider, GdsToastProvider } from '@sovereignsquad/gds-core/client'
 import { useRouter } from 'next/router';
 import { SSO_COLOR_SCHEME, mantineTheme } from '../lib/theme/mantineTheme';
 
@@ -111,7 +111,7 @@ export default function App({ Component, pageProps }) {
 
   return (
     <GdsProvider
-      defaultColorScheme={SSO_COLOR_SCHEME}
+      forceColorScheme={SSO_COLOR_SCHEME}
       locale="en"
       messages={{}}
       theme={mantineTheme}

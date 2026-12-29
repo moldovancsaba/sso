@@ -1,10 +1,7 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/router'
-import { Box, ThemeIcon } from '@mantine/core'
-import { AuthShell } from '@sovereignsquad/gds-core/server'
-import { IconLock } from '@tabler/icons-react'
+import { AuthShell, GdsIcon, StateBlock, ThemeIcon } from '@sovereignsquad/gds-core/server'
 import { encodeAdminLoginState, sanitizeAdminRedirectPath } from '../../lib/adminAuthFlow.js'
-import { StateBlock } from '@sovereignsquad/gds-core/server'
 
 /**
  * Admin Login Page - OAuth Flow
@@ -43,22 +40,20 @@ export default function AdminLoginPage() {
 
   // WHAT: Show loading while redirecting to OAuth
   return (
-    <Box maw={520} mx="auto">
-      <AuthShell
-        brand={
-          <ThemeIcon radius="xl" size={56} variant="light">
-            <IconLock size={28} stroke={1.8} />
-          </ThemeIcon>
-        }
-        description={
-          reauthRequired
-            ? 'Recent authentication is required before continuing to the admin dashboard.'
-            : 'Redirecting to the admin authorization flow.'
-        }
-        title="SSO Admin"
-      >
-      <StateBlock compact title={reauthRequired ? 'Re-authenticating...' : 'Preparing sign-in...'} variant="loading" />
-      </AuthShell>
-    </Box>
+    <AuthShell
+      brand={
+        <ThemeIcon radius="xl" size={56} variant="light">
+          <GdsIcon name="Lock" size={28} />
+        </ThemeIcon>
+      }
+      description={
+        reauthRequired
+          ? 'Recent authentication is required before continuing to the admin dashboard.'
+          : 'Redirecting to the admin authorization flow.'
+      }
+      title="SSO Admin"
+    >
+    <StateBlock compact title={reauthRequired ? 'Re-authenticating...' : 'Preparing sign-in...'} variant="loading" />
+    </AuthShell>
   )
 }
