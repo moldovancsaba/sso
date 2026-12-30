@@ -1,6 +1,6 @@
 # Roadmap
 
-Version: 5.47.0
+Version: 5.47.1
 
 Last updated: 2026-10-23T15:36:00.000Z
 
