@@ -61,8 +61,8 @@ function groupScopes(scopes) {
 
 function ShieldMark() {
   return (
-    <ThemeIcon radius="xl" size={56} variant="light">
-      <GdsIcon name="Verify" size={28} />
+    <ThemeIcon radius="xl" size="var(--gds-icon-size-3xl)" variant="light">
+      <GdsIcon name="Verify" size="2xl" />
     </ThemeIcon>
   )
 }
@@ -169,7 +169,7 @@ export default function ConsentPage({ requestId, invalidLink }) {
     <GdsLogoLockup
       mark={(
         <GdsMediaFrame aspectRatio="square" fit="contain">
-          <Box alt={clientName || ''} component="img" h={56} onError={() => setLogoFailed(true)} src={view.client.logo_uri} w={56} />
+          <Box alt={clientName || ''} component="img" h="var(--gds-icon-size-3xl)" onError={() => setLogoFailed(true)} src={view.client.logo_uri} w="var(--gds-icon-size-3xl)" />
         </GdsMediaFrame>
       )}
     />

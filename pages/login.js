@@ -27,6 +27,7 @@ import {
   TextInput,
   ThemeIcon,
 } from '@sovereignsquad/gds-core/server'
+import { GdsOneTimeCodeInput } from '@sovereignsquad/gds-core/client'
 import { loginErrorMessage } from '../lib/loginErrors.mjs'
 import { ACCOUNT_DISABLED_MESSAGE } from '../lib/userStatus.mjs'
 import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
@@ -527,8 +528,8 @@ export default function LoginPage({
 
       <AuthShell
         brand={
-          <ThemeIcon radius="xl" size={56} variant="light">
-            <GdsIcon name="Lock" size={28} />
+          <ThemeIcon radius="xl" size="var(--gds-icon-size-3xl)" variant="light">
+            <GdsIcon name="Lock" size="2xl" />
           </ThemeIcon>
         }
         description={subtitle}
@@ -660,36 +661,16 @@ export default function LoginPage({
             <InlineAlert severity="error" title={pinError} />
           )}
 
-          <TextInput
-            label="Enter PIN"
-            size="md"
-            value={pin}
-            onChange={(e) => {
-              const value = e.target.value.replace(/\D/g, '').slice(0, 6)
-              setPin(value)
-              setPinError('')
-            }}
-            placeholder="123456"
-            maxLength={6}
-            disabled={pinLoading}
-            autoFocus
-            data-autofocus
-            error={pinError ? ' ' : null}
-            inputMode="numeric"
-            styles={{
-              input: {
-                textAlign: 'center',
-                letterSpacing: '0.3em',
-                fontFamily: 'var(--gds-font-family-mono)',
-                fontSize: 'var(--gds-font-size-lg)',
-              },
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && pin.length === 6) {
-                handlePinVerify()
-              }
-            }}
-          />
+          <form onSubmit={(event) => { event.preventDefault(); if (pin.length === 6) handlePinVerify() }}>
+            <GdsOneTimeCodeInput
+              label="Enter PIN"
+              value={pin}
+              onChange={(value) => { setPin(value); setPinError('') }}
+              disabled={pinLoading}
+              error={Boolean(pinError)}
+              autoFocus
+            />
+          </form>
 
           <Button fullWidth onClick={handlePinVerify} loading={pinLoading} disabled={pin.length !== 6} size="md">
             Verify PIN

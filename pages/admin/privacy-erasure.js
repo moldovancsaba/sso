@@ -245,7 +245,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                   placeholder="Search by Request ID..."
                   size="md"
                   flex={1}
-                  miw={200}
+                  miw="var(--gds-layout-field-min-width)"
                   value={search}
                   onChange={(e) => setSearch(e.currentTarget.value)}
                 />

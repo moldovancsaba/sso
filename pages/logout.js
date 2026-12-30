@@ -56,8 +56,8 @@ export default function LogoutPage() {
 
       <AuthShell
         brand={
-          <ThemeIcon radius="xl" size={56} variant="light">
-            <GdsIcon name="Logout" size={28} />
+          <ThemeIcon radius="xl" size="var(--gds-icon-size-3xl)" variant="light">
+            <GdsIcon name="Logout" size="2xl" />
           </ThemeIcon>
         }
         description="Please wait while we clear your active sessions and return you to a safe destination."

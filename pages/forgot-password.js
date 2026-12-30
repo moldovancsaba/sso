@@ -57,8 +57,8 @@ export default function ForgotPassword() {
   return (
     <AuthShell
       brand={
-        <ThemeIcon radius="xl" size={56} variant="light">
-          <GdsIcon name="Key" size={28} />
+        <ThemeIcon radius="xl" size="var(--gds-icon-size-3xl)" variant="light">
+          <GdsIcon name="Key" size="2xl" />
         </ThemeIcon>
       }
       description="No worries. Enter your email and we will send a replacement password if the account exists."

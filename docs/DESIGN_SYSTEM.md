@@ -11,7 +11,7 @@ Design / UI / UX SSOT (authoritative):
 - [Adoption & Migration Playbook](https://github.com/sovereignsquad/general-design-system/blob/main/ADOPTION_AND_MIGRATION_PLAYBOOK.md)
 - [Compliance Toolkit](https://github.com/sovereignsquad/general-design-system/blob/main/COMPLIANCE_TOOLKIT.md)
 
-Aligned SSOT version/date: `7.14.0 / 2026-12-29`
+Aligned SSOT version/date: `7.17.0 / 2026-12-30`
 
 This file records only local adapter state, migration blockers, validation commands, and approved exceptions. The shared GDS repo is authoritative for design rules, runtime contracts, and package usage.
 
@@ -40,15 +40,15 @@ This file records only local adapter state, migration blockers, validation comma
 - Current app root wiring: [pages/_app.js](../pages/_app.js)
 - Current manifest: [gds-adoption.json](../gds-adoption.json)
 - Installed runtime packages:
-  - `@sovereignsquad/gds-theme@7.14.0`
-  - `@sovereignsquad/gds-core@7.14.0`
-  - `@sovereignsquad/gds-admin@7.14.0`
+  - `@sovereignsquad/gds-theme@7.17.0`
+  - `@sovereignsquad/gds-core@7.17.0`
+  - `@sovereignsquad/gds-admin@7.17.0`
 
 ## Install Source
 
 The npm public registry, since the 7.1.0 upgrade (2026-12-12). Every
 `@sovereignsquad/gds-*` dependency, devDependency and override is the exact version
-`7.14.0`, resolved from `registry.npmjs.org`; `.npmrc` has no scoped registry and CI
+`7.17.0`, resolved from `registry.npmjs.org`; `.npmrc` has no scoped registry and CI
 needs no token. The vendored tarballs under `vendor/gds/`, used since sso 5.41.0, are removed.
 
 To upgrade GDS: set the new version on every `@sovereignsquad/gds-*` entry in
@@ -88,8 +88,6 @@ To upgrade GDS: set the new version on every `@sovereignsquad/gds-*` entry in
 
 ## Remaining Gaps
 
-- [pages/_app.js](../pages/_app.js) imports `@mantine/notifications` for `notifications.clean()`; GDS has no dismiss-all for toasts. It is the only direct Mantine import.
-- The PIN input on `/login` keeps `styles` (see Approved Exceptions).
 - `strictMode` is not set in `gds-adoption.json`. With it on and no exceptions, `gds-compliance check` reports 11 findings, none of them in rendered UI: `strict.access.local-auth-wrapper` on the server modules `lib/accountLinking.mjs`, `lib/auth/facebook.mjs`, `lib/facebook.mjs`, `lib/google.mjs` and on sample code in `pages/docs/security/permissions.js`, and `strict.browser-dialog` on tests that hold `javascript:alert(1)` as an attack string.
 
 ## Local Adapter Inventory
@@ -105,18 +103,17 @@ which is configuration data (navigation sections, brand, footer slots), not a UI
 
 ## Known Component Gaps
 
-- `PasswordInput` with `leftSection`: the theme's input rule overrides the inner field's padding in 7.14.0, so the icon covers the text. The password fields use no left icon.
+- A field with an error keeps its normal border in 7.17.0 (sovereignsquad/general-design-system#1318). The PIN dialog shows its message in an alert above the field.
+- `PasswordInput` with `leftSection`: the theme's input rule overrides the inner field's padding in 7.17.0, so the icon covers the text. The password fields use no left icon.
 - `AdminTextInput` does not show the required marker on its label.
 - `StatusBadge` shrinks and cuts its label inside a narrow table column; the user table sets a minimum width around it.
 - Provider button layout: `ProviderIdentityButton` places its label at the far edge of the button, away from the provider mark (sovereignsquad/general-design-system#1112). `variant` and `size` are forbidden customizations here, so the fix belongs in GDS.
 
 ## Approved Exceptions
 
-| Scope | Reason | User impact | Removal condition |
-|-------|--------|-------------|-------------------|
-| PIN input on `/login` | `styles.input` sets `textAlign` and a raw `0.3em` `letterSpacing`, which have no prop and no token | none — digits are centred and spaced | GDS one-time-code input, or TextInput props for both |
+None. `approvedExceptions` in `gds-adoption.json` is empty; `npm run gds:validate-manifest` and `npm run gds:check` run in CI.
 
-The row is declared in `gds-adoption.json` `approvedExceptions` with owner `sso-platform` and review date 2027-03-19; `npm run gds:validate-manifest` and `npm run gds:check` run in CI.
+The PIN input on `/login` is `GdsOneTimeCodeInput`, which replaced the last exception.
 
 Closed this pass: the docs/editorial shell exception — the last five pages moved to `PublicShell` + `DocsPageShell`, `components/DocsLayout.js` is deleted, and `styles/globals.css` went with it.
 

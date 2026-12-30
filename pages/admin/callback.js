@@ -86,8 +86,8 @@ export default function AdminCallbackPage() {
     return (
       <AuthShell
         brand={
-          <ThemeIcon color="red" radius="xl" size={56} variant="light">
-            <GdsIcon name="Danger" size={28} />
+          <ThemeIcon color="red" radius="xl" size="var(--gds-icon-size-3xl)" variant="light">
+            <GdsIcon name="Danger" size="2xl" />
           </ThemeIcon>
         }
         description="The admin authorization flow could not be completed."
@@ -107,8 +107,8 @@ export default function AdminCallbackPage() {
   return (
     <AuthShell
       brand={
-        <ThemeIcon radius="xl" size={56} variant="light">
-          <GdsIcon name="Lock" size={28} />
+        <ThemeIcon radius="xl" size="var(--gds-icon-size-3xl)" variant="light">
+          <GdsIcon name="Lock" size="2xl" />
         </ThemeIcon>
       }
       description="Finalizing admin authorization and restoring your dashboard session."

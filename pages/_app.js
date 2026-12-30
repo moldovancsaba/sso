@@ -1,8 +1,7 @@
 import '@sovereignsquad/gds-theme/styles.css';
 import { useState, useEffect, useCallback } from 'react';
 import NextApp from 'next/app';
-import { notifications } from '@mantine/notifications';
-import { GdsProvider, showGdsNotification } from '@sovereignsquad/gds-theme/client';
+import { GdsProvider, dismissAllGdsNotifications, showGdsNotification } from '@sovereignsquad/gds-theme/client';
 import { GdsConfirmProvider, GdsToastProvider } from '@sovereignsquad/gds-core/client'
 import { useRouter } from 'next/router';
 import { SSO_COLOR_SCHEME, mantineTheme } from '../lib/theme/mantineTheme';
@@ -33,7 +32,7 @@ export default function App({ Component, pageProps }) {
         if (data.status === 'expired' && !notificationShown) {
           setSessionStatus('expired');
           setNotificationShown(true);
-          notifications.clean();
+          dismissAllGdsNotifications();
           showGdsNotification({
             title: 'Session expired',
             message: 'Please sign in again.',
@@ -65,7 +64,7 @@ export default function App({ Component, pageProps }) {
   const handleFormSubmit = useCallback(async (event) => {
     if (sessionStatus === 'expired') {
       event.preventDefault();
-      notifications.clean();
+      dismissAllGdsNotifications();
       showGdsNotification({
         title: 'Session expired',
         message: 'Please sign in again before continuing.',

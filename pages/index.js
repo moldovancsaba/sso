@@ -161,7 +161,7 @@ export default function Home() {
       brand={
         <Link href="/">
           <Box component="span" display="inline-flex">
-            <Box alt="DoneIsBetter SSO" component="img" h={28} src="/logo.svg" w={132} />
+            <Box alt="DoneIsBetter SSO" component="img" h="var(--gds-icon-size-2xl)" src="/logo.svg" w="var(--gds-layout-logo-width)" />
           </Box>
         </Link>
       }
@@ -255,7 +255,7 @@ const session = await sso.validateSession()`} />
                 key={item.title}
                 badge={item.badge}
                 description={item.description}
-                media={<GdsIcon name="Globe" size={28} />}
+                media={<GdsIcon name="Globe" size="2xl" />}
                 meta={item.meta}
                 title={item.title}
                 tone={item.title === 'Scalable identity foundation' ? 'cool' : 'default'}

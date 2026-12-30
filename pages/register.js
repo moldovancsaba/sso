@@ -187,8 +187,8 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
 
       <AuthShell
         brand={(
-          <ThemeIcon radius="xl" size={56} variant="light">
-            <GdsIcon name="Register" size={28} />
+          <ThemeIcon radius="xl" size="var(--gds-icon-size-3xl)" variant="light">
+            <GdsIcon name="Register" size="2xl" />
           </ThemeIcon>
         )}
         description="Create your account to continue into the SSO service."

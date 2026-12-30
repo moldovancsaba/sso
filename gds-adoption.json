@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "gdsVersion": "7.14.0",
+  "gdsVersion": "7.17.0",
   "productArchetype": "hybrid",
   "supportedEntryPoints": [
     "@sovereignsquad/gds-theme/client",
@@ -25,31 +25,7 @@
     "EditorialCard"
   ],
   "localAdapters": [],
-  "approvedExceptions": [
-    {
-      "owner": "sso-platform",
-      "reviewDate": "2027-03-19",
-      "status": "temporary",
-      "surface": "pages/login.js",
-      "category": "package-coverage-gap",
-      "scope": [
-        "pages/login.js"
-      ],
-      "reason": "The six-digit PIN input centres and spaces its digits through Mantine styles.input; neither textAlign nor letterSpacing has a prop on the inner input, and GDS has no letter-spacing token, so the spacing is a raw 0.3em.",
-      "allowedImplementation": [
-        "styles={{ input: { textAlign: 'center', letterSpacing: '0.3em', fontFamily: 'var(--gds-font-family-mono)', fontSize: 'var(--gds-font-size-lg)' } }} on the PIN TextInput"
-      ],
-      "mustStillUse": [
-        "GDS font and size tokens for the PIN input"
-      ],
-      "mustNotDo": [
-        "raw colour values",
-        "raw lengths other than the 0.3em letter spacing",
-        "styles on any other control"
-      ],
-      "exitCondition": "GDS ships a one-time-code input, or TextInput exposes input text alignment and letter spacing as props."
-    }
-  ],
+  "approvedExceptions": [],
   "compliance": {
     "documentationPaths": [
       "README.md",
