@@ -1,6 +1,10 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.48.0-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.49.0-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.49.0] - 2026-12-30
+
+A photo deletion request can now finish in every app. Fanmass fetches its part of the work instead of waiting for a call that could not reach it, and Messmass no longer waits for Fanmass. The case page shows how far each app is and why a case is paused. Cases that are stuck or close to their legal deadline are counted. The service starts working once its production settings are in place.
 
 ## [v5.48.0] - 2026-12-30
 

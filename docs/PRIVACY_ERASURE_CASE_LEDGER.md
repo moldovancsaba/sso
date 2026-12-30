@@ -56,11 +56,18 @@ deleting ----------------------> retained_exception
   is not proof that the legal request is satisfied.
 - The Vercel Cron coordinator claims one approved case under a short lease and advances at
   most one Camera photo per invocation. It snapshots Camera's paged resolver one photo at
-  a time, waits for Camera media verification, then sends the exact event/photo tuple to
-  Fanmass and Messmass in sequence. A missing or ambiguous identity, missing partner link,
+  a time, waits for Camera media verification, queues the exact event/photo tuple for Fanmass
+  and sends it to Messmass without waiting for Fanmass. A missing or ambiguous identity, missing partner link,
   provider review, or exhausted deletion causes a visible `needs_review` pause. It never
   sends an image or identity to Fanmass; Fanmass receives only the event/photo deletion
   reference. Retries are idempotent and use bounded exponential backoff.
+- Fanmass has no public address, so SSO never calls it. Each event/photo pair is one row in
+  `privacyFanmassIntents` (`pending`, `leased`, `complete`, `review_required`, `failed`), holding
+  opaque ids only. Fanmass leases rows for 10 minutes and posts a receipt; a lease that expires is
+  offered again, and a `pending` receipt after 60 seconds. The case waits as `waiting_for_fanmass`
+  and writes no target receipt before every row is `complete`. A review or failure pauses the case
+  with `fanmass_review_required`; "Resume coordinator" offers those rows to Fanmass again.
+- The Fanmass target is `deleted` when any receipt reports `deletedCount` above 0, else `not_found`.
 - After all photo records and the SSO account target are terminal, the coordinator stops at
   `awaiting_backup_receipt`. It does not claim backup deletion. Camera must provide the
   separate evidence-backed backup receipt before SSO can issue a full completion record.
@@ -90,6 +97,9 @@ All routes are private and set `Cache-Control: private, no-store`.
 | `PATCH /api/internal/privacy/requests/{requestId}/targets/{target}` | Userless `sso` audience token with `sso:privacy.write`; client must match the configured target | Submit an idempotent deletion receipt for that service's own target. |
 | `POST /api/internal/privacy/requests/{requestId}/resume` | Fresh SSO admin session | Resume a coordinator paused for review, with a controlled reason recorded in case history. |
 | `GET /api/internal/privacy/process-erasure` | Vercel Cron `Authorization: Bearer $CRON_SECRET` | Claim one approved case under a lease and execute one photo-sized step. A minute schedule is declared in `vercel.json`. |
+| `GET /api/internal/privacy/fanmass-intents?limit=10` | Userless `sso` audience token with `sso:privacy.write` from the client mapped to `fanmass` | Lease up to 50 open Fanmass intents. |
+| `POST /api/internal/privacy/fanmass-intents/{intentId}/receipt` | Same as above | `{status, reasonCode?, deletedCount?}` with status `complete` (needs `deletedCount`), `pending`, `route_review_required`, `memory_review_required` or `failed`. Repeating the final status is safe; another final status answers `409 intent_already_terminal`. |
+| `GET /api/internal/privacy/coordinator-summary` | SSO admin, or `sso:privacy.read` | Counts only: paused for review, in deletion over 72 hours, due within 7 days, past due, Fanmass intents open over 30 minutes, and the age of the oldest open case. The scheduled worker logs the same counts once per UTC day as `privacy_case_escalation` (`warn` when any is above 0). |
 | `POST /api/privacy/meta-data-deletion` | Meta signed request | Verify the provider signature and durably create or retrieve the corresponding Facebook erasure case. It does not synchronously call a product service. |
 | `GET /api/public/privacy/deletion-status?confirmation_code={code}` | Public, unguessable confirmation code | Return only the case state, received/deadline timestamps, and target status values. No identity or evidence is returned. |
 | `GET /api/public/privacy/deletion-certificate?confirmation_code={code}` | Public, unguessable confirmation code; terminal cases only | Download a one-page PDF listing sanitized target statuses, timestamps, and a digest of the receipt set. Retained exceptions are clearly labelled and are not called full deletion. |
@@ -188,8 +198,10 @@ Before accepting cases, configure these SSO-owned deployment variables (also lis
 - `SSO_PRIVACY_CAMERA_BASE_URL` and `SSO_PRIVACY_CAMERA_RESOLVER_SECRET`: the Camera base
   URL and its dedicated exact-subject resolver secret. This coordinator credential is not
   the Camera media encryption key.
-- `SSO_PRIVACY_FANMASS_BASE_URL` and `SSO_PRIVACY_FANMASS_API_KEY`: Fanmass's API base and
-  service API key. The coordinator sends only a request ID plus Camera event/photo IDs.
+- Fanmass needs no URL or key here: it signs in with its own confidential client (grant
+  `client_credentials`, only the scope `sso:privacy.write`), mapped to `fanmass` in
+  `SSO_PRIVACY_TARGET_CLIENTS`. `SSO_PRIVACY_FANMASS_BASE_URL` and `SSO_PRIVACY_FANMASS_API_KEY`
+  are retired and ignored.
 - `SSO_PRIVACY_MESSMASS_BASE_URL` and `SSO_PRIVACY_MESSMASS_SECRET`: Messmass's API base
   and dedicated SSO erasure secret. Messmass resolves its own event from Camera event and
   partner references, rejecting missing or ambiguous links.

@@ -2,6 +2,8 @@ import { jest } from '@jest/globals'
 
 const processStep = jest.fn()
 jest.unstable_mockModule('../lib/privacy/erasureCoordinator.mjs', () => ({ processOneErasureStep: processStep }))
+jest.unstable_mockModule('../lib/db.mjs', () => ({ getDb: async () => ({}) }))
+jest.unstable_mockModule('../lib/privacy/coordinatorSummary.mjs', () => ({ logDailyEscalation: jest.fn().mockRejectedValue(new Error('summary down')) }))
 jest.unstable_mockModule('../lib/logger.mjs', () => ({ default: { error: jest.fn() } }))
 const { default: handler } = await import('../pages/api/internal/privacy/process-erasure.js')
 
