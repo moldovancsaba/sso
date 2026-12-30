@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.50.1] - 2026-12-31
+
+### Security
+
+- `js-yaml` 4.3.3 and `glob` 15.0.20, past four published advisories (one high, three medium). Both are development tools only.
+
 ## [5.50.0] - 2026-12-31
 
 ### Added

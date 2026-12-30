@@ -1,6 +1,10 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.50.0-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.50.1-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.50.1] - 2026-12-31
+
+Security updates of two development packages. Nothing changes for users.
 
 ## [v5.50.0] - 2026-12-31
 
