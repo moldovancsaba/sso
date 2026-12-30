@@ -52,11 +52,11 @@ export default async function handler(req, res) {
     }
 
     // Extract user ID from token
-    const userId = payload.sub;
+    const userId = payload?.sub;
     if (!userId) {
       return res.status(401).json({
         error: 'invalid_token',
-        error_description: 'Token does not contain user ID'
+        error_description: 'Access token is invalid or expired'
       });
     }
 

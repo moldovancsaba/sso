@@ -1,6 +1,16 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.47.0-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.47.1-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.47.1] - 2026-12-30
+
+### Security
+
+- `semver` and `minimatch` are on patched versions; `npm audit` finds nothing.
+
+### Fixed
+
+- `/api/oauth/userinfo` answers 401 `invalid_token` for an expired or revoked access token; it answered 500.
 
 ## [v5.47.0] - 2026-12-25
 
