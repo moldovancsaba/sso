@@ -1,6 +1,10 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.49.1-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.50.0-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.50.0] - 2026-12-31
+
+A photo deletion request now finishes by itself. 30 days after the photo is deleted, when the automatic backups have expired, the service checks that no hand-made backup copy still holds the photo and then closes the request. If a copy is found, the request is paused and shown as needing review.
 
 ## [v5.49.1] - 2026-12-30
 
