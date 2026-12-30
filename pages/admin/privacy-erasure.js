@@ -379,8 +379,8 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                       <LabelText component="p">Status: {selectedCase.coordinator.status}</LabelText>
                       {selectedCase.coordinator.blocked && <Badge color="red" size="sm">Blocked</Badge>}
                     </Group>
-                    {selectedCase.coordinator.activeReasonCode && (
-                      <MetadataText component="p">Reason: {selectedCase.coordinator.activeReasonCode}</MetadataText>
+                    {(selectedCase.coordinator.blocked || selectedCase.coordinator.status === 'retrying') && selectedCase.coordinator.lastErrorCode && (
+                      <MetadataText component="p">Reason: {selectedCase.coordinator.lastErrorCode}</MetadataText>
                     )}
                     {Array.isArray(selectedCase.coordinator.downstreams) && selectedCase.coordinator.downstreams.length > 0 && (
                       <Stack gap="var(--gds-space-2xs)" mt="xs">

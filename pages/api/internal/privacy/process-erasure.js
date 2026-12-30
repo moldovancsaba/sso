@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { processOneErasureStep } from '../../../../lib/privacy/erasureCoordinator.mjs'
+import { getDb } from '../../../../lib/db.mjs'
+import { logDailyEscalation } from '../../../../lib/privacy/coordinatorSummary.mjs'
 import logger from '../../../../lib/logger.mjs'
 
 function validCronSecret(req) {
@@ -19,7 +21,12 @@ export default async function handler(req, res) {
   }
   if (!validCronSecret(req)) return res.status(401).json({ error: 'unauthorized' })
   try {
-    return res.status(200).json({ success: true, ...(await processOneErasureStep()) })
+    const step = await processOneErasureStep()
+    // The daily line must never fail the deletion step it follows.
+    await getDb().then((db) => logDailyEscalation({ db })).catch(() => {
+      logger.error('Privacy escalation summary failed', { event: 'privacy_case_escalation_failed' })
+    })
+    return res.status(200).json({ success: true, ...step })
   } catch {
     logger.error('Privacy erasure coordinator invocation failed', { event: 'privacy_coordinator_invocation_failed' })
     return res.status(503).json({ error: 'privacy_coordinator_unavailable' })

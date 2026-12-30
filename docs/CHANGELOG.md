@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.49.0] - 2026-12-30
+
+### Changed
+
+- **The Fanmass step of an erasure case is a pull queue (#166).** SSO called Fanmass over HTTP, but Fanmass has no public address, so a case with an event photo could never finish, and Messmass waited behind it. The coordinator now writes one `privacyFanmassIntents` row per event/photo pair and goes on with Messmass; Fanmass leases rows at `GET /api/internal/privacy/fanmass-intents` and posts to `/{intentId}/receipt`. "Resume coordinator" offers reviewed or failed rows again. `SSO_PRIVACY_FANMASS_BASE_URL` and `SSO_PRIVACY_FANMASS_API_KEY` are no longer read.
+- The admin case panel shows the Fanmass and Messmass progress and the reason of a pause; it read fields the coordinator never wrote.
+
+### Added
+
+- `GET /api/internal/privacy/coordinator-summary` counts cases that are paused, slow, near due or past due, without ids. The scheduled worker logs the counts once per UTC day (`privacy_case_escalation`).
+
+### Fixed
+
+- **A failed step no longer sets a case back to the previous photo.** The error path wrote the progress from the start of the step over what the step had saved, so a photo already removed from Camera could be skipped in Messmass and Fanmass.
+
 ## [5.48.0] - 2026-12-30
 
 ### Fixed
