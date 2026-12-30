@@ -1,7 +1,7 @@
 # Design System Adapter
 
 Status: Direct package adoption — no local UI authority remains  
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 Design / UI / UX SSOT (authoritative):
 - [GDS README](https://github.com/sovereignsquad/general-design-system/blob/main/README.md)
@@ -37,6 +37,7 @@ This file records only local adapter state, migration blockers, validation comma
 - Current root provider wiring: [pages/_app.js](../pages/_app.js) via direct `@sovereignsquad/gds-theme/client`
 - Current stylesheet: `@sovereignsquad/gds-theme/styles.css`, imported once in [pages/_app.js](../pages/_app.js). It loads the Mantine core and notifications sheets and defines every `--gds-*` role the components read.
 - Current token/theme authority: the GDS `cobalt` preset, as a fixed theme in the light scheme. [lib/theme/mantineTheme.js](../lib/theme/mantineTheme.js) calls `getGdsThemePresetDocument('cobalt', { colorScheme: 'light' })` from `@sovereignsquad/gds-theme/server` and declares no colour, type, radius or shadow values of its own. [pages/_document.js](../pages/_document.js) renders the document's html attributes, preset CSS and font stylesheets on the server, so the first paint is already cobalt; [pages/_app.js](../pages/_app.js) passes its `theme` to `GdsProvider` with the same scheme. `getGdsAppearanceScript` runs in the document head with the request nonce.
+- Fonts: `ssoFontStylesheetUrls` in the same file lists every font stylesheet the preset needs, taken from the GDS font lanes; `pages/_document.js` links them. Inter is in the list because the `@import` in the GDS stylesheet has no effect once Next.js has bundled it.
 - Current app root wiring: [pages/_app.js](../pages/_app.js)
 - Current manifest: [gds-adoption.json](../gds-adoption.json)
 - Installed runtime packages:

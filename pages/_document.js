@@ -1,6 +1,6 @@
 import { Head, Html, Main, NextScript } from 'next/document';
 import { getGdsAppearanceScript } from '@sovereignsquad/gds-theme/server';
-import { SSO_COLOR_SCHEME, ssoThemeDocument } from '../lib/theme/mantineTheme';
+import { SSO_COLOR_SCHEME, ssoFontStylesheetUrls, ssoThemeDocument } from '../lib/theme/mantineTheme';
 
 const appearanceScript = getGdsAppearanceScript({ forceColorScheme: SSO_COLOR_SCHEME });
 
@@ -15,7 +15,7 @@ export default function SsoDocument({ nonce }) {
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: appearanceScript }} />
         {/*
           WHAT: The cobalt preset, rendered on the server: its CSS variables for both schemes and
-                the stylesheets of its font lanes other than Inter (which the GDS stylesheet loads).
+                the stylesheets of its fonts.
           WHY: The preset rules in the GDS stylesheet are keyed on the html attributes above, so the
                first paint is already cobalt; nothing is applied after hydration.
           NOTE: fonts.googleapis.com and fonts.gstatic.com are permitted by the CSP in
@@ -24,7 +24,7 @@ export default function SsoDocument({ nonce }) {
         <style nonce={nonce} dangerouslySetInnerHTML={{ __html: ssoThemeDocument.css }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        {ssoThemeDocument.fontStylesheetUrls.map((href) => (
+        {ssoFontStylesheetUrls.map((href) => (
           <link key={href} rel="stylesheet" href={href} />
         ))}
       </Head>

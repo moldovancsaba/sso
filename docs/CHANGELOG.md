@@ -9,10 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.48.0] - 2026-12-30
+
+### Fixed
+
+- **A correct PIN signs you in.** `/api/public/verify-pin` looked the PIN up under the MongoDB `_id`, while `/api/public/login` stores it under the user's UUID, so every PIN was refused. After "Resend it", the newest PIN counts.
+
 ### Changed
 
 - **GDS design-system packages updated from 6.8.0 to 7.17.0** (`gds-core`, `gds-theme`, `gds-admin`, `gds-compliance`, `gds-eslint-config`), installed from the npm public registry. The vendored tarballs under `vendor/gds/` are removed. `gdsVersion` in `gds-adoption.json` follows, and `docs/DESIGN_SYSTEM.md` states the new version and install source.
 - **The GDS stylesheet is loaded.** `pages/_app.js` imports `@sovereignsquad/gds-theme/styles.css` in place of the two Mantine sheets it already contains. The `--gds-*` roles the components read were undefined before, so light-variant `ThemeIcon`s fell back to a solid blue fill and light `Badge`s had no background. Both now render as a light brand tint with body text. Controls take the 7.x control sizing and are slightly taller.
+- **Inter is linked from `_document.js`.** The GDS stylesheet loads it with an `@import`, which Next.js bundles behind other rules, where a browser ignores it.
 - **The theme is the GDS `cobalt` preset.** `lib/theme/mantineTheme.js` no longer declares its own colour ramps, fonts, radii, shadows or component defaults; it takes the theme from `getGdsThemePresetDocument('cobalt', { colorScheme: 'light' })`. `pages/_document.js` renders the preset's html attributes, CSS variables and font stylesheets on the server (replacing the hand-written Google Fonts link), so the preset is in place on the first paint. Cobalt was built from the same blue ramp, Inter and JetBrains Mono, so filled buttons, inputs and type keep the SSO blue and typefaces (sovereignsquad/general-design-system#846, #1093). Visible differences, measured on `/`, `/login` and `/docs` against the 7.1.0 build: the page background takes cobalt's soft blue wash instead of flat white; outline and subtle buttons ("Create Account", "Quick Start", the header "Docs" link) use the text colour instead of blue; inputs and the magic-link button take the cobalt control tint; and `Anchor` links ("Forgot password?", "Create one") render in the text colour, a GDS defect tracked in sovereignsquad/general-design-system#1098.
 - **Pages name only palettes the theme defines.** References to the removed `brand` palette now use the theme's primary colour: nine `ThemeIcon`s and two `Loader`s drop `color="brand"`, and the badge in `pages/register.js` reads `--mantine-primary-color-light` / `-filled`. Mantine does not fail on an unknown palette name; the lock badge on `/login` had turned solid blue with a dark icon. `__tests__/theme-palette-references.test.mjs` fails on any `color`, `c` or `bg` value, or `--mantine-color-*` variable, that names a palette missing from the theme.
 - **semver advisory fixed in the lockfile.** `npm audit fix` moves the nested `semver` copies past GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing); `npm audit` reports 0 vulnerabilities.

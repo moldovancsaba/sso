@@ -45,9 +45,9 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: 'Invalid credentials' })
     }
 
-    // Verify PIN
+    // Verify PIN. pages/api/public/login.js stores it under the UUID, not the MongoDB _id.
     const result = await verifyPin({
-      userId: user._id.toString(),
+      userId: user.id,
       pin: pin.trim(),
       userType: 'public',
     })
@@ -55,7 +55,7 @@ export default async function handler(req, res) {
     if (!result.valid) {
       logger.warn('PIN verification failed', {
         event: 'pin_verify_failed',
-        userId: user._id.toString(),
+        userId: user.id,
         email: user.email,
         error: result.error,
       })
