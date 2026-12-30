@@ -13,6 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `.github/workflows/strip-ai-footers.yml` removes AI attribution footers from issues, pull requests, comments and reviews when they are written, and sweeps everything nightly. No service code changed.
 
+## [5.47.1] - 2026-12-30
+
+### Security
+
+- `semver` and `minimatch` are on patched versions; `npm audit` finds nothing.
+
+### Fixed
+
+- `/api/oauth/userinfo` answers 401 `invalid_token` for an expired or revoked access token; it answered 500.
+
 ## [5.47.0] - 2026-12-25
 
 ### Added
