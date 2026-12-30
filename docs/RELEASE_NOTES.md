@@ -1,6 +1,10 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.49.0-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.49.1-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.49.1] - 2026-12-30
+
+A deletion request no longer stops at a photo from an event that Messmass does not have.
 
 ## [v5.49.0] - 2026-12-30
 

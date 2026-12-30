@@ -1,6 +1,6 @@
 # Universal SSO Service
 
-Version: 5.49.0
+Version: 5.49.1
 
 Status: Active  
 Last updated: 2026-10-23T15:36:00.000Z
