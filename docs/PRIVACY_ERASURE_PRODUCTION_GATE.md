@@ -1,6 +1,6 @@
 # Privacy Erasure Production Gate and Operator Runbook
 
-**Document version:** 1.0.0  
+**Document version:** 1.1.0  
 **Effective date:** 2026-11-05  
 **Governing specification:** [GDPR Right to Erasure - Production Delivery (#141)](https://github.com/moldovancsaba/sso/issues/141)  
 **Canonical design system:** [Sovereign Squad GDS#81](https://github.com/sovereignsquad/general-design-system/issues/81)
@@ -67,11 +67,21 @@ Snapshots:   0 total
 
 ---
 
+### Production test, 2026-12-30 (#201)
+
+One made-up photo on a made-up Camera event without a Messmass event, 64 x 64 pixels in R2, went through the live service:
+approved 19:16, picture and record gone 19:19, `awaiting_backup_receipt` 19:20 (Budapest). Receipts: Camera `deleted`; Fanmass,
+Messmass and SSO `not_found`, because none of them held it. A second made-up photo on the same event stayed, and all 2,040 other
+photos, 523 events and 220 partners were unchanged. **Not covered by this test:** a photo that Fanmass or Messmass really holds
+(Fanmass was rehearsed locally on 2026-12-30), Blob and ImgBB files, the confirmation e-mail, and a backup receipt.
+
+---
+
 ## 5. Staged Rollout & Enablement Procedure
 
 1. **Phase 1: Dark Intake (Initial Deploy)**
    - Deploy backend coordinator, case ledger, and admin console.
-   - Public intake forms remain behind feature flag `SSO_PRIVACY_INTAKE_ENABLED=false`.
+   - Without `SSO_PRIVACY_CASE_KEYRING` and `SSO_PRIVACY_CASE_HMAC_KEY` no request can be stored. There is no separate intake flag.
    - Operators verify queue connectivity and target client authentication.
 
 2. **Phase 2: Synthetic Verification (Staging)**
@@ -79,8 +89,8 @@ Snapshots:   0 total
    - Verify downstream receipts from Camera, Fanmass, and Messmass.
    - Verify backup suppression replay via `scripts/privacy-restore-replay.ts`.
 
-3. **Phase 3: Public Enablement (Production)**
-   - Set `SSO_PRIVACY_INTAKE_ENABLED=true`.
+3. **Phase 3: Public Enablement (Production): done 2026-12-30**, on the owner's go-ahead (registers 880 and 881)
+   - The case keys, the scheduler secret and the service clients are set. Each request still waits for an administrator's approval.
    - Monitor case console at `/admin/privacy-erasure`.
    - Review first 10 requests with Data Protection Officer (DPO).
 
@@ -95,7 +105,7 @@ Snapshots:   0 total
 4. Once downstream connectivity is restored, click **Resume coordinator** to re-dispatch pending targets.
 
 ### Incident B: Emergency Rollback
-1. If coordinator or intake behaves erratically, set `SSO_PRIVACY_INTAKE_ENABLED=false`.
+1. To stop all deletion work, remove `CRON_SECRET` from the sso production settings and redeploy: open cases wait, nothing is lost. Never remove or replace the case keyring while a case is open: its subject could no longer be read.
 2. **DO NOT** delete `privacyErasureCases` or clear `privacyErasureTombstones`.
 3. Existing cases remain intact in the database and retain their legal deadlines.
 4. Once the issue is remediated, resume coordinator runs safely without duplicate target processing.
