@@ -113,6 +113,16 @@ describe('one-photo privacy coordinator', () => {
     expect(fakeDb.collection.read().coordinator.currentPhoto).toBeNull()
   })
 
+  it('goes on, and counts no Messmass deletion, when Messmass holds nothing for an unlinked event', async () => {
+    global.fetch
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { request_id: requestId, status: 'resolved', matches: [{ photo_id: photoId, submission_id: 'submission-1', event_ids: ['event-1'], partner_id: 'partner-1' }], complete: true, next_cursor: null } }), { status: 200, headers: { 'content-type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { photos: [{ photo_id: photoId, status: 'media_erased' }] } }), { status: 200, headers: { 'content-type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'not_found' }), { status: 200, headers: { 'content-type': 'application/json' } }))
+
+    expect(await processOneErasureStep()).toEqual({ status: 'photo_erased', photoCount: 1 })
+    expect(fakeDb.collection.read().coordinator.messmassDeletedCount).toBe(0)
+  })
+
   it('does not advance or drop the current photo when its replay tombstone cannot be saved', async () => {
     global.fetch
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: { request_id: requestId, status: 'resolved', matches: [{ photo_id: photoId, submission_id: 'submission-1', event_ids: ['event-1'], partner_id: 'partner-1' }], complete: true, next_cursor: null } }), { status: 200, headers: { 'content-type': 'application/json' } }))

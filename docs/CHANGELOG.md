@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.49.1] - 2026-12-30
+
+### Fixed
+
+- **A photo from an event Messmass does not have no longer stops an erasure case (#201).** Messmass 12.11.23 answers `not_found` when no Messmass event is linked and it holds no record of the photo; the coordinator goes on and does not count it as a Messmass deletion. Before, the case paused and resuming it could not help.
+
 ## [5.49.0] - 2026-12-30
 
 ### Changed
