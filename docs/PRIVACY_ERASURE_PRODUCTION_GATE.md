@@ -1,6 +1,6 @@
 # Privacy Erasure Production Gate and Operator Runbook
 
-**Document version:** 1.1.0  
+**Document version:** 1.2.0  
 **Effective date:** 2026-11-05  
 **Governing specification:** [GDPR Right to Erasure - Production Delivery (#141)](https://github.com/moldovancsaba/sso/issues/141)  
 **Canonical design system:** [Sovereign Squad GDS#81](https://github.com/sovereignsquad/general-design-system/issues/81)
@@ -23,7 +23,7 @@ No public intake or destructive processing may be enabled in production until ev
 | **Camera** (`camera`) | Primary capture photos, submissions, participant linkages, provider media cleanup | MongoDB (`submissions`, `events`), Vercel Blob, ImgBB, Cloudflare R2 | Scrubbed row counts, deletion receipt digests, zero remaining objects |
 | **Fanmass** (`fanmass`) | AI face embeddings, detection boxes, per-photo analytics | MongoDB (`photo_analyses`, `inference_results`, `vector_embeddings`) | Per-photo record removal receipt, `not_found` receipt |
 | **Messmass** (`messmass`) | Event attendance rollups, sponsor analytics, report projections | MongoDB (`reports`, `projections`, `event_aggregates`) | Photo tombstone recording, aggregate metric recalculation receipt |
-| **Camera Backup** (`camera_backup`) | Isolated cold storage, disaster recovery snapshots, R2 object mirrors | Cloudflare R2 backup bucket, Backblaze mirror | Cryptographic inventory digest, zero active object count receipt |
+| **Camera Backup** (`camera_backup`) | Automatic database backups and hand-made copies of photo records | Atlas backups of the Camera cluster, copied collections (`*backup*`) in it | Inventory digest and zero remaining copies, after the backup lifetime has passed |
 
 ---
 
@@ -74,6 +74,20 @@ approved 19:16, picture and record gone 19:19, `awaiting_backup_receipt` 19:20 (
 Messmass and SSO `not_found`, because none of them held it. A second made-up photo on the same event stayed, and all 2,040 other
 photos, 523 events and 220 partners were unchanged. **Not covered by this test:** a photo that Fanmass or Messmass really holds
 (Fanmass was rehearsed locally on 2026-12-30), Blob and ImgBB files, the confirmation e-mail, and a backup receipt.
+
+---
+
+## Where backup copies live (2026-12-31, #203)
+
+| Place | Lifetime | How a deleted photo leaves it |
+| :--- | :--- | :--- |
+| Automatic backups of the Camera database (Atlas) | 30 days (owner, 2026-12-30) | Expires; `SSO_PRIVACY_BACKUP_RETENTION_DAYS` holds the same number |
+| Hand-made copies in the Camera cluster (`*backup*` collections) | None by itself | The coordinator looks for the photo before it closes a case, and pauses with `backup_copy_found` |
+| Hand-made copies in the Messmass database and files on the owner's Mac | None by itself | **Not looked at by the coordinator.** Rule in the `preflight-data-safety` skill: a copy of photo records is removed within 30 days, with the owner's yes |
+| Automatic backups of the Messmass and SSO databases | Not recorded yet | Expires; not part of the `camera_backup` receipt |
+| Pictures (Blob, R2, ImgBB) | No separate image backup exists | The verified copies are deleted with the photo |
+
+The old hand-made copies from November and December 2026 were removed on 2026-12-31 with the owner's consent (register 883).
 
 ---
 

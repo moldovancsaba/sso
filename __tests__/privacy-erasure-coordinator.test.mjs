@@ -50,6 +50,7 @@ jest.unstable_mockModule('../lib/privacy/erasureCases.mjs', () => ({
   recordTargetReceipt: jest.fn(),
 }))
 jest.unstable_mockModule('../lib/privacy/erasureTombstones.mjs', () => ({
+  backupRetentionDays: () => 30,
   recordPrivacyErasureTombstone: recordTombstone,
 }))
 jest.unstable_mockModule('../lib/privacy/fanmassIntents.mjs', () => ({

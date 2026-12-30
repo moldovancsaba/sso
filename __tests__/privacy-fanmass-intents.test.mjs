@@ -37,6 +37,7 @@ const { default: summaryRoute } = await import('../pages/api/internal/privacy/co
 
 let photos
 let messmassFails
+let backup
 let clock
 let calls
 const later = (ms) => { clock = new Date(clock.getTime() + ms) }
@@ -76,6 +77,7 @@ beforeEach(async () => {
   } else db = new FakeDb()
   clock = new Date(Date.now() + 60_000)
   messmassFails = 0
+  backup = { photo_count: 1, remaining: 0 }
   calls = []
   Object.values(logger).forEach((fn) => fn.mockReset())
   validateAccessToken.mockReset()
@@ -88,6 +90,7 @@ beforeEach(async () => {
       return json({ request_id: body.request_id, status: 'resolved', matches: [photos[index]], complete: last, next_cursor: last ? null : String(index + 1) })
     }
     if (url.endsWith('/privacy/erase')) return json({ photos: [{ photo_id: body.photos[0].photo_id, status: 'media_erased' }] })
+    if (url.endsWith('/backup-inventory')) return json({ version: 1, request_id: body.request_id, collections: [], ...backup })
     if (url.startsWith('https://messmass')) {
       if (messmassFails-- > 0) return new Response('{}', { status: 503 })
       return json({ status: 'deleted' })
@@ -189,6 +192,66 @@ describe('Fanmass pull queue', () => {
     await expect(receipt(intentId, { status: 'failed' })).rejects.toMatchObject({ status: 409, code: 'intent_already_terminal' })
     await expect(receipt('0e5c7a31-166d-4125-9b17-34f5704c2f3a', { status: 'failed' })).rejects.toMatchObject({ status: 404 })
     await expect(receipt({ $ne: null }, { status: 'failed' })).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('backup step', () => {
+  const DAY = 86_400_000
+  async function waitingCase() {
+    const requestId = await approvedCase([PHOTO], ['event-1'])
+    await run()
+    const [intent] = await lease()
+    await receipt(intent.intentId, { status: 'complete', deletedCount: 1 })
+    expect((await step()).status).toBe('awaiting_backup_receipt')
+    return requestId
+  }
+
+  it('waits the whole backup lifetime, then closes the case with evidence', async () => {
+    const requestId = await waitingCase()
+    later(30 * DAY - 60_000)
+    expect(await step()).toEqual({ status: 'idle' })
+    later(60_000)
+    expect(await step()).toEqual({ status: 'completed' })
+    const done = await readCase(requestId)
+    expect(done.state).toBe('completed')
+    expect(done.targets.camera_backup).toMatchObject({ status: 'deleted', evidence: { provider: 'camera_atlas', remainingObjectCount: 0, deletedObjectCount: 1, verifiedAt: clock.toISOString() } })
+    expect(done.coordinator).toMatchObject({ status: 'completed', lastErrorCode: null })
+    expect(done.coordinator.leaseToken).toBeUndefined()
+    expect(await step()).toEqual({ status: 'idle' })
+  })
+
+  it('never closes a case while a hand-made copy holds the photo, and goes on after "Resume coordinator"', async () => {
+    const requestId = await waitingCase()
+    backup.remaining = 1
+    later(30 * DAY)
+    expect(await step()).toEqual({ status: 'needs_review', reason: 'backup_copy_found' })
+    expect((await readCase(requestId)).targets.camera_backup.status).toBe('pending')
+    expect((await summarizeCoordinator({ db, now: clock })).counts.needsReview).toBe(1)
+    backup.remaining = 0
+    await resumeErasureCoordinator({ requestId, reasonCode: 'technical_failure', actor: ADMIN })
+    expect(await step()).toEqual({ status: 'completed' })
+  })
+
+  it('stops when Camera does not know every deleted photo, and retries when Camera is down', async () => {
+    const requestId = await waitingCase()
+    later(30 * DAY)
+    const online = global.fetch
+    global.fetch = jest.fn(async () => { throw new Error('down') })
+    expect(await step()).toEqual({ status: 'retrying', reason: 'integration_unavailable' })
+    global.fetch = online
+    backup.photo_count = 0
+    later(16 * 60_000)
+    expect(await step()).toEqual({ status: 'needs_review', reason: 'camera_backup_inventory_incomplete' })
+    expect((await readCase(requestId)).state).toBe('deleting')
+  })
+
+  it('leaves the case to a person when no backup lifetime is configured, and does not call the wait slow', async () => {
+    await waitingCase()
+    later(29 * DAY)
+    expect((await summarizeCoordinator({ db, now: clock })).counts.deletingOver72h).toBe(0)
+    later(2 * DAY)
+    delete process.env.SSO_PRIVACY_BACKUP_RETENTION_DAYS
+    try { expect(await step()).toEqual({ status: 'idle' }) } finally { process.env.SSO_PRIVACY_BACKUP_RETENTION_DAYS = '30' }
   })
 })
 

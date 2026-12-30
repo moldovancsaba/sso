@@ -69,8 +69,13 @@ deleting ----------------------> retained_exception
   with `fanmass_review_required`; "Resume coordinator" offers those rows to Fanmass again.
 - The Fanmass target is `deleted` when any receipt reports `deletedCount` above 0, else `not_found`.
 - After all photo records and the SSO account target are terminal, the coordinator stops at
-  `awaiting_backup_receipt`. It does not claim backup deletion. Camera must provide the
-  separate evidence-backed backup receipt before SSO can issue a full completion record.
+  `awaiting_backup_receipt`. It does not claim backup deletion.
+- `SSO_PRIVACY_BACKUP_RETENTION_DAYS` after that moment the automatic database backups that could
+  hold the photo have expired. The coordinator then asks Camera
+  (`POST /api/internal/privacy/backup-inventory`) whether a hand-made copy still holds a photo of
+  the case. With none left it writes the `camera_backup` receipt with evidence and the case is
+  `completed`. A copy that is found pauses the case with `backup_copy_found`: delete the copy or the
+  photo in it, then "Resume coordinator". Without the setting, cases wait for a person.
 - An approved response-time extension is recorded once, with a controlled reason and a
   notice timestamp inside the original response period. It moves the response deadline to
   three calendar months after receipt.
@@ -246,10 +251,11 @@ blocked if any page or provider result is unknown.
 - Missing database access, key material, or target configuration fails closed. The worker
   records a safe error code and pauses for retry or operator review; no state is marked
   complete after an unverified or unacknowledged target.
-- A backup restore can resurrect erased data. Camera backup inventory, retention, restore
-  controls, and replay proof remain blocked on Camera #509; until that work is delivered,
-  the coordinator intentionally leaves `camera_backup` pending and this ledger cannot issue
-  a full completion certificate.
+- A backup restore can resurrect erased data: replay the tombstone feed before a restored
+  database takes traffic. The `camera_backup` receipt covers Camera's own cluster: its automatic
+  backups (by age) and the copied collections in it (by looking). It does not look at the backups
+  of the Messmass and SSO clusters or at files on a computer; see "Where backup copies live" in
+  the [production gate](./PRIVACY_ERASURE_PRODUCTION_GATE.md).
 - There is no TTL deletion on case or audit records. Their retention and pseudonymization
   period must be approved in the evidence/retention issue before production operation.
 

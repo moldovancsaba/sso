@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.50.0] - 2026-12-31
+
+### Added
+
+- **An erasure case now finishes by itself (#203).** `SSO_PRIVACY_BACKUP_RETENTION_DAYS` after the last deletion the coordinator asks Camera whether a hand-made backup copy still holds a photo of the case, writes the `camera_backup` receipt with evidence, and the case is `completed`. A copy that is found pauses the case (`backup_copy_found`). Before, every case waited at `awaiting_backup_receipt` until a person wrote the receipt.
+
+### Fixed
+
+- The daily summary no longer counts a case that only waits for the backups to expire as slow (`deletingOver72h`); every healthy case would have raised a warning from its third day on.
+
 ## [5.49.1] - 2026-12-30
 
 ### Fixed
