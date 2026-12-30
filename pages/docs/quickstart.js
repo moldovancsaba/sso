@@ -1,14 +1,12 @@
 import Link from 'next/link';
 import {
-  Anchor,
+  AccentPanel,
+  DocsPageShell,
+  GdsProse,
+  PublicShell,
   Stack,
-  Title,
-  Text,
-  Code,
-  List,
-  Box,
-} from '@mantine/core';
-import { AccentPanel, DocsPageShell, PublicShell } from '@sovereignsquad/gds-core/server'
+} from '@sovereignsquad/gds-core/server'
+import { DocsCodeBlock } from '@sovereignsquad/gds-core/client'
 import { createDocsVersionMeta, getDocsShellProps, getDocsSideRail } from '../../lib/docs-shell-config'
 
 export default function Quickstart() {
@@ -23,30 +21,31 @@ export default function Quickstart() {
       >
       <Stack gap="xl">
         <AccentPanel title="Recommended path" tone="amber" variant="soft-outline">
-          <Stack gap="sm">
-            <Text size="sm">
+          <GdsProse inheritColor size="sm">
+            <p>
               Use OAuth 2.0 Authorization Code flow. Do not treat the public password-login endpoint as a replacement for OAuth token issuance.
-            </Text>
-            <Text size="sm">
-              If you are implementing login screens, auth forms, or app UI around this flow, follow the shared <Anchor component={Link} href="https://github.com/sovereignsquad/general-design-system">General Design System</Anchor> as the authoritative cross-project design system.
-            </Text>
-          </Stack>
+            </p>
+            <p>
+              If you are implementing login screens, auth forms, or app UI around this flow, follow the shared <Link href="https://github.com/sovereignsquad/general-design-system">General Design System</Link> as the authoritative cross-project design system.
+            </p>
+          </GdsProse>
         </AccentPanel>
 
-        <Box>
-            <Title order={2} mb="sm">1. Register Your OAuth Client</Title>
-            <Text size="sm">Create an OAuth client in the SSO admin UI and store:</Text>
-            <Code block>
-              {`SSO_CLIENT_ID=your-client-id
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>1. Register Your OAuth Client</h2>
+              <p>Create an OAuth client in the SSO admin UI and store:</p>
+            </GdsProse>
+            <DocsCodeBlock code={`SSO_CLIENT_ID=your-client-id
 SSO_CLIENT_SECRET=your-client-secret
-SSO_REDIRECT_URI=https://yourapp.com/auth/callback`}
-            </Code>
-        </Box>
+SSO_REDIRECT_URI=https://yourapp.com/auth/callback`} />
+        </Stack>
 
-        <Box>
-            <Title order={2} mb="sm">2. Redirect to Authorization</Title>
-            <Code block>
-              {`GET /api/oauth/authorize
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>2. Redirect to Authorization</h2>
+            </GdsProse>
+            <DocsCodeBlock code={`GET /api/oauth/authorize
   ?client_id=YOUR_CLIENT_ID
   &redirect_uri=https://yourapp.com/auth/callback
   &response_type=code
@@ -54,21 +53,23 @@ SSO_REDIRECT_URI=https://yourapp.com/auth/callback`}
   &state=RANDOM_STATE
   &nonce=RANDOM_NONCE
   &code_challenge=PKCE_CHALLENGE
-  &code_challenge_method=S256`}
-            </Code>
-            <Text size="sm">Users can authenticate there with password, magic link, PIN, Google, or Facebook.</Text>
-            <Text size="sm">
-              On a first login the user also sees a consent screen. Allow returns <code>code</code> and{' '}
-              <code>state</code> to your registered <code>redirect_uri</code>; Deny returns{' '}
-              <code>error=access_denied</code> and <code>state</code>. The ID token always carries your{' '}
-              <code>nonce</code>.
-            </Text>
-        </Box>
+  &code_challenge_method=S256`} />
+            <GdsProse>
+              <p>Users can authenticate there with password, magic link, PIN, Google, or Facebook.</p>
+              <p>
+                On a first login the user also sees a consent screen. Allow returns <code>code</code> and{' '}
+                <code>state</code> to your registered <code>redirect_uri</code>; Deny returns{' '}
+                <code>error=access_denied</code> and <code>state</code>. The ID token always carries your{' '}
+                <code>nonce</code>.
+              </p>
+            </GdsProse>
+        </Stack>
 
-        <Box>
-            <Title order={2} mb="sm">3. Exchange the Code Server-Side</Title>
-            <Code block>
-              {`POST /api/oauth/token
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>3. Exchange the Code Server-Side</h2>
+            </GdsProse>
+            <DocsCodeBlock code={`POST /api/oauth/token
 Content-Type: application/json
 
 {
@@ -78,26 +79,29 @@ Content-Type: application/json
   "client_secret": "YOUR_CLIENT_SECRET",
   "redirect_uri": "https://yourapp.com/auth/callback",
   "code_verifier": "PKCE_VERIFIER"
-}`}
-            </Code>
-        </Box>
+}`} />
+        </Stack>
 
-        <Box>
-            <Title order={2} mb="sm">4. Use Tokens Correctly</Title>
-            <List spacing="xs">
-              <List.Item>Use <code>id_token</code> for identity claims.</List.Item>
-              <List.Item>Use <code>access_token</code> for SSO API authorization.</List.Item>
-              <List.Item>Refresh expired access tokens with <code>grant_type=refresh_token</code>.</List.Item>
-            </List>
-        </Box>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>4. Use Tokens Correctly</h2>
+              <ul>
+                <li>Use <code>id_token</code> for identity claims.</li>
+                <li>Use <code>access_token</code> for SSO API authorization.</li>
+                <li>Refresh expired access tokens with <code>grant_type=refresh_token</code>.</li>
+              </ul>
+            </GdsProse>
+        </Stack>
 
-        <Box>
-            <Title order={2} mb="sm">5. Check App Permission State</Title>
-            <Text size="sm">
-              Authentication alone is not enough for per-app access. Check or manage permission state with the
-              relevant permission endpoints.
-            </Text>
-        </Box>
+        <Stack gap="stack-gap">
+            <GdsProse>
+              <h2>5. Check App Permission State</h2>
+              <p>
+                Authentication alone is not enough for per-app access. Check or manage permission state with the
+                relevant permission endpoints.
+              </p>
+            </GdsProse>
+        </Stack>
       </Stack>
       </DocsPageShell>
     </PublicShell>

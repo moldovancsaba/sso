@@ -1,44 +1,31 @@
 import { useCallback, useEffect, useState } from 'react'
 import Head from 'next/head'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
 import {
-  ActionIcon,
-  Alert,
   Badge,
+  BodyText,
   Button,
-  Card,
+  CardTitle,
   Container,
-  Divider,
-  Grid,
+  DataToolbar,
   Group,
+  InlineAlert,
+  LabelText,
+  MetadataText,
   Modal,
-  NativeSelect,
-  Paper,
+  ProviderIdentityButtonGroup,
+  SectionPanel,
+  Select,
   SimpleGrid,
   Stack,
-  Text,
+  StateBlock,
+  StatusBadge,
   TextInput,
-  Title,
-} from '@mantine/core'
-import { IconAlertCircle, IconCircleCheck, IconLogout } from '@tabler/icons-react'
-import { DataToolbar, StateBlock } from '@sovereignsquad/gds-core/server'
+} from '@sovereignsquad/gds-core/server'
+import { useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
 import { ResponsiveDataView } from '@sovereignsquad/gds-admin/client'
-import { PageHeader } from '@sovereignsquad/gds-admin/server'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
-
-const adminNavItems = [
-  { href: '/admin/dashboard', label: 'Dashboard' },
-  { href: '/admin/users', label: 'Users' },
-  { href: '/admin/activity', label: 'Activity' },
-  { href: '/admin/oauth-clients', label: 'Clients' },
-]
-
-function loginMethodColor(method) {
-  if (method === 'facebook') return 'blue'
-  if (method === 'google') return 'red'
-  return 'brand'
-}
+import AdminPageHeader from '../../lib/AdminPageHeader.js'
 
 function loginMethodLabel(method) {
   if (method === 'password') return 'Email+Password'
@@ -51,7 +38,8 @@ function openUserDetails(user, setSelectedUser, setShowDetails) {
 }
 
 export default function AdminUsersPage() {
-  const router = useRouter()
+  const { confirm, confirmDestructive } = useGdsConfirm()
+  const { notifyActionComplete, notifyError } = useGdsToasts()
   const [admin, setAdmin] = useState(null)
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -69,13 +57,11 @@ export default function AdminUsersPage() {
   const [appPermissionsError, setAppPermissionsError] = useState('')
   const [appActionLoading, setAppActionLoading] = useState({})
   const [selectedRoles, setSelectedRoles] = useState({})
-  const [permissionSuccess, setPermissionSuccess] = useState('')
 
   const [linkingProvider, setLinkingProvider] = useState(null)
   const [linkFormData, setLinkFormData] = useState({ providerId: '', email: '', name: '', picture: '' })
   const [linkLoading, setLinkLoading] = useState(false)
   const [linkError, setLinkError] = useState('')
-  const [linkSuccess, setLinkSuccess] = useState('')
   const [unlinkLoading, setUnlinkLoading] = useState(false)
 
   const fetchUsers = useCallback(async () => {
@@ -131,11 +117,9 @@ export default function AdminUsersPage() {
       setAppPermissionsLoading(false)
       setAppActionLoading({})
       setSelectedRoles({})
-      setPermissionSuccess('')
       setLinkingProvider(null)
       setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
       setLinkError('')
-      setLinkSuccess('')
     }
   }, [showDetails, selectedUser?.id])
 
@@ -157,7 +141,6 @@ export default function AdminUsersPage() {
   const fetchAppPermissions = async (userId) => {
     setAppPermissionsLoading(true)
     setAppPermissionsError('')
-    setPermissionSuccess('')
 
     try {
       const data = await fetchAdminJson(`/api/admin/app-permissions/${userId}`)
@@ -180,7 +163,8 @@ export default function AdminUsersPage() {
   }
 
   const handleDisableUser = async (userId) => {
-    if (!confirm('Disable this user account? They will not be able to log in.')) return
+    const confirmed = await confirm({ title: 'Disable user account', message: 'They will not be able to log in.', confirmAction: 'confirm', danger: true })
+    if (!confirmed) return
     setActionLoading(true)
     try {
       const result = await fetchAdminJson(`/api/admin/public-users/${userId}`, {
@@ -229,12 +213,13 @@ export default function AdminUsersPage() {
   }
 
   const handleDeleteUser = async (userId, userEmail) => {
-    if (!confirm(`PERMANENTLY DELETE user ${userEmail}? This action cannot be undone and will remove all associated data.`)) return
-    const confirmation = prompt(`Type "${userEmail}" to confirm deletion:`)
-    if (confirmation !== userEmail) {
-      alert('Confirmation failed. User not deleted.')
-      return
-    }
+    const confirmed = await confirmDestructive({
+      title: 'Permanently delete user',
+      message: 'This cannot be undone and removes all associated data.',
+      targetName: userEmail,
+      requireTypedTarget: true,
+    })
+    if (!confirmed) return
 
     setActionLoading(true)
     try {
@@ -257,7 +242,6 @@ export default function AdminUsersPage() {
   const handleGrantAccess = async (userId, clientId, role) => {
     setAppActionLoading((prev) => ({ ...prev, [clientId]: true }))
     setAppPermissionsError('')
-    setPermissionSuccess('')
 
     try {
       await fetchAdminJson(`/api/admin/app-permissions/${userId}`, {
@@ -266,8 +250,7 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ clientId, role, status: 'approved' }),
       })
 
-      setPermissionSuccess(`Access granted as ${role}`)
-      setTimeout(() => setPermissionSuccess(''), 3000)
+      notifyActionComplete({ title: `Access granted as ${role}` })
       await fetchAppPermissions(userId)
     } catch (err) {
       if (!isAuthRedirectError(err)) {
@@ -280,13 +263,19 @@ export default function AdminUsersPage() {
   }
 
   const handleRevokeAccess = async (userId, clientId, appName) => {
-    if (!confirm(`Revoke user's access to ${appName}? They will no longer be able to log in to this application.`)) {
+    const confirmed = await confirm({
+      title: 'Revoke application access',
+      message: 'They will no longer be able to log in to this application.',
+      targetName: appName,
+      confirmAction: 'confirm',
+      danger: true,
+    })
+    if (!confirmed) {
       return
     }
 
     setAppActionLoading((prev) => ({ ...prev, [clientId]: true }))
     setAppPermissionsError('')
-    setPermissionSuccess('')
 
     try {
       await fetchAdminJson(`/api/admin/app-permissions/${userId}`, {
@@ -295,8 +284,7 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ clientId }),
       })
 
-      setPermissionSuccess('Access revoked successfully')
-      setTimeout(() => setPermissionSuccess(''), 3000)
+      notifyActionComplete({ title: 'Access revoked successfully' })
       await fetchAppPermissions(userId)
     } catch (err) {
       if (!isAuthRedirectError(err)) {
@@ -311,7 +299,6 @@ export default function AdminUsersPage() {
   const handleChangeRole = async (userId, clientId, newRole) => {
     setAppActionLoading((prev) => ({ ...prev, [clientId]: true }))
     setAppPermissionsError('')
-    setPermissionSuccess('')
 
     try {
       await fetchAdminJson(`/api/admin/app-permissions/${userId}`, {
@@ -320,8 +307,7 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ clientId, role: newRole }),
       })
 
-      setPermissionSuccess(`Role changed to ${newRole}`)
-      setTimeout(() => setPermissionSuccess(''), 3000)
+      notifyActionComplete({ title: `Role changed to ${newRole}` })
       await fetchAppPermissions(userId)
     } catch (err) {
       if (!isAuthRedirectError(err)) {
@@ -340,7 +326,6 @@ export default function AdminUsersPage() {
   const handleLinkProvider = async (userId, provider, formData) => {
     setLinkLoading(true)
     setLinkError('')
-    setLinkSuccess('')
 
     try {
       await fetchAdminJson(`/api/admin/public-users/${userId}/link`, {
@@ -349,11 +334,10 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ provider, providerData: formData }),
       })
 
-      setLinkSuccess(`${provider} linked successfully`)
+      notifyActionComplete({ title: `${provider} linked successfully` })
       setLinkingProvider(null)
       setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
       fetchUsers()
-      setTimeout(() => setLinkSuccess(''), 3000)
     } catch (err) {
       if (!isAuthRedirectError(err)) {
         setLinkError(err.message || 'Connection error')
@@ -365,7 +349,8 @@ export default function AdminUsersPage() {
 
   const handleAdminUnlinkProvider = async (userId, provider) => {
     const providerName = provider === 'password' ? 'Email+Password' : provider.charAt(0).toUpperCase() + provider.slice(1)
-    if (!confirm(`Unlink ${providerName} from this user's account?`)) return
+    const confirmed = await confirm({ title: `Unlink ${providerName}`, message: "The provider is removed from this user's account.", confirmAction: 'confirm', danger: true })
+    if (!confirmed) return
 
     setUnlinkLoading(true)
     try {
@@ -403,33 +388,17 @@ export default function AdminUsersPage() {
     return (
       <Container py="xl" size="xl">
         <Stack gap="lg">
-          <Paper p="lg">
-            <Stack gap="md">
-              <PageHeader
-                description="Loading the admin user list."
-                title="User Management"
-              />
-              <Group gap="sm" wrap="wrap">
-                {adminNavItems.map((item) => (
-                  <Button
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    variant={router.pathname === item.href ? 'filled' : 'default'}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </Group>
-            </Stack>
-          </Paper>
-          <Card>
+          <AdminPageHeader
+            description="Loading the admin user list."
+            title="User Management"
+          />
+          <SectionPanel>
             <StateBlock
               description="Loading the current admin user list."
               variant="loading"
               title="Loading users"
             />
-          </Card>
+          </SectionPanel>
         </Stack>
       </Container>
     )
@@ -443,119 +412,79 @@ export default function AdminUsersPage() {
 
       <Container py="xl" size="xl">
         <Stack gap="lg">
-          <Paper p="lg">
-            <Stack gap="md">
-              <PageHeader
-                description="Manage public users, linked login methods, and per-application access."
-                primaryAction={(
-                  <ActionIcon
-                    aria-label="Logout"
-                    color="gray"
-                    onClick={handleLogout}
-                    variant="default"
-                  >
-                    <IconLogout size={18} />
-                  </ActionIcon>
-                )}
-                secondaryActions={(
-                  <Group gap="sm" justify="flex-end" wrap="wrap">
-                    <Text c="dimmed" size="sm">
-                      {admin.email} ({admin.role})
-                    </Text>
-                  </Group>
-                )}
-                title="User Management"
-              />
-              <Group gap="sm" wrap="wrap">
-                {adminNavItems.map((item) => (
-                  <Button
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    variant={router.pathname === item.href ? 'filled' : 'default'}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </Group>
-            </Stack>
-          </Paper>
+          <AdminPageHeader
+            description="Manage public users, linked login methods, and per-application access."
+            title="User Management"
+            admin={admin}
+            onLogout={handleLogout}
+          />
 
         {message ? (
-          <Alert
-            aria-live="polite"
-            color={message.type === 'error' ? 'red' : 'green'}
-            icon={message.type === 'error' ? <IconAlertCircle size={18} /> : <IconCircleCheck size={18} />}
-            role={message.type === 'error' ? 'alert' : 'status'}
-          >
-            {message.text}
-          </Alert>
+          <InlineAlert severity={message.type === 'error' ? 'error' : 'success'} title={message.text} />
         ) : null}
 
-        <Card>
+        <SectionPanel
+          description="Search, filter, and sort the public user directory."
+          divided={false}
+          title="Directory Controls"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <Stack gap={4}>
-              <Title order={2}>Directory Controls</Title>
-              <Text c="dimmed" size="sm">
-                Search, filter, and sort the public user directory.
-              </Text>
-            </Stack>
             <DataToolbar />
-            <Grid>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <TextInput
-                label="Search"
-                onChange={(event) => setSearch(event.currentTarget.value)}
-                placeholder="Email, name, or ID..."
-                value={search}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <NativeSelect
-                data={[
-                  { label: 'All Users', value: 'all' },
-                  { label: 'Active Only', value: 'active' },
-                  { label: 'Disabled Only', value: 'disabled' },
-                ]}
-                label="Status Filter"
-                onChange={(event) => setFilter(event.currentTarget.value)}
-                value={filter}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <NativeSelect
-                data={[
-                  { label: 'Registration Date', value: 'createdAt' },
-                  { label: 'Email', value: 'email' },
-                  { label: 'Last Login', value: 'lastLoginAt' },
-                ]}
-                label="Sort By"
-                onChange={(event) => setSortBy(event.currentTarget.value)}
-                value={sortBy}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <NativeSelect
-                data={[
-                  { label: 'Newest First', value: 'desc' },
-                  { label: 'Oldest First', value: 'asc' },
-                ]}
-                label="Sort Order"
-                onChange={(event) => setSortOrder(event.currentTarget.value)}
-                value={sortOrder}
-              />
-            </Grid.Col>
-            </Grid>
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            <TextInput
+              label="Search"
+              onChange={(event) => setSearch(event.currentTarget.value)}
+              placeholder="Email, name, or ID..."
+              size="md"
+              value={search}
+            />
+            <Select
+              data={[
+                { label: 'All Users', value: 'all' },
+                { label: 'Active Only', value: 'active' },
+                { label: 'Disabled Only', value: 'disabled' },
+              ]}
+              label="Status Filter"
+              onChange={(value) => setFilter(value)}
+              size="md"
+              value={filter}
+              allowDeselect={false}
+            />
+            <Select
+              data={[
+                { label: 'Registration Date', value: 'createdAt' },
+                { label: 'Email', value: 'email' },
+                { label: 'Last Login', value: 'lastLoginAt' },
+              ]}
+              label="Sort By"
+              onChange={(value) => setSortBy(value)}
+              size="md"
+              value={sortBy}
+              allowDeselect={false}
+            />
+            <Select
+              data={[
+                { label: 'Newest First', value: 'desc' },
+                { label: 'Oldest First', value: 'asc' },
+              ]}
+              label="Sort Order"
+              onChange={(value) => setSortOrder(value)}
+              size="md"
+              value={sortOrder}
+              allowDeselect={false}
+            />
+            </SimpleGrid>
           </Stack>
-        </Card>
+        </SectionPanel>
 
-        <Card>
+        <SectionPanel
+          action={<Badge variant="light">{filteredUsers.length}</Badge>}
+          divided={false}
+          title="Users"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <Group justify="space-between">
-              <Title order={2}>Users</Title>
-              <Badge variant="light">{filteredUsers.length}</Badge>
-            </Group>
-
             <ResponsiveDataView
               columns={[
                 { key: 'email', label: 'Email' },
@@ -568,15 +497,15 @@ export default function AdminUsersPage() {
                   key: 'loginMethods',
                   label: 'Login Methods',
                   render: (user) => (
-                    <Group gap={4}>
+                    <Group gap="var(--gds-space-2xs)">
                       {user.loginMethods?.length ? user.loginMethods.map((method) => (
-                        <Badge key={method} color={loginMethodColor(method)}>
+                        <StatusBadge key={method} status="neutral">
                           {loginMethodLabel(method)}
-                        </Badge>
+                        </StatusBadge>
                       )) : (
-                        <Text c="dimmed" size="sm">
+                        <MetadataText component="p">
                           -
-                        </Text>
+                        </MetadataText>
                       )}
                     </Group>
                   ),
@@ -585,9 +514,11 @@ export default function AdminUsersPage() {
                   key: 'status',
                   label: 'Status',
                   render: (user) => (
-                    <Badge color={user.status === 'active' ? 'green' : 'red'} variant="light">
-                      {user.status || 'active'}
-                    </Badge>
+                    <Group miw="max-content">
+                      <StatusBadge status={(user.status || 'active') === 'active' ? 'success' : 'danger'}>
+                        {user.status || 'active'}
+                      </StatusBadge>
+                    </Group>
                   ),
                 },
                 {
@@ -606,7 +537,7 @@ export default function AdminUsersPage() {
                   render: (user) => (
                     <Button
                       onClick={() => openUserDetails(user, setSelectedUser, setShowDetails)}
-                      size="compact-sm"
+                      size="md"
                       variant="default"
                     >
                       Manage
@@ -620,38 +551,39 @@ export default function AdminUsersPage() {
               getRowKey={(user) => user.id}
               loading={loading}
               renderCard={(user) => (
-                <Paper key={user.id} p="md">
+                <SectionPanel key={user.id}>
                   <Stack gap="sm">
                     <Group justify="space-between" align="flex-start">
-                      <Stack gap={4}>
-                        <Text fw={600}>{user.email}</Text>
-                        <Text c="dimmed" size="sm">{user.name || 'No name set'}</Text>
+                      <Stack gap="var(--gds-space-2xs)">
+                        <LabelText component="p">{user.email}</LabelText>
+                        <MetadataText component="p">{user.name || 'No name set'}</MetadataText>
                       </Stack>
-                      <Badge color={user.status === 'active' ? 'green' : 'red'} variant="light">
+                      <StatusBadge status={(user.status || 'active') === 'active' ? 'success' : 'danger'}>
                         {user.status || 'active'}
-                      </Badge>
+                      </StatusBadge>
                     </Group>
-                    <Group gap={4} wrap="wrap">
+                    <Group gap="var(--gds-space-2xs)" wrap="wrap">
                       {user.loginMethods?.length ? user.loginMethods.map((method) => (
-                        <Badge key={method} color={loginMethodColor(method)}>
+                        <StatusBadge key={method} status="neutral">
                           {loginMethodLabel(method)}
-                        </Badge>
-                      )) : <Text c="dimmed" size="sm">No login methods</Text>}
+                        </StatusBadge>
+                      )) : <MetadataText component="p">No login methods</MetadataText>}
                     </Group>
-                    <Text c="dimmed" size="sm">Registered: {formatDate(user.createdAt)}</Text>
-                    <Text c="dimmed" size="sm">Last login: {formatDate(user.lastLoginAt)}</Text>
+                    <MetadataText component="p">Registered: {formatDate(user.createdAt)}</MetadataText>
+                    <MetadataText component="p">Last login: {formatDate(user.lastLoginAt)}</MetadataText>
                     <Button
                       onClick={() => openUserDetails(user, setSelectedUser, setShowDetails)}
+                      size="md"
                       variant="default"
                     >
                       Manage
                     </Button>
                   </Stack>
-                </Paper>
+                </SectionPanel>
               )}
             />
           </Stack>
-        </Card>
+        </SectionPanel>
 
         <Modal
           onClose={() => {
@@ -665,62 +597,55 @@ export default function AdminUsersPage() {
           {selectedUser ? (
             <Stack gap="lg">
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <Text size="sm"><strong>ID:</strong> {selectedUser.id}</Text>
-                <Text size="sm"><strong>Email:</strong> {selectedUser.email}</Text>
-                <Text size="sm"><strong>Name:</strong> {selectedUser.name || 'Not set'}</Text>
-                <Text size="sm"><strong>Status:</strong> {selectedUser.status || 'active'}</Text>
-                <Text size="sm"><strong>Email Verified:</strong> {selectedUser.emailVerified !== false ? 'Yes' : 'No'}</Text>
-                <Text size="sm"><strong>Created:</strong> {formatDate(selectedUser.createdAt)}</Text>
-                <Text size="sm"><strong>Last Login:</strong> {formatDate(selectedUser.lastLoginAt)}</Text>
-                <Text size="sm"><strong>Login Count:</strong> {selectedUser.loginCount || 0}</Text>
+                <BodyText><strong>ID:</strong> {selectedUser.id}</BodyText>
+                <BodyText><strong>Email:</strong> {selectedUser.email}</BodyText>
+                <BodyText><strong>Name:</strong> {selectedUser.name || 'Not set'}</BodyText>
+                <BodyText><strong>Status:</strong> {selectedUser.status || 'active'}</BodyText>
+                <BodyText><strong>Email Verified:</strong> {selectedUser.emailVerified !== false ? 'Yes' : 'No'}</BodyText>
+                <BodyText><strong>Created:</strong> {formatDate(selectedUser.createdAt)}</BodyText>
+                <BodyText><strong>Last Login:</strong> {formatDate(selectedUser.lastLoginAt)}</BodyText>
+                <BodyText><strong>Login Count:</strong> {selectedUser.loginCount || 0}</BodyText>
               </SimpleGrid>
 
-              <Divider label="Login Methods" labelPosition="left" />
+              <CardTitle order={3}>Login Methods</CardTitle>
               <Group gap="sm" wrap="wrap">
                 {selectedUser.loginMethods?.length ? selectedUser.loginMethods.map((method) => {
                   const disableUnlink = (selectedUser.loginMethods?.length || 0) <= 1
                   return (
-                    <Card key={method} padding="md" style={{ minWidth: 220 }}>
+                    <SectionPanel key={method}>
                       <Group justify="space-between" align="flex-start">
-                        <Stack gap={4}>
-                          <Text fw={600} size="sm">{loginMethodLabel(method)}</Text>
-                          <Badge color={loginMethodColor(method)}>Linked</Badge>
+                        <Stack gap="var(--gds-space-2xs)">
+                          <LabelText component="p">{loginMethodLabel(method)}</LabelText>
+                          <StatusBadge status="success">Linked</StatusBadge>
                         </Stack>
                         <Button
                           color="red"
                           disabled={unlinkLoading || disableUnlink}
                           onClick={() => handleAdminUnlinkProvider(selectedUser.id, method)}
-                          size="compact-sm"
+                          size="md"
                           variant="light"
                         >
                           Unlink
                         </Button>
                       </Group>
-                    </Card>
+                    </SectionPanel>
                   )
-                }) : <Text c="dimmed" size="sm">No login methods available.</Text>}
+                }) : <MetadataText component="p">No login methods available.</MetadataText>}
               </Group>
 
-              <Divider label="Application Access" labelPosition="left" />
-              <Alert color="blue">
-                You are acting as an SSO administrator. Assigned roles here apply within the selected application, not within the SSO system itself.
-              </Alert>
-
-              {permissionSuccess ? (
-                <Alert color="green" icon={<IconCircleCheck size={18} />}>
-                  {permissionSuccess}
-                </Alert>
-              ) : null}
+              <CardTitle order={3}>Application Access</CardTitle>
+              <InlineAlert severity="info" title="You are acting as an SSO administrator. Assigned roles here apply within the selected application, not within the SSO system itself." />
 
               {appPermissionsError ? (
-                <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                  <Group justify="space-between">
-                    <span>{appPermissionsError}</span>
-                    <Button onClick={() => fetchAppPermissions(selectedUser.id)} size="compact-sm" variant="default">
+                <InlineAlert
+                  action={(
+                    <Button onClick={() => fetchAppPermissions(selectedUser.id)} size="md" variant="default">
                       Retry
                     </Button>
-                  </Group>
-                </Alert>
+                  )}
+                  severity="error"
+                  title={appPermissionsError}
+                />
               ) : null}
 
               {appPermissionsLoading ? (
@@ -744,27 +669,29 @@ export default function AdminUsersPage() {
                     const currentRole = selectedRoles[app.clientId] || 'user'
 
                     return (
-                      <Paper key={app.clientId} p="md">
+                      <SectionPanel key={app.clientId}>
                         <Stack gap="sm">
                           <div>
-                            <Text fw={600}>{app.name}</Text>
+                            <LabelText component="p">{app.name}</LabelText>
                             {app.description ? (
-                              <Text c="dimmed" size="sm">{app.description}</Text>
+                              <MetadataText component="p">{app.description}</MetadataText>
                             ) : null}
                           </div>
                           <Group gap="xs">
-                            <Badge color={isApproved ? 'green' : isPending ? 'yellow' : 'gray'} variant="light">
+                            <StatusBadge status={isApproved ? 'success' : isPending ? 'warning' : 'neutral'}>
                               {app.status}
-                            </Badge>
+                            </StatusBadge>
                             <Badge variant="outline">Role: {app.role}</Badge>
                           </Group>
-                          <NativeSelect
+                          <Select
                             data={[
                               { label: 'User', value: 'user' },
                               { label: 'Admin', value: 'admin' },
                             ]}
-                            onChange={(event) => handleRoleSelectChange(app.clientId, event.currentTarget.value)}
+                            onChange={(value) => handleRoleSelectChange(app.clientId, value)}
+                            size="md"
                             value={isApproved ? app.role : currentRole}
+                            allowDeselect={false}
                           />
 
                           {!isApproved ? (
@@ -772,6 +699,7 @@ export default function AdminUsersPage() {
                               disabled={isLoading || appPermissionsLoading}
                               onClick={() => handleGrantAccess(selectedUser.id, app.clientId, currentRole)}
                               loading={isLoading}
+                              size="md"
                             >
                               {isPending ? 'Approve' : 'Grant Access'}
                             </Button>
@@ -781,6 +709,7 @@ export default function AdminUsersPage() {
                                 disabled={isLoading || appPermissionsLoading}
                                 onClick={() => handleChangeRole(selectedUser.id, app.clientId, selectedRoles[app.clientId] || app.role)}
                                 loading={isLoading}
+                                size="md"
                                 variant="default"
                               >
                                 Update Role
@@ -790,112 +719,104 @@ export default function AdminUsersPage() {
                                 disabled={isLoading || appPermissionsLoading}
                                 onClick={() => handleRevokeAccess(selectedUser.id, app.clientId, app.name)}
                                 loading={isLoading}
+                                size="md"
                               >
                                 Revoke
                               </Button>
                             </Group>
                           )}
                         </Stack>
-                      </Paper>
+                      </SectionPanel>
                     )
                   })}
                 </SimpleGrid>
               )}
 
-              <Divider label="Link Social Provider" labelPosition="left" />
+              <CardTitle order={3}>Link Social Provider</CardTitle>
               {!linkingProvider ? (
-                <Group>
-                  {!selectedUser.loginMethods?.includes('facebook') ? (
-                    <Button color="blue" onClick={() => {
-                      setLinkingProvider('facebook')
-                      setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
-                      setLinkError('')
-                      setLinkSuccess('')
-                    }} variant="light">
-                      Link Facebook
-                    </Button>
-                  ) : null}
-                  {!selectedUser.loginMethods?.includes('google') ? (
-                    <Button color="red" onClick={() => {
-                      setLinkingProvider('google')
-                      setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
-                      setLinkError('')
-                      setLinkSuccess('')
-                    }} variant="light">
-                      Link Google
-                    </Button>
-                  ) : null}
+                <Stack gap="xs">
+                  <ProviderIdentityButtonGroup
+                    layout="grid"
+                    providers={['facebook', 'google']
+                      .filter((provider) => !selectedUser.loginMethods?.includes(provider))
+                      .map((provider) => ({
+                        provider,
+                        label: `Link ${provider === 'facebook' ? 'Facebook' : 'Google'}`,
+                        onClick: () => {
+                          setLinkingProvider(provider)
+                          setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
+                          setLinkError('')
+                        },
+                      }))}
+                  />
                   {selectedUser.loginMethods?.includes('facebook') && selectedUser.loginMethods?.includes('google') ? (
-                    <Text c="dimmed" size="sm">All social providers are already linked.</Text>
+                    <MetadataText component="p">All social providers are already linked.</MetadataText>
                   ) : null}
-                </Group>
+                </Stack>
               ) : (
-                <Paper p="md">
+                <SectionPanel>
                   <Stack gap="sm">
                     <Group justify="space-between">
-                      <Text fw={600}>Link {linkingProvider === 'facebook' ? 'Facebook' : 'Google'} Account</Text>
+                      <LabelText component="p">Link {linkingProvider === 'facebook' ? 'Facebook' : 'Google'} Account</LabelText>
                       <Button onClick={() => {
                         setLinkingProvider(null)
                         setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
                         setLinkError('')
-                        setLinkSuccess('')
-                      }} size="compact-sm" variant="default">
+                      }} size="md" variant="default">
                         Cancel
                       </Button>
                     </Group>
                     <TextInput
                       label={`${linkingProvider === 'facebook' ? 'Facebook' : 'Google'} ID`}
                       onChange={(event) => setLinkFormData({ ...linkFormData, providerId: event.currentTarget.value })}
+                      size="md"
                       value={linkFormData.providerId}
                     />
                     <TextInput
                       label="Email"
                       onChange={(event) => setLinkFormData({ ...linkFormData, email: event.currentTarget.value })}
+                      size="md"
                       value={linkFormData.email}
                     />
                     <TextInput
                       label="Name"
                       onChange={(event) => setLinkFormData({ ...linkFormData, name: event.currentTarget.value })}
+                      size="md"
                       value={linkFormData.name}
                     />
                     <TextInput
                       label="Picture URL"
                       onChange={(event) => setLinkFormData({ ...linkFormData, picture: event.currentTarget.value })}
+                      size="md"
                       value={linkFormData.picture}
                     />
                     <Button
                       disabled={linkLoading || !linkFormData.providerId || !linkFormData.email || !linkFormData.name}
                       onClick={() => handleLinkProvider(selectedUser.id, linkingProvider, linkFormData)}
                       loading={linkLoading}
+                      size="md"
                     >
                       Link {linkingProvider === 'facebook' ? 'Facebook' : 'Google'} Account
                     </Button>
-                    {linkSuccess ? (
-                      <Alert color="green" icon={<IconCircleCheck size={18} />}>
-                        {linkSuccess}
-                      </Alert>
-                    ) : null}
                     {linkError ? (
-                      <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                        {linkError}
-                      </Alert>
+                      <InlineAlert severity="error" title={linkError} />
                     ) : null}
                   </Stack>
-                </Paper>
+                </SectionPanel>
               )}
 
-              <Divider label="Account Actions" labelPosition="left" />
+              <CardTitle order={3}>Account Actions</CardTitle>
               <Group>
                 {selectedUser.status !== 'disabled' ? (
-                  <Button color="yellow" loading={actionLoading} onClick={() => handleDisableUser(selectedUser.id)} variant="light">
+                  <Button color="yellow" loading={actionLoading} onClick={() => handleDisableUser(selectedUser.id)} variant="light" size="md">
                     Disable Account
                   </Button>
                 ) : (
-                  <Button color="green" loading={actionLoading} onClick={() => handleEnableUser(selectedUser.id)} variant="light">
+                  <Button color="green" loading={actionLoading} onClick={() => handleEnableUser(selectedUser.id)} variant="light" size="md">
                     Enable Account
                   </Button>
                 )}
-                <Button color="red" loading={actionLoading} onClick={() => handleDeleteUser(selectedUser.id, selectedUser.email)}>
+                <Button color="red" loading={actionLoading} onClick={() => handleDeleteUser(selectedUser.id, selectedUser.email)} size="md">
                   Delete User Permanently
                 </Button>
               </Group>

@@ -1,11 +1,10 @@
-import '@mantine/core/styles.css';
-import '@mantine/notifications/styles.css';
+import '@sovereignsquad/gds-theme/styles.css';
 import { useState, useEffect, useCallback } from 'react';
 import NextApp from 'next/app';
-import { notifications } from '@mantine/notifications';
-import { GdsProvider } from '@sovereignsquad/gds-theme/client';
+import { GdsProvider, dismissAllGdsNotifications, showGdsNotification } from '@sovereignsquad/gds-theme/client';
+import { GdsConfirmProvider, GdsToastProvider } from '@sovereignsquad/gds-core/client'
 import { useRouter } from 'next/router';
-import { mantineTheme } from '../lib/theme/mantineTheme';
+import { SSO_COLOR_SCHEME, mantineTheme } from '../lib/theme/mantineTheme';
 
 export default function App({ Component, pageProps }) {
   const router = useRouter();
@@ -33,11 +32,11 @@ export default function App({ Component, pageProps }) {
         if (data.status === 'expired' && !notificationShown) {
           setSessionStatus('expired');
           setNotificationShown(true);
-          notifications.clean();
-          notifications.show({
+          dismissAllGdsNotifications();
+          showGdsNotification({
             title: 'Session expired',
             message: 'Please sign in again.',
-            color: 'red',
+            tone: 'error',
             autoClose: 2500,
           });
           window.setTimeout(() => {
@@ -65,11 +64,11 @@ export default function App({ Component, pageProps }) {
   const handleFormSubmit = useCallback(async (event) => {
     if (sessionStatus === 'expired') {
       event.preventDefault();
-      notifications.clean();
-      notifications.show({
+      dismissAllGdsNotifications();
+      showGdsNotification({
         title: 'Session expired',
         message: 'Please sign in again before continuing.',
-        color: 'red',
+        tone: 'error',
         autoClose: 2500,
       });
       router.push('/');
@@ -111,12 +110,16 @@ export default function App({ Component, pageProps }) {
 
   return (
     <GdsProvider
-      defaultColorScheme="light"
+      forceColorScheme={SSO_COLOR_SCHEME}
       locale="en"
       messages={{}}
       theme={mantineTheme}
     >
-      <Component {...pageProps} />
+      <GdsToastProvider>
+        <GdsConfirmProvider>
+          <Component {...pageProps} />
+        </GdsConfirmProvider>
+      </GdsToastProvider>
     </GdsProvider>
   );
 }

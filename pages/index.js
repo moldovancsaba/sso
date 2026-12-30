@@ -3,39 +3,26 @@ import Link from 'next/link'
 import RedirectNotice from '../lib/RedirectNotice.js'
 import { LOGOUT_REDIRECT_NOTICE_TEXT } from '../lib/clientRedirect.js'
 import {
+  AccentPanel,
   Anchor,
   Badge,
+  BodyText,
   Box,
   Button,
-  Code,
-  Group,
-  Stack,
-  Text,
-} from '@mantine/core'
-import {
-  AccentPanel,
   ConsumerDashboardGrid,
   ConsumerSection,
   CtaButtonGroup,
   EditorialCard,
   EditorialHero,
   FeatureBand,
+  GdsIcon,
+  Group,
+  MetadataText,
   PublicBrandFooter,
   PublicShell,
+  Stack,
 } from '@sovereignsquad/gds-core/server'
-import {
-  IconApps,
-  IconArrowRight,
-  IconBook,
-  IconBuilding,
-  IconKey,
-  IconLock,
-  IconLogin2,
-  IconShieldCheck,
-  IconUser,
-  IconUserPlus,
-  IconWorld,
-} from '@tabler/icons-react'
+import { DocsCodeBlock } from '@sovereignsquad/gds-core/client'
 
 const publicNavItems = [
   { id: 'home', label: 'Home', href: '/' },
@@ -64,7 +51,7 @@ const capabilityCards = [
     title: 'Admin and approval controls',
   },
   {
-    badge: <Badge leftSection={<IconBuilding size={12} />} size="sm" variant="light">Enterprise readiness</Badge>,
+    badge: <Badge leftSection={<GdsIcon name="Building" size="xs" />} size="sm" variant="light">Enterprise readiness</Badge>,
     description: 'The service is structured to support shared identity boundaries, organization-level controls, and future federation-oriented operational models.',
     meta: 'Organization data models, audited operations, and controlled extension points for enterprise use.',
     title: 'Scalable identity foundation',
@@ -112,21 +99,21 @@ export default function Home() {
     ? [
         {
           description: `Signed in as ${publicUser.email}. Your hosted SSO session is active and ready for account management.`,
-          icon: <IconUser size={20} />,
+          icon: <GdsIcon name="Profile" size="action" />,
           id: 'user-access',
           meta: hasAdminAccess ? 'Admin dashboard access is available on this session.' : 'Standard account access is available on this session.',
           title: 'User access',
         },
         {
           description: 'Integrate centralized authentication into your application with the documented OAuth, session, and permission APIs.',
-          icon: <IconApps size={20} />,
+          icon: <GdsIcon name="Grid" size="action" />,
           id: 'api-integration',
           meta: 'OAuth / OIDC, public sessions, and client permission contracts are documented.',
           title: 'API integration',
         },
         {
           description: 'Public users, operators, and connected apps all use the same audited identity and authorization backbone.',
-          icon: <IconShieldCheck size={20} />,
+          icon: <GdsIcon name="Verify" size="action" />,
           id: 'operational-controls',
           meta: 'Approval flows, passwordless entry, PIN verification, and admin guardrails are all in the same service.',
           title: 'Operational controls',
@@ -135,21 +122,21 @@ export default function Home() {
     : [
         {
           description: 'Hosted sign-in supports password, magic link, social login, and PIN verification from one shared identity surface.',
-          icon: <IconUser size={20} />,
+          icon: <GdsIcon name="Profile" size="action" />,
           id: 'user-access',
           meta: 'Email + password, magic link, Google, Facebook, and PIN-gated completion are supported.',
           title: 'User access',
         },
         {
           description: 'Integrate centralized authentication into your application with the documented OAuth, session, and permission APIs.',
-          icon: <IconApps size={20} />,
+          icon: <GdsIcon name="Grid" size="action" />,
           id: 'api-integration',
           meta: 'OAuth / OIDC, public sessions, and client permission contracts are documented.',
           title: 'API integration',
         },
         {
           description: 'Public users, operators, and connected apps all use the same audited identity and authorization backbone.',
-          icon: <IconShieldCheck size={20} />,
+          icon: <GdsIcon name="Verify" size="action" />,
           id: 'operational-controls',
           meta: 'Approval flows, passwordless entry, PIN verification, and admin guardrails are all in the same service.',
           title: 'Operational controls',
@@ -160,11 +147,11 @@ export default function Home() {
     <PublicShell
       actions={
         <Group gap="md">
-          <Button component={Link} href="/docs" leftSection={<IconBook size={16} />} size="compact-md" variant="subtle">
+          <Button component={Link} href="/docs" leftSection={<GdsIcon name="Course" size="sm" />} size="md" variant="subtle">
             Docs
           </Button>
           {!publicUser ? (
-            <Button component={Link} href="/login" leftSection={<IconLogin2 size={16} />} size="compact-md">
+            <Button component={Link} href="/login" leftSection={<GdsIcon name="Login" size="sm" />} size="md">
               Sign In
             </Button>
           ) : null}
@@ -174,7 +161,7 @@ export default function Home() {
       brand={
         <Link href="/">
           <Box component="span" display="inline-flex">
-            <Box alt="DoneIsBetter SSO" component="img" h={28} src="/logo.svg" w={132} />
+            <Box alt="DoneIsBetter SSO" component="img" h="var(--gds-icon-size-2xl)" src="/logo.svg" w="var(--gds-layout-logo-width)" />
           </Box>
         </Link>
       }
@@ -183,12 +170,12 @@ export default function Home() {
           actions={
             <CtaButtonGroup
               primary={
-                <Button component={Link} href="/docs/quickstart" leftSection={<IconArrowRight size={16} />}>
+                <Button component={Link} href="/docs/quickstart" leftSection={<GdsIcon name="ChevronRight" size="sm" />} size="md">
                   Quick Start
                 </Button>
               }
               secondary={
-                <Button component={Link} href="/docs/api" leftSection={<IconBook size={16} />} variant="default">
+                <Button component={Link} href="/docs/api" leftSection={<GdsIcon name="Course" size="sm" />} variant="default" size="md">
                   API Reference
                 </Button>
               }
@@ -197,16 +184,16 @@ export default function Home() {
           brandTitle="DoneIsBetter"
           compact
           description="Universal SSO service for shared identity, OAuth, and centralized account access."
-          legal={<Text c="dimmed" size="xs">© 2025 DoneIsBetter. All rights reserved.</Text>}
+          legal={<MetadataText component="p">© 2025 DoneIsBetter. All rights reserved.</MetadataText>}
           secondary={
             <Group gap="md">
-              <Anchor component={Link} href="/privacy" size="xs">
+              <Anchor component={Link} href="/privacy">
                 Privacy Policy
               </Anchor>
-              <Anchor component={Link} href="/terms" size="xs">
+              <Anchor component={Link} href="/terms">
                 Terms of Service
               </Anchor>
-              <Anchor component={Link} href="/data-deletion" size="xs">
+              <Anchor component={Link} href="/data-deletion">
                 Data Deletion
               </Anchor>
             </Group>
@@ -217,7 +204,7 @@ export default function Home() {
       maxContentWidth="lg"
       navItems={publicNavItems}
     >
-      <Stack gap="3rem" py="xl">
+      <Stack gap="2xl" py="xl">
         <RedirectNotice text={LOGOUT_REDIRECT_NOTICE_TEXT} />
         <EditorialHero
           actions={heroActions}
@@ -229,14 +216,14 @@ export default function Home() {
           }
           eyebrow="Unified identity"
           media={
-            <Code block>{`const sso = new SSOClient('https://sso.doneisbetter.com')
-const session = await sso.validateSession()`}</Code>
+            <DocsCodeBlock code={`const sso = new SSOClient('https://sso.doneisbetter.com')
+const session = await sso.validateSession()`} />
           }
           mediaFade="background-match"
           meta={[
-            { icon: <IconKey size={16} />, id: 'hosted-auth', label: 'Hosted auth' },
-            { icon: <IconLock size={16} />, id: 'oauth-oidc', label: 'OAuth / OIDC' },
-            { icon: <IconShieldCheck size={16} />, id: 'shared-sessions', label: 'Shared sessions' },
+            { icon: <GdsIcon name="Key" size="sm" />, id: 'hosted-auth', label: 'Hosted auth' },
+            { icon: <GdsIcon name="Lock" size="sm" />, id: 'oauth-oidc', label: 'OAuth / OIDC' },
+            { icon: <GdsIcon name="Verify" size="sm" />, id: 'shared-sessions', label: 'Shared sessions' },
           ]}
           title="Identity for people, operators, and connected applications."
         />
@@ -249,12 +236,12 @@ const session = await sso.validateSession()`}</Code>
 
         <AccentPanel title="What the service does" tone="blue" variant="soft-outline">
           <Stack gap="sm">
-            <Text size="sm">
+            <BodyText>
               DoneIsBetter SSO gives your products one trusted identity layer for sign-in, session management, access control, and OAuth-based application access.
-            </Text>
-            <Text c="dimmed" size="sm">
+            </BodyText>
+            <MetadataText component="p">
               The same runtime governs public-user authentication, internal operator controls, approval workflows, account recovery, and per-application authorization state.
-            </Text>
+            </MetadataText>
           </Stack>
         </AccentPanel>
 
@@ -268,7 +255,7 @@ const session = await sso.validateSession()`}</Code>
                 key={item.title}
                 badge={item.badge}
                 description={item.description}
-                media={<IconWorld size={28} />}
+                media={<GdsIcon name="Globe" size="2xl" />}
                 meta={item.meta}
                 title={item.title}
                 tone={item.title === 'Scalable identity foundation' ? 'cool' : 'default'}

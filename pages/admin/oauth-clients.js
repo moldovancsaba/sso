@@ -1,43 +1,34 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
 import {
   ActionIcon,
-  Alert,
   Badge,
+  BodyText,
   Button,
-  Card,
+  CardTitle,
   Checkbox,
-  Code,
   Container,
-  CopyButton,
+  GdsIcon,
   Group,
+  InlineAlert,
+  LabelText,
+  MetadataText,
   Modal,
-  Paper,
+  SectionPanel,
   Stack,
-  Text,
-  TextInput,
-  Textarea,
-  Title,
-} from '@mantine/core'
+  StatusBadge,
+} from '@sovereignsquad/gds-core/server'
+import { DocsCodeBlock, useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
 import {
-  IconAlertCircle,
-  IconCircleCheck,
-  IconCopy,
-  IconLogout,
-  IconPlus,
-} from '@tabler/icons-react'
-import { ResponsiveDataView } from '@sovereignsquad/gds-admin/client'
-import { PageHeader } from '@sovereignsquad/gds-admin/server'
+  AdminCrudForm,
+  AdminFormSection,
+  AdminTextInput,
+  AdminTextarea,
+  ResponsiveDataView,
+} from '@sovereignsquad/gds-admin/client'
 import { isMachineOnly } from '../../lib/oauth/grantTypes.mjs'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
-
-const adminNavItems = [
-  { href: '/admin/dashboard', label: 'Dashboard' },
-  { href: '/admin/users', label: 'Users' },
-  { href: '/admin/activity', label: 'Activity' },
-  { href: '/admin/oauth-clients', label: 'Clients' },
-]
+import AdminPageHeader from '../../lib/AdminPageHeader.js'
 
 function initialClientForm() {
   return {
@@ -76,86 +67,110 @@ function ClientActions({ admin, client, onDelete, onEdit, onRegenerateSecret, on
 
   return (
     <Group gap="xs" wrap="wrap">
-      <Button onClick={() => onEdit(client)} size="compact-sm" variant="default">
+      <Button onClick={() => onEdit(client)} size="md" variant="default">
         Edit
       </Button>
-      <Button onClick={() => onRegenerateSecret(client.client_id, client.name)} size="compact-sm" variant="default">
+      <Button onClick={() => onRegenerateSecret(client.client_id, client.name)} size="md" variant="default">
         Regenerate Secret
       </Button>
-      <Button onClick={() => onToggleStatus(client.client_id, client.status)} size="compact-sm" variant="default">
+      <Button onClick={() => onToggleStatus(client.client_id, client.status)} size="md" variant="default">
         {client.status === 'active' ? 'Suspend' : 'Activate'}
       </Button>
-      <Button color="red" onClick={() => onDelete(client.client_id, client.name)} size="compact-sm">
+      <Button color="red" onClick={() => onDelete(client.client_id, client.name)} size="md">
         Delete
       </Button>
     </Group>
   )
 }
 
-function ClientForm({ formData, loading, onChange, onSubmit, submitLabel, onCancel, creating = false }) {
+function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAction, onCancel, creating = false, title }) {
+  const publicClient = formData.token_endpoint_auth_method === 'none'
   return (
-    <Stack component="form" gap="md" onSubmit={onSubmit}>
-      <TextInput
+    <AdminCrudForm
+      actions={{
+        submitting: loading,
+        submitAction: { action: submitAction, size: 'md' },
+        cancelAction: onCancel ? { action: 'cancel', onClick: onCancel, size: 'md' } : undefined,
+      }}
+      ariaLabel={ariaLabel}
+      onSubmit={onSubmit}
+      title={title}
+    >
+      <AdminTextInput
         label="Client Name"
-        onChange={(event) => onChange('name', event.currentTarget.value)}
+        name="name"
+        onChange={(value) => onChange('name', value)}
         placeholder="e.g., Narimato"
         required
+        size="md"
         value={formData.name}
       />
 
-      <TextInput
+      <AdminTextInput
         label="Description"
-        onChange={(event) => onChange('description', event.currentTarget.value)}
+        name="description"
+        onChange={(value) => onChange('description', value)}
         placeholder="Brief description of the application"
+        size="md"
         value={formData.description}
       />
 
-      <Textarea
+      <AdminTextarea
         autosize
         label="Redirect URIs"
         minRows={4}
-        onChange={(event) => onChange('redirect_uris', event.currentTarget.value)}
+        name="redirect_uris"
+        onChange={(value) => onChange('redirect_uris', value)}
         placeholder={'https://example.com/auth/callback\nhttps://example.com/api/oauth/callback'}
         required={!isMachineOnly(formData.grant_types)}
+        size="md"
         value={formData.redirect_uris}
       />
 
-      <TextInput
+      <AdminTextInput
         label="Allowed Scopes"
-        onChange={(event) => onChange('allowed_scopes', event.currentTarget.value)}
+        name="allowed_scopes"
+        onChange={(value) => onChange('allowed_scopes', value)}
         placeholder="openid profile email read:cards write:cards"
+        size="md"
         value={formData.allowed_scopes}
       />
 
-      <TextInput
+      <AdminTextInput
         label="Homepage URL"
-        onChange={(event) => onChange('homepage_uri', event.currentTarget.value)}
+        name="homepage_uri"
+        onChange={(value) => onChange('homepage_uri', value)}
         placeholder="https://example.com"
+        size="md"
         type="url"
         value={formData.homepage_uri}
       />
 
-      <TextInput
+      <AdminTextInput
         label="Logo URL"
-        onChange={(event) => onChange('logo_uri', event.currentTarget.value)}
+        name="logo_uri"
+        onChange={(value) => onChange('logo_uri', value)}
         placeholder="https://example.com/logo.png"
+        size="md"
         type="url"
         value={formData.logo_uri}
       />
 
       {creating && (
         <Checkbox
-          label="Public native or browser client"
+          checked={publicClient}
           description="Use authorization code with PKCE. The app does not store a client secret."
-          checked={formData.token_endpoint_auth_method === 'none'}
+          label="Public native or browser client"
+          name="public_client"
           onChange={(event) => onChange('token_endpoint_auth_method', event.currentTarget.checked ? 'none' : 'client_secret_post')}
         />
       )}
       <Checkbox
-        disabled={formData.token_endpoint_auth_method === 'none'}
         checked={formData.require_pkce}
         description="Enable this for public clients such as SPAs or mobile apps."
+        disabled={publicClient}
         label="Require PKCE"
+        name="require_pkce"
         onChange={(event) => onChange('require_pkce', event.currentTarget.checked)}
       />
 
@@ -163,41 +178,30 @@ function ClientForm({ formData, loading, onChange, onSubmit, submitLabel, onCanc
         checked={formData.preserve_initiating_origin}
         description="For one application served on several domains. Returns the user to whichever registered domain they started on, instead of the one the application hardcoded into redirect_uri. Only ever redirects to a URI already registered above, on the same path. Requires redirect URIs on at least two different origins."
         label="Preserve initiating origin"
+        name="preserve_initiating_origin"
         onChange={(event) => onChange('preserve_initiating_origin', event.currentTarget.checked)}
       />
 
-      <Stack gap="xs">
-        <Text fw={600} size="sm">Grant Types</Text>
+      <AdminFormSection title="Grant Types" withDivider={false}>
         {GRANT_TYPE_OPTIONS.map((option) => (
           <Checkbox
             key={option.value}
-            disabled={formData.token_endpoint_auth_method === 'none' && option.value === 'client_credentials'}
             checked={formData.grant_types.includes(option.value)}
             description={option.description}
+            disabled={publicClient && option.value === 'client_credentials'}
             label={option.label}
-            onChange={(event) =>
-              onChange('grant_types', toggleGrantType(formData.grant_types, option.value, event.currentTarget.checked))
-            }
+            name={`grant_type_${option.value}`}
+            onChange={(event) => onChange('grant_types', toggleGrantType(formData.grant_types, option.value, event.currentTarget.checked))}
           />
         ))}
-      </Stack>
-
-      <Group justify="flex-end">
-        {onCancel ? (
-          <Button onClick={onCancel} type="button" variant="default">
-            Cancel
-          </Button>
-        ) : null}
-        <Button loading={loading} type="submit">
-          {submitLabel}
-        </Button>
-      </Group>
-    </Stack>
+      </AdminFormSection>
+    </AdminCrudForm>
   )
 }
 
 export default function OAuthClientsPage() {
-  const router = useRouter()
+  const { confirm, confirmDestructive } = useGdsConfirm()
+  const { notifyActionComplete, notifyError } = useGdsToasts()
   const [admin, setAdmin] = useState(null)
   const [clients, setClients] = useState([])
   const [editingClientId, setEditingClientId] = useState(null)
@@ -333,7 +337,12 @@ export default function OAuthClientsPage() {
   }
 
   async function handleDeleteClient(clientId, clientName) {
-    if (!confirm(`Are you sure you want to delete "${clientName}"? This will invalidate all tokens.`)) {
+    const confirmed = await confirmDestructive({
+      title: 'Delete OAuth client',
+      message: 'Every token issued to this client stops working.',
+      targetName: clientName,
+    })
+    if (!confirmed) {
       return
     }
 
@@ -375,7 +384,14 @@ export default function OAuthClientsPage() {
   }
 
   async function handleRegenerateSecret(clientId, clientName) {
-    if (!confirm(`Regenerate secret for "${clientName}"? The old secret will stop working immediately.`)) {
+    const confirmed = await confirm({
+      title: 'Regenerate client secret',
+      message: 'The old secret stops working immediately.',
+      targetName: clientName,
+      confirmAction: 'confirm',
+      danger: true,
+    })
+    if (!confirmed) {
       return
     }
 
@@ -416,6 +432,15 @@ export default function OAuthClientsPage() {
     setShowCreateForm(false)
   }
 
+  async function handleCopyClientId(clientId) {
+    try {
+      await navigator.clipboard.writeText(clientId)
+      notifyActionComplete({ title: 'Client ID copied' })
+    } catch {
+      notifyError({ title: 'Client ID not copied', message: 'Select the ID and copy it by hand.' })
+    }
+  }
+
   async function handleLogout() {
     try {
       await logoutAdmin()
@@ -429,29 +454,11 @@ export default function OAuthClientsPage() {
     return (
       <Container py="xl" size="xl">
         <Stack gap="lg">
-          <Paper p="lg">
-            <Stack gap="md">
-              <PageHeader
-                description="Admin login is required for OAuth client management."
-                title="OAuth Clients"
-              />
-              <Group gap="sm" wrap="wrap">
-                {adminNavItems.map((item) => (
-                  <Button
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    variant={router.pathname === item.href ? 'filled' : 'default'}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </Group>
-            </Stack>
-          </Paper>
-          <Alert color="red" icon={<IconAlertCircle size={18} />}>
-            Please log in to access OAuth client management.
-          </Alert>
+          <AdminPageHeader
+            description="Admin login is required for OAuth client management."
+            title="OAuth Clients"
+          />
+          <InlineAlert severity="error" title="Please log in to access OAuth client management." />
         </Stack>
       </Container>
     )
@@ -460,88 +467,46 @@ export default function OAuthClientsPage() {
   return (
     <Container py="xl" size="xl">
       <Stack gap="lg">
-        <Paper p="lg">
-          <Stack gap="md">
-            <PageHeader
-              description="Create, rotate, suspend, and inspect OAuth client applications."
-              primaryAction={(
-                <ActionIcon
-                  aria-label="Logout"
-                  color="gray"
-                  onClick={handleLogout}
-                  variant="default"
-                >
-                  <IconLogout size={18} />
-                </ActionIcon>
-              )}
-              secondaryActions={(
-                <Group gap="sm" justify="flex-end" wrap="wrap">
-                  <Text c="dimmed" size="sm">
-                    {admin?.email} ({admin?.role})
-                  </Text>
-                  {admin?.role === 'admin' ? (
-                    <Button
-                      leftSection={<IconPlus size={18} />}
-                      onClick={() => {
-                        setEditingClientId(null)
-                        setFormData(initialClientForm())
-                        setShowCreateForm((current) => !current)
-                      }}
-                    >
-                      {showCreateForm ? 'Close Create Form' : 'New Client'}
-                    </Button>
-                  ) : null}
-                </Group>
-              )}
-              title="OAuth Clients"
-            />
-            <Group gap="sm" wrap="wrap">
-              {adminNavItems.map((item) => (
-                <Button
-                  key={item.href}
-                  component={Link}
-                  href={item.href}
-                  variant={router.pathname === item.href ? 'filled' : 'default'}
-                >
-                  {item.label}
-                </Button>
-              ))}
-            </Group>
-          </Stack>
-        </Paper>
+        <AdminPageHeader
+          description="Create, rotate, suspend, and inspect OAuth client applications."
+          title="OAuth Clients"
+          admin={admin}
+          onLogout={handleLogout}
+          actions={admin?.role === 'admin' ? (
+              <Button
+                leftSection={<GdsIcon name="Add" size="md" />}
+                onClick={() => {
+                  setEditingClientId(null)
+                  setFormData(initialClientForm())
+                  setShowCreateForm((current) => !current)
+                }}
+                size="md"
+              >
+                {showCreateForm ? 'Close Create Form' : 'New Client'}
+              </Button>
+            ) : null}
+        />
 
       {message ? (
-        <Alert
-          color={isErrorMessage(message) ? 'red' : 'blue'}
-          icon={isErrorMessage(message) ? <IconAlertCircle size={18} /> : <IconCircleCheck size={18} />}
-        >
-          {message}
-        </Alert>
+        <InlineAlert severity={isErrorMessage(message) ? 'error' : 'info'} title={message} />
       ) : null}
 
       {newClientSecret ? (
-        <Alert color="yellow" title="Save client secret now">
-          <Stack gap="sm">
-            <Text size="sm">This secret will not be shown again.</Text>
-            <Group align="center" wrap="nowrap">
-              <Code block style={{ flex: 1, whiteSpace: 'pre-wrap' }}>
-                {newClientSecret}
-              </Code>
-              <CopyButton value={newClientSecret}>
-                {({ copied, copy }) => (
-                  <Button leftSection={<IconCopy size={18} />} onClick={copy} variant="default">
-                    {copied ? 'Copied' : 'Copy'}
-                  </Button>
-                )}
-              </CopyButton>
-            </Group>
-            <Group justify="flex-end">
-              <Button onClick={() => setNewClientSecret(null)} variant="default">
-                I&apos;ve saved it
-              </Button>
-            </Group>
-          </Stack>
-        </Alert>
+        <InlineAlert
+          action={(
+            <Stack gap="sm">
+              <DocsCodeBlock code={newClientSecret} title="Client secret" />
+              <Group justify="flex-end">
+                <Button onClick={() => setNewClientSecret(null)} variant="default" size="md">
+                  I&apos;ve saved it
+                </Button>
+              </Group>
+            </Stack>
+          )}
+          message="This secret will not be shown again."
+          severity="warning"
+          title="Save client secret now"
+        />
       ) : null}
 
       <Modal
@@ -551,51 +516,50 @@ export default function OAuthClientsPage() {
         title="Edit OAuth Client"
       >
         <ClientForm
+          ariaLabel="Edit OAuth Client"
           formData={formData}
           loading={loading}
           onCancel={resetEditorState}
           onChange={updateForm}
           onSubmit={handleUpdateClient}
-          submitLabel="Update Client"
+          submitAction="save"
         />
       </Modal>
 
       {showCreateForm && admin?.role === 'admin' ? (
-        <Paper p="lg">
-          <Stack gap="md">
-            <Title order={2}>Create OAuth Client</Title>
-            <ClientForm
-              formData={formData}
-              loading={loading}
-              onCancel={() => setShowCreateForm(false)}
-              onChange={updateForm}
-              onSubmit={handleCreateClient}
-              creating
-              submitLabel="Create Client"
-            />
-          </Stack>
-        </Paper>
+        <SectionPanel>
+          <ClientForm
+            formData={formData}
+            loading={loading}
+            onCancel={() => setShowCreateForm(false)}
+            onChange={updateForm}
+            onSubmit={handleCreateClient}
+            creating
+            submitAction="add"
+            title="Create OAuth Client"
+          />
+        </SectionPanel>
       ) : null}
 
-      <Card>
+      <SectionPanel
+        action={<Badge variant="light">{clients.length}</Badge>}
+        divided={false}
+        title="Registered Clients"
+        titleOrder={2}
+      >
         <Stack gap="md">
-          <Group justify="space-between">
-            <Title order={2}>Registered Clients</Title>
-            <Badge variant="light">{clients.length}</Badge>
-          </Group>
-
           <ResponsiveDataView
             columns={[
               {
                 key: 'name',
                 label: 'Client',
                 render: (client) => (
-                  <Stack gap={4}>
-                    <Text fw={700}>{client.name}</Text>
+                  <Stack gap="var(--gds-space-2xs)">
+                    <LabelText component="p">{client.name}</LabelText>
                     {client.description ? (
-                      <Text c="dimmed" size="sm">
+                      <MetadataText component="p">
                         {client.description}
-                      </Text>
+                      </MetadataText>
                     ) : null}
                   </Stack>
                 ),
@@ -609,19 +573,10 @@ export default function OAuthClientsPage() {
                 label: 'Client ID',
                 render: (client) => (
                   <Group align="center" gap="xs" wrap="nowrap">
-                    <Code>{client.client_id}</Code>
-                    <CopyButton value={client.client_id}>
-                      {({ copied, copy }) => (
-                        <ActionIcon
-                          aria-label="Copy client ID"
-                          color={copied ? 'teal' : 'gray'}
-                          onClick={copy}
-                          variant="subtle"
-                        >
-                          <IconCopy size={16} />
-                        </ActionIcon>
-                      )}
-                    </CopyButton>
+                    <code>{client.client_id}</code>
+                    <ActionIcon aria-label="Copy client ID" onClick={() => handleCopyClientId(client.client_id)} size="xl" variant="default">
+                      <GdsIcon name="Copy" size="sm" />
+                    </ActionIcon>
                   </Group>
                 ),
               },
@@ -630,9 +585,9 @@ export default function OAuthClientsPage() {
                 label: 'Status',
                 render: (client) => (
                   <Group gap="xs">
-                    <Badge color={client.status === 'active' ? 'green' : 'yellow'}>
+                    <StatusBadge status={client.status === 'active' ? 'success' : 'warning'}>
                       {client.status}
-                    </Badge>
+                    </StatusBadge>
                     <Badge color={client.require_pkce ? 'blue' : 'gray'} variant="light">
                       {client.require_pkce ? 'PKCE Required' : 'PKCE Optional'}
                     </Badge>
@@ -688,7 +643,7 @@ export default function OAuthClientsPage() {
             getRowKey={(client) => client.client_id}
             loading={loading}
             renderCard={(client) => (
-              <Paper key={client.client_id} p="lg">
+              <SectionPanel key={client.client_id}>
                 <ClientCardContent
                   admin={admin}
                   client={client}
@@ -697,11 +652,11 @@ export default function OAuthClientsPage() {
                   handleStartEdit={handleStartEdit}
                   handleToggleStatus={handleToggleStatus}
                 />
-              </Paper>
+              </SectionPanel>
             )}
           />
         </Stack>
-      </Card>
+      </SectionPanel>
       </Stack>
     </Container>
   )
@@ -718,19 +673,19 @@ function ClientCardContent({
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
-        <Stack gap={4}>
-          <Text fw={700} size="lg">
+        <Stack gap="var(--gds-space-2xs)">
+          <CardTitle order={3}>
             {client.name}
-          </Text>
+          </CardTitle>
           {client.description ? (
-            <Text c="dimmed" size="sm">
+            <MetadataText component="p">
               {client.description}
-            </Text>
+            </MetadataText>
           ) : null}
           <Group gap="xs">
-            <Badge color={client.status === 'active' ? 'green' : 'yellow'}>
+            <StatusBadge status={client.status === 'active' ? 'success' : 'warning'}>
               {client.status}
-            </Badge>
+            </StatusBadge>
             <Badge color={client.require_pkce ? 'blue' : 'gray'} variant="light">
               {client.require_pkce ? 'PKCE Required' : 'PKCE Optional'}
             </Badge>
@@ -757,33 +712,19 @@ function ClientCardContent({
         />
       </Group>
 
-      <div>
-        <Text fw={600} size="sm">Client ID</Text>
-        <Group align="center" wrap="nowrap">
-          <Code block style={{ flex: 1, whiteSpace: 'pre-wrap' }}>
-            {client.client_id}
-          </Code>
-          <CopyButton value={client.client_id}>
-            {({ copied, copy }) => (
-              <Button leftSection={<IconCopy size={18} />} onClick={copy} variant="default">
-                {copied ? 'Copied' : 'Copy'}
-              </Button>
-            )}
-          </CopyButton>
-        </Group>
-      </div>
+      <DocsCodeBlock code={client.client_id} title="Client ID" />
 
       <div>
-        <Text fw={600} size="sm">Redirect URIs</Text>
-        <Stack gap={4} mt="xs">
+        <LabelText component="p">Redirect URIs</LabelText>
+        <Stack gap="var(--gds-space-2xs)" mt="xs">
           {client.redirect_uris.map((uri) => (
-            <Code key={uri} block>{uri}</Code>
+            <DocsCodeBlock key={uri} code={uri} />
           ))}
         </Stack>
       </div>
 
       <div>
-        <Text fw={600} size="sm">Allowed Scopes</Text>
+        <LabelText component="p">Allowed Scopes</LabelText>
         <Group gap="xs" mt="xs">
           {client.allowed_scopes.map((scope) => (
             <Badge key={scope} variant="light">
@@ -794,8 +735,8 @@ function ClientCardContent({
       </div>
 
       <Group c="dimmed" gap="md">
-        <Text size="sm">Created: {new Date(client.created_at).toLocaleDateString()}</Text>
-        <Text size="sm">Updated: {new Date(client.updated_at).toLocaleDateString()}</Text>
+        <BodyText>Created: {new Date(client.created_at).toLocaleDateString()}</BodyText>
+        <BodyText>Updated: {new Date(client.updated_at).toLocaleDateString()}</BodyText>
       </Group>
     </Stack>
   )

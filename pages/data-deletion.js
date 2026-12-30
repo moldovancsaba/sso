@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
+import { PublicBrandFooter, PublicShell } from '@sovereignsquad/gds-core/server'
 import {
   Anchor,
   BodyText,
@@ -11,7 +12,6 @@ import {
   Stack,
   TextInput,
 } from '@sovereignsquad/gds-core/client'
-import { PublicBrandFooter, PublicShell } from '@sovereignsquad/gds-core/server'
 
 const GENERIC_VERIFICATION_MESSAGE = 'If you can access that inbox, a confirmation link will be sent.'
 
@@ -140,12 +140,13 @@ export default function DataDeletionPage() {
                   onChange={(event) => setEmail(event.currentTarget.value)}
                   placeholder="you@example.com"
                   required
+                  size="md"
                   type="email"
                   value={email}
                 />
               </FormField>
             )}
-            <Button disabled={busy} loading={busy} type="submit">
+            <Button disabled={busy} loading={busy} type="submit" size="md">
               {session === 'authenticated' ? 'Submit deletion request' : 'Send verification link'}
             </Button>
           </Stack>
@@ -165,10 +166,11 @@ export default function DataDeletionPage() {
                 disabled={busy}
                 id="privacy-confirmation-code"
                 onChange={(event) => setConfirmationCode(event.currentTarget.value)}
+                size="md"
                 value={confirmationCode}
               />
             </FormField>
-            <Button disabled={busy} loading={busy} type="submit" variant="outline">Check request status</Button>
+            <Button disabled={busy} loading={busy} type="submit" variant="outline" size="md">Check request status</Button>
           </Stack>
         </form>
         <BodyText>
@@ -180,7 +182,7 @@ export default function DataDeletionPage() {
 
   return (
     <PublicShell
-      brand={<Anchor component={Link} href="/" fw={700} td="none">DoneIsBetter SSO</Anchor>}
+      brand={<Anchor component={Link} href="/" fw="var(--gds-weight-bold)" td="none">DoneIsBetter SSO</Anchor>}
       compact
       footer={<PublicBrandFooter brandTitle="DoneIsBetter" compact description="Universal SSO service for shared identity, OAuth, and centralized account access." />}
       maxContentWidth="md"

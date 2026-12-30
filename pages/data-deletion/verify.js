@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Anchor, BodyText, Button, InlineAlert, PublicFlowShell, Stack } from '@sovereignsquad/gds-core/client'
 import { PublicBrandFooter, PublicShell } from '@sovereignsquad/gds-core/server'
+import {
+  Anchor,
+  BodyText,
+  Button,
+  InlineAlert,
+  PublicFlowShell,
+  Stack,
+} from '@sovereignsquad/gds-core/client'
 
 export default function VerifyErasureRequestPage() {
   const [status, setStatus] = useState('loading')
@@ -54,14 +61,14 @@ export default function VerifyErasureRequestPage() {
     ) : status === 'error' ? (
       <Stack gap="md">
         <InlineAlert title="Unable to verify" message={error} severity="error" />
-        <Button component={Link} href="/data-deletion">Request a new verification link</Button>
+        <Button component={Link} href="/data-deletion" size="md">Request a new verification link</Button>
       </Stack>
     ) : <BodyText>Verifying the link…</BodyText>,
   }
 
   return (
     <PublicShell
-      brand={<Anchor component={Link} href="/" fw={700} td="none">DoneIsBetter SSO</Anchor>}
+      brand={<Anchor component={Link} href="/" fw="var(--gds-weight-bold)" td="none">DoneIsBetter SSO</Anchor>}
       compact
       footer={<PublicBrandFooter brandTitle="DoneIsBetter" compact description="Universal SSO service for shared identity, OAuth, and centralized account access." />}
       maxContentWidth="md"

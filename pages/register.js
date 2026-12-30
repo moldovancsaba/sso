@@ -11,18 +11,19 @@ import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import {
-  Alert,
   Anchor,
-  Box,
+  AuthShell,
+  BodyText,
   Button,
+  GdsIcon,
+  Group,
+  InlineAlert,
   PasswordInput,
   Stack,
-  Text,
   TextInput,
-} from '@mantine/core'
-import { AuthShell } from '@sovereignsquad/gds-core/server'
+  ThemeIcon,
+} from '@sovereignsquad/gds-core/server'
 import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
-import { IconAlertCircle, IconAt, IconLock, IconUser, IconUserPlus } from '@tabler/icons-react'
 
 export async function getServerSideProps(context) {
   const { redirect, oauth_request } = context.query
@@ -184,120 +185,100 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
         <meta name="description" content="Create your SSO account" />
       </Head>
 
-      <Box maw={560} mx="auto">
-        <AuthShell
-          brand={(
-            <Box
-              bg="var(--mantine-color-brand-light)"
-              c="var(--mantine-color-brand-filled)"
-              component="span"
-              display="inline-flex"
-              h={56}
-              style={{ borderRadius: '9999px', alignItems: 'center', justifyContent: 'center' }}
-              w={56}
-            >
-              <IconUserPlus size={28} stroke={1.8} />
-            </Box>
-          )}
-          description="Create your account to continue into the SSO service."
-          title="Create Account"
-        >
-        <Stack gap="lg">
-          {serverError ? (
-            <Alert color="red" icon={<IconAlertCircle size={16} />} title="Registration failed">
-              {serverError}
-            </Alert>
-          ) : null}
+      <AuthShell
+        brand={(
+          <ThemeIcon radius="xl" size="var(--gds-icon-size-3xl)" variant="light">
+            <GdsIcon name="Register" size="2xl" />
+          </ThemeIcon>
+        )}
+        description="Create your account to continue into the SSO service."
+        title="Create Account"
+      >
+      <Stack gap="lg">
+        {serverError ? (
+          <InlineAlert message={serverError} severity="error" title="Registration failed" />
+        ) : null}
 
-          {accountExists ? (
-            <Alert
-              color="blue"
-              icon={<IconAlertCircle size={16} />}
-              ref={accountExistsRef}
-              role="alert"
-              tabIndex={-1}
-              title="This account already exists"
-            >
-              <Stack gap={6}>
-                <Text size="sm">
-                  An account with this e-mail already exists. Sign in, or use Forgot password to set a password.
-                </Text>
-                <Text size="sm">
-                  <Anchor component={Link} href={loginHref} fw={600}>
-                    Sign in
-                  </Anchor>
-                  {' · '}
-                  <Anchor component={Link} href="/forgot-password" fw={600}>
-                    Forgot password
-                  </Anchor>
-                </Text>
-              </Stack>
-            </Alert>
-          ) : null}
+        {accountExists ? (
+          <InlineAlert
+            action={(
+              <Group gap="inline-gap">
+                <Button component={Link} href={loginHref} size="md">Sign in</Button>
+                <Button component={Link} href="/forgot-password" size="md" variant="default">Forgot password</Button>
+              </Group>
+            )}
+            focusable
+            message="An account with this e-mail already exists. Sign in, or use Forgot password to set a password."
+            ref={accountExistsRef}
+            severity="error"
+            title="This account already exists"
+          />
+        ) : null}
 
-          <form onSubmit={handleSubmit}>
-            <Stack gap="md">
-              <TextInput
-                autoComplete="name"
-                disabled={loading}
-                error={errors.name}
-                label="Full name"
-                leftSection={<IconUser size={16} stroke={1.8} />}
-                onChange={handleChange('name')}
-                placeholder="Enter your full name"
-                value={formData.name}
-              />
-              <TextInput
-                autoComplete="email"
-                disabled={loading}
-                error={errors.email}
-                label="Email address"
-                leftSection={<IconAt size={16} stroke={1.8} />}
-                onChange={handleChange('email')}
-                placeholder="Enter your email"
-                type="email"
-                value={formData.email}
-              />
-              <PasswordInput
-                autoComplete="new-password"
-                disabled={loading}
-                error={errors.password}
-                label="Password"
-                leftSection={<IconLock size={16} stroke={1.8} />}
-                onChange={handleChange('password')}
-                placeholder="Create a strong password"
-                value={formData.password}
-              />
-              <PasswordInput
-                autoComplete="new-password"
-                disabled={loading}
-                error={errors.confirmPassword}
-                label="Confirm password"
-                leftSection={<IconLock size={16} stroke={1.8} />}
-                onChange={handleChange('confirmPassword')}
-                placeholder="Re-enter your password"
-                value={formData.confirmPassword}
-              />
-              <Button fullWidth loading={loading} type="submit">
-                Create Account
-              </Button>
-            </Stack>
-          </form>
-
-          <Stack align="center" gap={4}>
-            <Text c="dimmed" size="sm">
-              Already have an account?{' '}
-              <Anchor component={Link} href={loginHref} fw={600}>
-                Sign in
-              </Anchor>
-            </Text>
-            <Anchor component={Link} href="/" size="sm">
-              Back to home
-            </Anchor>
+        <form onSubmit={handleSubmit}>
+          <Stack gap="md">
+            <TextInput
+              autoComplete="name"
+              disabled={loading}
+              error={errors.name}
+              label="Full name"
+              leftSection={<GdsIcon name="Profile" size="sm" />}
+              onChange={handleChange('name')}
+              placeholder="Enter your full name"
+              size="md"
+              value={formData.name}
+            />
+            <TextInput
+              autoComplete="email"
+              disabled={loading}
+              error={errors.email}
+              label="Email address"
+              leftSection={<GdsIcon name="Mail" size="sm" />}
+              onChange={handleChange('email')}
+              placeholder="Enter your email"
+              size="md"
+              type="email"
+              value={formData.email}
+            />
+            <PasswordInput
+              autoComplete="new-password"
+              disabled={loading}
+              error={errors.password}
+              label="Password"
+              onChange={handleChange('password')}
+              placeholder="Create a strong password"
+              size="md"
+              value={formData.password}
+            />
+            <PasswordInput
+              autoComplete="new-password"
+              disabled={loading}
+              error={errors.confirmPassword}
+              label="Confirm password"
+              onChange={handleChange('confirmPassword')}
+              placeholder="Re-enter your password"
+              size="md"
+              value={formData.confirmPassword}
+            />
+            <Button fullWidth loading={loading} type="submit" size="md">
+              Create Account
+            </Button>
           </Stack>
+        </form>
+
+        <Stack align="center" gap="var(--gds-space-2xs)">
+          <BodyText>
+            Already have an account?{' '}
+            <Anchor component={Link} href={loginHref}>
+              Sign in
+            </Anchor>
+          </BodyText>
+          <Button component={Link} href="/" size="md" variant="subtle">
+            Back to home
+          </Button>
         </Stack>
-        </AuthShell>
-      </Box>
+      </Stack>
+      </AuthShell>
     </>
   )
 }

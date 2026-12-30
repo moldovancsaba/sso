@@ -1,18 +1,17 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import {
-  Alert,
-  Anchor,
-  Box,
+  AuthShell,
+  BodyText,
   Button,
-  List,
-  Paper,
+  GdsProse,
+  InlineAlert,
+  LabelText,
+  SectionPanel,
   Stack,
-  Text,
   TextInput,
-} from '@mantine/core'
-import { AuthShell } from '@sovereignsquad/gds-core/server'
-import { IconAlertCircle, IconCircleCheck } from '@tabler/icons-react'
+} from '@sovereignsquad/gds-core/server'
+
 
 export async function getServerSideProps() {
   return { props: {} }
@@ -60,64 +59,59 @@ export default function AdminForgotPassword() {
   }
 
   return (
-    <Box maw={520} mx="auto">
-      <AuthShell
-        description="Request a new admin password for the SSO control plane."
-        title="Forgot Password"
-      >
-      <Paper p="lg">
-        <Stack component="form" gap="md" onSubmit={handleSubmit}>
-          {success ? (
-            <Alert color="green" icon={<IconCircleCheck size={18} />}>
-              {message}
-            </Alert>
-          ) : null}
+    <AuthShell
+      description="Request a new admin password for the SSO control plane."
+      title="Forgot Password"
+    >
+    <SectionPanel>
+      <Stack component="form" gap="md" onSubmit={handleSubmit}>
+        {success ? (
+          <InlineAlert severity="success" title={message} />
+        ) : null}
 
-          {message && !success ? (
-            <Alert color="red" icon={<IconAlertCircle size={18} />}>
-              {message}
-            </Alert>
-          ) : null}
+        {message && !success ? (
+          <InlineAlert severity="error" title={message} />
+        ) : null}
 
-          {!success ? (
-            <>
-              <TextInput
-                autoComplete="email"
-                disabled={loading}
-                label="Email Address"
-                onChange={(event) => setEmail(event.currentTarget.value)}
-                placeholder="admin or sso@doneisbetter.com"
-                type="email"
-                value={email}
-              />
-              <Button loading={loading} type="submit">
-                Send New Password
-              </Button>
-            </>
-          ) : (
-            <Text c="dimmed" size="sm">
-              If an admin account exists with this email, a replacement password will arrive shortly.
-            </Text>
-          )}
+        {!success ? (
+          <>
+            <TextInput
+              autoComplete="email"
+              disabled={loading}
+              label="Email Address"
+              onChange={(event) => setEmail(event.currentTarget.value)}
+              placeholder="admin or sso@doneisbetter.com"
+              size="md"
+              type="email"
+              value={email}
+            />
+            <Button loading={loading} type="submit" size="md">
+              Send New Password
+            </Button>
+          </>
+        ) : (
+          <BodyText>
+            If an admin account exists with this email, a replacement password will arrive shortly.
+          </BodyText>
+        )}
 
-          <Anchor component={Link} href="/admin" size="sm">
-            Back to Login
-          </Anchor>
-        </Stack>
-      </Paper>
+        <Button component={Link} href="/admin" size="md" variant="subtle">
+          Back to Login
+        </Button>
+      </Stack>
+    </SectionPanel>
 
-      <Paper p="lg">
-        <Stack gap="sm">
-          <Text fw={600}>Security Note</Text>
-          <List size="sm">
-            <List.Item>You&apos;ll receive a new auto-generated password via email.</List.Item>
-            <List.Item>Use it to sign in immediately.</List.Item>
-            <List.Item>Change it to something memorable after logging in.</List.Item>
-            <List.Item>Never share your password with anyone.</List.Item>
-          </List>
-        </Stack>
-      </Paper>
-      </AuthShell>
-    </Box>
+    <SectionPanel>
+      <Stack gap="sm">
+        <LabelText component="p">Security Note</LabelText>
+        <GdsProse size="sm"><ul>
+          <li>You&apos;ll receive a new auto-generated password via email.</li>
+          <li>Use it to sign in immediately.</li>
+          <li>Change it to something memorable after logging in.</li>
+          <li>Never share your password with anyone.</li>
+        </ul></GdsProse>
+      </Stack>
+    </SectionPanel>
+    </AuthShell>
   )
 }

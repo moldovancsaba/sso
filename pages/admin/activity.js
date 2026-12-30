@@ -2,24 +2,25 @@ import { useCallback, useEffect, useState } from 'react'
 import Head from 'next/head'
 import Link from 'next/link'
 import {
-  ActionIcon,
-  Alert,
   Badge,
+  BodyText,
+  Box,
   Button,
-  Card,
   Container,
-  Grid,
+  DataToolbar,
+  DetailFactsTable,
   Group,
-  Loader,
-  NativeSelect,
-  Paper,
+  InlineAlert,
+  MetadataText,
+  SectionPanel,
+  Select,
+  SimpleGrid,
   Stack,
-  Text,
-} from '@mantine/core'
-import { IconAlertCircle, IconLogout } from '@tabler/icons-react'
-import { DataToolbar, StateBlock } from '@sovereignsquad/gds-core/server'
-import { PageHeader } from '@sovereignsquad/gds-admin/server'
+  StateBlock,
+  StatusBadge,
+} from '@sovereignsquad/gds-core/server'
 import { logoutAdmin } from '../../lib/adminAuthFlow.js'
+import AdminPageHeader from '../../lib/AdminPageHeader.js'
 
 export async function getServerSideProps(context) {
   // WHAT: Accept either session model, matching /api/admin/session and the activity API's
@@ -61,27 +62,20 @@ const eventLabels = {
   login_failed: 'Login Failed',
 }
 
-const adminNavItems = [
-  { href: '/admin/dashboard', label: 'Dashboard' },
-  { href: '/admin/users', label: 'Users' },
-  { href: '/admin/activity', label: 'Activity' },
-  { href: '/admin/oauth-clients', label: 'Clients' },
-]
-
-function eventColor(eventType, accessGranted) {
+function eventStatus(eventType, accessGranted) {
   switch (eventType) {
     case 'access_granted':
-      return 'green'
+      return 'success'
     case 'access_revoked':
-      return 'red'
+      return 'danger'
     case 'role_changed':
-      return 'blue'
+      return 'info'
     case 'access_attempt':
-      return accessGranted ? 'green' : 'yellow'
+      return accessGranted ? 'success' : 'warning'
     case 'login_failed':
-      return 'red'
+      return 'danger'
     default:
-      return 'gray'
+      return 'neutral'
   }
 }
 
@@ -156,198 +150,146 @@ export default function ActivityDashboard({ admin }) {
 
       <Container py="xl" size="xl">
         <Stack gap="lg">
-          <Paper p="lg">
-            <Stack gap="md">
-              <PageHeader
-                description="Cross-app user access attempts, permission changes, and login events."
-                primaryAction={(
-                  <ActionIcon
-                    aria-label="Logout"
-                    color="gray"
-                    onClick={handleLogout}
-                    variant="default"
-                  >
-                    <IconLogout size={18} />
-                  </ActionIcon>
-                )}
-                secondaryActions={(
-                  <Group gap="sm" justify="flex-end" wrap="wrap">
-                    <Text c="dimmed" size="sm">
-                      {admin.email} ({admin.role})
-                    </Text>
-                  </Group>
-                )}
-                title="Activity Dashboard"
-              />
-              <Group gap="sm" wrap="wrap">
-                {adminNavItems.map((item) => (
-                  <Button
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    variant={item.href === '/admin/activity' ? 'filled' : 'default'}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </Group>
-            </Stack>
-          </Paper>
+          <AdminPageHeader
+            description="Cross-app user access attempts, permission changes, and login events."
+            title="Activity Dashboard"
+            admin={admin}
+            onLogout={handleLogout}
+          />
 
-          <Card>
+          <SectionPanel
+            action={<Badge variant="light">{pagination.total}</Badge>}
+            description="Filter audit activity by time range and event family."
+            divided={false}
+            title="Activity Filters"
+            titleOrder={2}
+          >
           <Stack gap="md">
-            <Group align="flex-start" justify="space-between">
-              <Stack gap={4}>
-                <Text fw={700} size="lg">
-                  Activity Filters
-                </Text>
-                <Text c="dimmed" size="sm">
-                  Filter audit activity by time range and event family.
-                </Text>
-              </Stack>
-              <Badge variant="light">{pagination.total}</Badge>
-            </Group>
             <DataToolbar />
-            <Grid>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <NativeSelect
-                data={[
-                  { label: 'Last 24 hours', value: '24h' },
-                  { label: 'Last 7 days', value: '7d' },
-                  { label: 'Last 30 days', value: '30d' },
-                  { label: 'All time', value: 'all' },
-                ]}
-                label="Time Range"
-                onChange={(event) => {
-                  setTimeRange(event.currentTarget.value)
-                  setSkip(0)
-                }}
-                value={timeRange}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <NativeSelect
-                data={[
-                  { label: 'All Events', value: 'all' },
-                  { label: 'Access Attempts', value: 'access_attempts' },
-                  { label: 'Permission Changes', value: 'permission_changes' },
-                  { label: 'Login Events', value: 'login_events' },
-                ]}
-                label="Event Type"
-                onChange={(event) => {
-                  setEventType(event.currentTarget.value)
-                  setSkip(0)
-                }}
-                value={eventType}
-              />
-            </Grid.Col>
-            </Grid>
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            <Select
+              data={[
+                { label: 'Last 24 hours', value: '24h' },
+                { label: 'Last 7 days', value: '7d' },
+                { label: 'Last 30 days', value: '30d' },
+                { label: 'All time', value: 'all' },
+              ]}
+              label="Time Range"
+              onChange={(value) => {
+                setTimeRange(value)
+                setSkip(0)
+              }}
+              size="md"
+              value={timeRange}
+              allowDeselect={false}
+            />
+            <Select
+              data={[
+                { label: 'All Events', value: 'all' },
+                { label: 'Access Attempts', value: 'access_attempts' },
+                { label: 'Permission Changes', value: 'permission_changes' },
+                { label: 'Login Events', value: 'login_events' },
+              ]}
+              label="Event Type"
+              onChange={(value) => {
+                setEventType(value)
+                setSkip(0)
+              }}
+              size="md"
+              value={eventType}
+              allowDeselect={false}
+            />
+            </SimpleGrid>
           </Stack>
-          </Card>
+          </SectionPanel>
 
           {error ? (
-            <Alert color="red" icon={<IconAlertCircle size={18} />}>
-              {error}
-            </Alert>
+            <InlineAlert severity="error" title={error} />
           ) : null}
 
           {loading ? (
-            <Card>
+            <SectionPanel>
               <StateBlock
                 description="Fetching cross-app access attempts and login events."
                 variant="loading"
                 title="Loading activity"
               />
-            </Card>
+            </SectionPanel>
           ) : logs.length === 0 ? (
-            <Card>
+            <SectionPanel>
               <StateBlock
                 description="No activity logs match the selected filters yet."
                 variant="empty"
                 title="No activity logs found"
               />
-            </Card>
+            </SectionPanel>
           ) : (
             <Stack gap="md">
               {logs.map((log) => (
-                <Card
-                  key={log._id}
-                  onClick={() => setExpandedLog(expandedLog === log._id ? null : log._id)}
-                  style={{ cursor: 'pointer' }}
-                >
+                <SectionPanel key={log._id}>
                   <Stack gap="sm">
                     <Group justify="space-between" align="flex-start">
-                      <Stack gap={6}>
+                      <Stack gap="var(--gds-space-text-gap)">
                         <Group gap="xs">
-                          <Badge color={eventColor(log.eventType, log.accessGranted)}>
+                          <StatusBadge status={eventStatus(log.eventType, log.accessGranted)}>
                             {eventLabels[log.eventType] || log.eventType}
-                          </Badge>
+                          </StatusBadge>
                           {log.accessGranted === false ? (
-                            <Badge color="red" variant="light">
-                              Denied
-                            </Badge>
+                            <StatusBadge status="danger">Denied</StatusBadge>
                           ) : null}
                         </Group>
-                        <Text size="sm">
+                        <BodyText>
                           <strong>{log.userName || log.userEmail}</strong> {'->'} <strong>{log.appName}</strong>
-                        </Text>
+                        </BodyText>
                         {log.eventType === 'role_changed' ? (
-                          <Text c="dimmed" size="sm">
+                          <MetadataText component="p">
                             Role: {log.previousRole} {'->'} {log.newRole}
-                          </Text>
+                          </MetadataText>
                         ) : null}
                         {log.message ? (
-                          <Text c="dimmed" size="sm">
+                          <MetadataText component="p">
                             {log.message}
-                          </Text>
+                          </MetadataText>
                         ) : null}
                       </Stack>
-                      <Text c="dimmed" size="xs">
+                      <MetadataText component="p">
                         {formatTimestamp(log.timestamp)}
-                      </Text>
+                      </MetadataText>
+                    </Group>
+
+                    <Group justify="flex-start">
+                      <Button
+                        aria-controls={expandedLog === log._id ? `activity-log-details-${log._id}` : undefined}
+                        aria-expanded={expandedLog === log._id}
+                        onClick={() => setExpandedLog(expandedLog === log._id ? null : log._id)}
+                        size="md"
+                        variant="subtle"
+                      >
+                        {expandedLog === log._id ? 'Hide details' : 'Show details'}
+                      </Button>
                     </Group>
 
                     {expandedLog === log._id ? (
-                      <Grid>
-                        <Grid.Col span={{ base: 12, sm: 4 }}>
-                          <Text fw={600} size="sm">User ID</Text>
-                          <Text ff="monospace" size="sm">{log.userId}</Text>
-                        </Grid.Col>
-                        <Grid.Col span={{ base: 12, sm: 4 }}>
-                          <Text fw={600} size="sm">User Email</Text>
-                          <Text size="sm">{log.userEmail}</Text>
-                        </Grid.Col>
-                        <Grid.Col span={{ base: 12, sm: 4 }}>
-                          <Text fw={600} size="sm">Client ID</Text>
-                          <Text ff="monospace" size="sm">{log.clientId}</Text>
-                        </Grid.Col>
-                        {log.currentRole ? (
-                          <Grid.Col span={{ base: 12, sm: 4 }}>
-                            <Text fw={600} size="sm">Role</Text>
-                            <Text size="sm">{log.currentRole}</Text>
-                          </Grid.Col>
-                        ) : null}
-                        {log.changedBy ? (
-                          <Grid.Col span={{ base: 12, sm: 4 }}>
-                            <Text fw={600} size="sm">Changed By</Text>
-                            <Text size="sm">{log.changedBy}</Text>
-                          </Grid.Col>
-                        ) : null}
-                        {log.ip ? (
-                          <Grid.Col span={{ base: 12, sm: 4 }}>
-                            <Text fw={600} size="sm">IP Address</Text>
-                            <Text ff="monospace" size="sm">{log.ip}</Text>
-                          </Grid.Col>
-                        ) : null}
-                      </Grid>
+                      <Box id={`activity-log-details-${log._id}`}>
+                        <DetailFactsTable
+                          facts={[
+                            { id: 'userId', label: 'User ID', value: <code>{log.userId}</code> },
+                            { id: 'userEmail', label: 'User Email', value: log.userEmail },
+                            { id: 'clientId', label: 'Client ID', value: <code>{log.clientId}</code> },
+                            ...(log.currentRole ? [{ id: 'currentRole', label: 'Role', value: log.currentRole }] : []),
+                            ...(log.changedBy ? [{ id: 'changedBy', label: 'Changed By', value: log.changedBy }] : []),
+                            ...(log.ip ? [{ id: 'ip', label: 'IP Address', value: <code>{log.ip}</code> }] : []),
+                          ]}
+                        />
+                      </Box>
                     ) : null}
                   </Stack>
-                </Card>
+                </SectionPanel>
               ))}
 
               {pagination.hasMore ? (
                 <Group justify="center">
-                  <Button onClick={() => setSkip(skip + 50)} variant="default">
+                  <Button onClick={() => setSkip(skip + 50)} variant="default" size="md">
                     Load More
                   </Button>
                 </Group>

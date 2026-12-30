@@ -3,22 +3,23 @@ import Head from 'next/head'
 import Link from 'next/link'
 import RedirectNotice from '../lib/RedirectNotice.js'
 import {
-  Alert,
-  Badge,
+  BodyText,
   Button,
-  Card,
   Container,
   Group,
-  Loader,
+  InlineAlert,
+  LabelText,
+  MetadataText,
   PasswordInput,
-  Paper,
+  SimpleGrid,
   Stack,
-  Text,
+  StateBlock,
+  StatusBadge,
   TextInput,
-} from '@mantine/core'
+} from '@sovereignsquad/gds-core/server'
+import { SectionPanel, useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
 import { PageHeader } from '@sovereignsquad/gds-admin/server'
-import { Button as GdsButton, SectionPanel } from '@sovereignsquad/gds-core/client'
-import { IconAlertCircle, IconCircleCheck } from '@tabler/icons-react'
+
 
 export async function getServerSideProps(context) {
   const { getPublicUserFromRequest } = await import('../lib/publicSessions.mjs')
@@ -65,25 +66,14 @@ export async function getServerSideProps(context) {
   }
 }
 
-function loginMethodColor(method) {
-  switch (method) {
-    case 'facebook':
-      return 'blue'
-    case 'google':
-      return 'red'
-    case 'password':
-      return 'brand'
-    default:
-      return 'gray'
-  }
-}
-
 function loginMethodLabel(method) {
   if (method === 'password') return 'Email + Password'
   return method.charAt(0).toUpperCase() + method.slice(1)
 }
 
 export default function AccountPage({ initialUser }) {
+  const { confirm, confirmDestructive } = useGdsConfirm()
+  const { notifyError } = useGdsToasts()
   const [authorizations, setAuthorizations] = useState([])
   const [authsLoading, setAuthsLoading] = useState(true)
   const [changingPassword, setChangingPassword] = useState(false)
@@ -209,7 +199,13 @@ export default function AccountPage({ initialUser }) {
   }
 
   const handleRevokeService = async (authId, clientName) => {
-    if (!confirm(`Are you sure you want to revoke access for "${clientName}"?`)) {
+    const confirmed = await confirmDestructive({
+      title: 'Revoke access',
+      message: 'The application loses access to your account until you sign in to it again.',
+      targetName: clientName,
+      confirmAction: 'confirm',
+    })
+    if (!confirmed) {
       return
     }
 
@@ -222,11 +218,11 @@ export default function AccountPage({ initialUser }) {
       if (res.ok) {
         setAuthorizations(authorizations.filter((auth) => auth._id !== authId))
       } else {
-        alert('Failed to revoke access')
+        notifyError({ title: 'Failed to revoke access' })
       }
     } catch (err) {
       console.error('Revoke error:', err)
-      alert('An unexpected error occurred')
+      notifyError({ title: 'An unexpected error occurred' })
     }
   }
 
@@ -235,11 +231,16 @@ export default function AccountPage({ initialUser }) {
     const methodsCount = user.loginMethods?.length || 0
 
     if (methodsCount <= 1) {
-      alert('Cannot unlink - you must have at least one login method')
+      notifyError({ title: 'Cannot unlink', message: 'You must have at least one login method.' })
       return
     }
 
-    if (!confirm(`Unlink ${providerName}? You can re-link it later by logging in with ${providerName}.`)) {
+    const confirmed = await confirm({
+      title: `Unlink ${providerName}`,
+      message: `You can re-link it later by logging in with ${providerName}.`,
+      confirmAction: 'confirm',
+    })
+    if (!confirmed) {
       return
     }
 
@@ -284,52 +285,53 @@ export default function AccountPage({ initialUser }) {
       <Container py="xl" size="md">
         <Stack gap="lg">
           <RedirectNotice />
-          <Paper p="lg">
+          <SectionPanel>
             <PageHeader
               description="Manage your SSO profile, login methods, and connected services."
               secondaryActions={
                 <Group gap="sm">
-                  <Button component={Link} href="/logout" variant="default">
+                  <Button component={Link} href="/logout" variant="default" size="md">
                     Logout
                   </Button>
                 </Group>
               }
               title="My Account"
               primaryAction={
-                <Button component={Link} href="/" size="compact-sm" variant="subtle">
+                <Button component={Link} href="/" size="md" variant="subtle">
                   Back to home
                 </Button>
               }
             />
-          </Paper>
+          </SectionPanel>
 
-        <Card>
+        <SectionPanel
+          description="You can use any linked method to access your account."
+          divided={false}
+          title="Login Methods"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <Text fw={600} size="lg">Login Methods</Text>
-            <Text c="dimmed" size="sm">
-              You can use any linked method to access your account.
-            </Text>
-            <Group align="stretch" gap="sm" wrap="wrap">
+            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
               {['password', 'facebook', 'google'].map((method) => {
                 const linked = user.loginMethods?.includes(method)
                 const disableUnlink = (user.loginMethods?.length || 0) <= 1
 
                 return (
-                  <Card key={method} padding="md" style={{ minWidth: 230, flex: '1 1 230px' }}>
+                  <SectionPanel key={method}>
                     <Stack gap="sm">
                       <Group justify="space-between" align="flex-start">
-                        <Stack gap={2}>
-                          <Text fw={600}>{loginMethodLabel(method)}</Text>
-                          <Badge color={linked ? loginMethodColor(method) : 'gray'} variant={linked ? 'filled' : 'light'}>
+                        <Stack gap="var(--gds-space-3xs)">
+                          <LabelText component="p">{loginMethodLabel(method)}</LabelText>
+                          <StatusBadge status={linked ? 'success' : 'neutral'}>
                             {linked ? 'Linked' : 'Not linked'}
-                          </Badge>
+                          </StatusBadge>
                         </Stack>
                         {linked ? (
                           <Button
                             color="red"
                             disabled={unlinkLoading || disableUnlink}
                             onClick={() => handleUnlinkProvider(method)}
-                            size="compact-sm"
+                            size="md"
                             variant="light"
                           >
                             {unlinkingProvider === method ? 'Unlinking...' : 'Unlink'}
@@ -337,64 +339,58 @@ export default function AccountPage({ initialUser }) {
                         ) : null}
                       </Group>
                     </Stack>
-                  </Card>
+                  </SectionPanel>
                 )
               })}
-            </Group>
+            </SimpleGrid>
 
             {unlinkError ? (
-              <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                {unlinkError}
-              </Alert>
+              <InlineAlert severity="error" title={unlinkError} />
             ) : null}
 
-            <Text c="dimmed" size="xs">
+            <MetadataText component="p">
               Link multiple login methods to the same account by using the same email address when logging in.
-            </Text>
+            </MetadataText>
           </Stack>
-        </Card>
+        </SectionPanel>
 
-        <Card>
+        <SectionPanel
+          action={!editingProfile ? (
+            <Button onClick={() => setEditingProfile(true)} variant="default" size="md">
+              Edit
+            </Button>
+          ) : null}
+          description="Your basic account information."
+          divided={false}
+          title="Profile"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <Group justify="space-between" align="flex-start">
-              <div>
-                <Text fw={600} size="lg">Profile</Text>
-                <Text c="dimmed" size="sm">Your basic account information.</Text>
-              </div>
-              {!editingProfile ? (
-                <Button onClick={() => setEditingProfile(true)} variant="default">
-                  Edit
-                </Button>
-              ) : null}
-            </Group>
-
             {editingProfile ? (
               <Stack component="form" gap="md" onSubmit={handleProfileUpdate}>
                 {profileError ? (
-                  <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                    {profileError}
-                  </Alert>
+                  <InlineAlert severity="error" title={profileError} />
                 ) : null}
                 {profileSuccess ? (
-                  <Alert color="green" icon={<IconCircleCheck size={18} />}>
-                    Profile updated successfully.
-                  </Alert>
+                  <InlineAlert severity="success" title="Profile updated successfully." />
                 ) : null}
 
                 <TextInput
                   label="Name"
                   onChange={(event) => setProfileData({ ...profileData, name: event.currentTarget.value })}
+                  size="md"
                   value={profileData.name}
                 />
                 <TextInput
                   disabled
                   label="Email"
+                  size="md"
                   value={user.email}
                 />
-                <Text c="dimmed" size="xs">Email cannot be changed.</Text>
+                <MetadataText component="p">Email cannot be changed.</MetadataText>
 
                 <Group>
-                  <Button loading={profileLoading} type="submit">
+                  <Button loading={profileLoading} type="submit" size="md">
                     Save Changes
                   </Button>
                   <Button
@@ -403,6 +399,7 @@ export default function AccountPage({ initialUser }) {
                       setProfileData({ name: user.name || '' })
                       setProfileError('')
                     }}
+                    size="md"
                     type="button"
                     variant="default"
                   >
@@ -411,101 +408,99 @@ export default function AccountPage({ initialUser }) {
                 </Group>
               </Stack>
             ) : (
-              <Stack gap={4}>
-                <Text><strong>Name:</strong> {user.name || 'Not set'}</Text>
-                <Text><strong>Email:</strong> {user.email}</Text>
+              <Stack gap="var(--gds-space-2xs)">
+                <BodyText><strong>Name:</strong> {user.name || 'Not set'}</BodyText>
+                <BodyText><strong>Email:</strong> {user.email}</BodyText>
               </Stack>
             )}
           </Stack>
-        </Card>
+        </SectionPanel>
 
-        <Card>
+        <SectionPanel
+          description="Services that currently have access to your SSO account."
+          divided={false}
+          title="Connected Services"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <Text fw={600} size="lg">Connected Services</Text>
-            <Text c="dimmed" size="sm">Services that currently have access to your SSO account.</Text>
-
             {authsLoading ? (
-              <Group justify="center" py="md">
-                <Loader size="sm" />
-              </Group>
+              <StateBlock compact title="Loading connected services" variant="loading" />
             ) : authorizations.length === 0 ? (
-              <Text c="dimmed" size="sm">No connected services yet.</Text>
+              <MetadataText component="p">No connected services yet.</MetadataText>
             ) : (
               <Stack gap="sm">
                 {authorizations.map((auth) => (
-                  <Card key={auth._id} withBorder>
+                  <SectionPanel key={auth._id}>
                     <Group justify="space-between" align="flex-start">
-                      <Stack gap={2}>
-                        <Text fw={600}>{auth.clientName || auth.clientId}</Text>
-                        <Text c="dimmed" size="xs">
+                      <Stack gap="var(--gds-space-3xs)">
+                        <LabelText component="p">{auth.clientName || auth.clientId}</LabelText>
+                        <MetadataText component="p">
                           Granted: {new Date(auth.createdAt).toLocaleDateString()}
-                        </Text>
+                        </MetadataText>
                         {auth.scope ? (
-                          <Text c="dimmed" size="xs">
+                          <MetadataText component="p">
                             Scopes: {auth.scope}
-                          </Text>
+                          </MetadataText>
                         ) : null}
                       </Stack>
                       <Button
                         color="red"
                         onClick={() => handleRevokeService(auth._id, auth.clientName || auth.clientId)}
+                        size="md"
                         variant="light"
                       >
                         Revoke
                       </Button>
                     </Group>
-                  </Card>
+                  </SectionPanel>
                 ))}
               </Stack>
             )}
           </Stack>
-        </Card>
+        </SectionPanel>
 
-        <Card>
+        <SectionPanel
+          action={!changingPassword ? (
+            <Button onClick={() => setChangingPassword(true)} variant="default" size="md">
+              Change Password
+            </Button>
+          ) : null}
+          description="Change your password."
+          divided={false}
+          title="Security"
+          titleOrder={2}
+        >
           <Stack gap="md">
-            <Group justify="space-between" align="flex-start">
-              <div>
-                <Text fw={600} size="lg">Security</Text>
-                <Text c="dimmed" size="sm">Change your password.</Text>
-              </div>
-              {!changingPassword ? (
-                <Button onClick={() => setChangingPassword(true)} variant="default">
-                  Change Password
-                </Button>
-              ) : null}
-            </Group>
-
             {changingPassword ? (
               <Stack component="form" gap="md" onSubmit={handlePasswordChange}>
                 {passwordError ? (
-                  <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                    {passwordError}
-                  </Alert>
+                  <InlineAlert severity="error" title={passwordError} />
                 ) : null}
                 {passwordSuccess ? (
-                  <Alert color="green" icon={<IconCircleCheck size={18} />}>
-                    Password changed successfully.
-                  </Alert>
+                  <InlineAlert severity="success" title="Password changed successfully." />
                 ) : null}
 
                 <PasswordInput
                   label="Current Password"
                   onChange={(event) => setPasswordData({ ...passwordData, currentPassword: event.currentTarget.value })}
+                  size="md"
                   value={passwordData.currentPassword}
                 />
                 <PasswordInput
                   label="New Password"
                   onChange={(event) => setPasswordData({ ...passwordData, newPassword: event.currentTarget.value })}
+                  size="md"
                   value={passwordData.newPassword}
                 />
                 <PasswordInput
                   label="Confirm New Password"
                   onChange={(event) => setPasswordData({ ...passwordData, confirmPassword: event.currentTarget.value })}
+                  size="md"
                   value={passwordData.confirmPassword}
                 />
 
                 <Group>
-                  <Button loading={passwordLoading} type="submit">
+                  <Button loading={passwordLoading} type="submit" size="md">
                     Change Password
                   </Button>
                   <Button
@@ -514,6 +509,7 @@ export default function AccountPage({ initialUser }) {
                       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
                       setPasswordError('')
                     }}
+                    size="md"
                     type="button"
                     variant="default"
                   >
@@ -523,7 +519,7 @@ export default function AccountPage({ initialUser }) {
               </Stack>
             ) : null}
           </Stack>
-        </Card>
+        </SectionPanel>
 
         <SectionPanel
           description="Submit an authenticated request for review. Your account is not removed until the SSO case is approved and each connected system reports its deletion evidence."
@@ -531,7 +527,7 @@ export default function AccountPage({ initialUser }) {
           title="Account and photo deletion"
           tone="warning"
         >
-          <GdsButton component={Link} href="/data-deletion">Request account and photo deletion</GdsButton>
+          <Button component={Link} href="/data-deletion" size="md">Request account and photo deletion</Button>
         </SectionPanel>
         </Stack>
       </Container>

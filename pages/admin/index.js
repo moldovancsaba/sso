@@ -1,8 +1,7 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/router'
-import { Box, Loader, Stack, Text, ThemeIcon } from '@mantine/core'
-import { AuthShell } from '@sovereignsquad/gds-core/server'
-import { IconLock } from '@tabler/icons-react'
+import { AuthShell, Button, GdsIcon, InlineAlert, Stack, StateBlock, ThemeIcon } from '@sovereignsquad/gds-core/server'
+import { loginErrorMessage } from '../../lib/loginErrors.mjs'
 import { encodeAdminLoginState, sanitizeAdminRedirectPath } from '../../lib/adminAuthFlow.js'
 
 /**
@@ -16,9 +15,11 @@ import { encodeAdminLoginState, sanitizeAdminRedirectPath } from '../../lib/admi
 export default function AdminLoginPage() {
   const router = useRouter()
   const reauthRequired = router.query.reauth === '1'
+  // WHAT: A failed admin magic link stops here with its message; the button starts the sign-in.
+  const linkError = loginErrorMessage(router.query.error)
 
   useEffect(() => {
-    if (!router.isReady) {
+    if (!router.isReady || linkError) {
       return
     }
 
@@ -38,31 +39,35 @@ export default function AdminLoginPage() {
     // WHAT: Redirect to OAuth authorize endpoint
     // WHY: This will check if user is logged in, has permission, and redirect back
     window.location.href = `/api/oauth/authorize?${params.toString()}`
-  }, [router.isReady, router.query.redirect])
+  }, [router.isReady, router.query.redirect, linkError])
 
   // WHAT: Show loading while redirecting to OAuth
   return (
-    <Box maw={520} mx="auto">
-      <AuthShell
-        brand={
-          <ThemeIcon color="brand" radius="xl" size={56} variant="light">
-            <IconLock size={28} stroke={1.8} />
-          </ThemeIcon>
-        }
-        description={
-          reauthRequired
-            ? 'Recent authentication is required before continuing to the admin dashboard.'
-            : 'Redirecting to the admin authorization flow.'
-        }
-        title="SSO Admin"
-      >
-      <Stack align="center" gap="sm">
-        <Loader color="brand" type="dots" />
-        <Text c="dimmed" size="sm">
-          {reauthRequired ? 'Re-authenticating...' : 'Preparing sign-in...'}
-        </Text>
+    <AuthShell
+      brand={
+        <ThemeIcon radius="xl" size="var(--gds-icon-size-3xl)" variant="light">
+          <GdsIcon name="Lock" size="2xl" />
+        </ThemeIcon>
+      }
+      description={
+        linkError
+          ? 'Sign in to continue to the admin dashboard.'
+          : reauthRequired
+          ? 'Recent authentication is required before continuing to the admin dashboard.'
+          : 'Redirecting to the admin authorization flow.'
+      }
+      title="SSO Admin"
+    >
+    {linkError ? (
+      <Stack gap="md">
+        <InlineAlert severity="error" title={linkError} />
+        <Button component="a" fullWidth href="/admin" size="md">
+          Continue to admin sign-in
+        </Button>
       </Stack>
-      </AuthShell>
-    </Box>
+    ) : (
+      <StateBlock compact title={reauthRequired ? 'Re-authenticating...' : 'Preparing sign-in...'} variant="loading" />
+    )}
+    </AuthShell>
   )
 }
