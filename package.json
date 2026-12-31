@@ -1,6 +1,6 @@
 {
   "name": "@moldovancsaba/universal-sso",
-  "version": "5.50.0",
+  "version": "5.50.1",
   "description": "A universal Single Sign-On (SSO) service that can be integrated into any project",
   "type": "module",
   "scripts": {
@@ -81,12 +81,12 @@
       "minimatch": "^11.0.8"
     },
     "@istanbuljs/load-nyc-config": {
-      "js-yaml": "^4.3.2"
+      "js-yaml": "^4.3.3"
     },
     "@sovereignsquad/gds-core": "7.17.0",
     "@sovereignsquad/gds-theme": "7.17.0",
     "@sovereignsquad/gds-admin": "7.17.0",
-    "glob": "^14.0.6",
+    "glob": "^15.0.5",
     "@typescript-eslint/typescript-estree": {
       "minimatch": "^11.0.8"
     }
