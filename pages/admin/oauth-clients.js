@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
 import {
   ActionIcon,
   Badge,
@@ -27,8 +26,9 @@ import {
   ResponsiveDataView,
 } from '@sovereignsquad/gds-admin/client'
 import { isMachineOnly } from '../../lib/oauth/grantTypes.mjs'
-import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
+import { ADMIN_CLIENT_ID, fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
 import AdminPageHeader from '../../lib/AdminPageHeader.js'
+import { useFreshAdminSignIn } from '../../lib/useFreshAdminSignIn.js'
 
 function initialClientForm() {
   return {
@@ -58,12 +58,10 @@ function toggleGrantType(current, value, checked) {
   return current.filter((grantType) => grantType !== value)
 }
 
-function isErrorMessage(message) {
-  return message.includes('Error') || message.includes('Failed') || message.includes('Invalid')
-}
-
 function ClientActions({ admin, client, onDelete, onEdit, onRegenerateSecret, onToggleStatus }) {
   if (admin?.role !== 'admin') return null
+  // The server refuses both for the app these pages sign in with.
+  const isAdminApp = client.client_id === ADMIN_CLIENT_ID
 
   return (
     <Group gap="xs" wrap="wrap">
@@ -73,17 +71,21 @@ function ClientActions({ admin, client, onDelete, onEdit, onRegenerateSecret, on
       <Button onClick={() => onRegenerateSecret(client.client_id, client.name)} size="md" variant="default">
         Regenerate Secret
       </Button>
-      <Button onClick={() => onToggleStatus(client.client_id, client.status)} size="md" variant="default">
-        {client.status === 'active' ? 'Suspend' : 'Activate'}
-      </Button>
-      <Button color="red" onClick={() => onDelete(client.client_id, client.name)} size="md">
-        Delete
-      </Button>
+      {isAdminApp && client.status === 'active' ? null : (
+        <Button onClick={() => onToggleStatus(client)} size="md" variant="default">
+          {client.status === 'active' ? 'Suspend' : 'Activate'}
+        </Button>
+      )}
+      {isAdminApp ? null : (
+        <Button color="red" onClick={() => onDelete(client.client_id, client.name)} size="md">
+          Delete
+        </Button>
+      )}
     </Group>
   )
 }
 
-function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAction, onCancel, creating = false, title }) {
+function ClientForm({ ariaLabel, error, formData, loading, onChange, onSubmit, submitAction, onCancel, creating = false, title }) {
   const publicClient = formData.token_endpoint_auth_method === 'none'
   return (
     <AdminCrudForm
@@ -94,6 +96,7 @@ function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAc
       }}
       ariaLabel={ariaLabel}
       onSubmit={onSubmit}
+      status={error ? { state: 'error', title: error } : undefined}
       title={title}
     >
       <AdminTextInput
@@ -202,12 +205,16 @@ function ClientForm({ ariaLabel, formData, loading, onChange, onSubmit, submitAc
 export default function OAuthClientsPage() {
   const { confirm, confirmDestructive } = useGdsConfirm()
   const { notifyActionComplete, notifyError } = useGdsToasts()
+  const ensureFreshSignIn = useFreshAdminSignIn()
   const [admin, setAdmin] = useState(null)
   const [clients, setClients] = useState([])
   const [editingClientId, setEditingClientId] = useState(null)
   const [formData, setFormData] = useState(initialClientForm())
   const [loading, setLoading] = useState(true)
-  const [message, setMessage] = useState('')
+  const [formError, setFormError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  // The form as it was opened, to know whether closing it would throw something away.
+  const [openedForm, setOpenedForm] = useState(null)
   const [newClientSecret, setNewClientSecret] = useState(null)
   const [showCreateForm, setShowCreateForm] = useState(false)
 
@@ -225,7 +232,7 @@ export default function OAuthClientsPage() {
     } catch (e) {
       if (!isAuthRedirectError(e)) {
         console.error('Session check error:', e)
-        setMessage(e.message || 'Failed to load OAuth clients')
+        setLoadError(e.message || 'The app list could not be loaded.')
       }
     } finally {
       setLoading(false)
@@ -250,6 +257,30 @@ export default function OAuthClientsPage() {
     setEditingClientId(null)
     setShowCreateForm(false)
     setFormData(initialClientForm())
+    setFormError('')
+  }
+
+  async function closeEditor() {
+    const changed = JSON.stringify(formData) !== JSON.stringify(openedForm)
+    if (changed && !await confirm({
+      title: 'Close without saving?',
+      message: 'What you typed will be lost.',
+      confirmLabel: 'Close without saving',
+      cancelLabel: 'Keep editing',
+      danger: true,
+    })) return false
+    resetEditorState()
+    return true
+  }
+
+  async function openCreateForm() {
+    if (!await ensureFreshSignIn()) return
+    const blank = initialClientForm()
+    setEditingClientId(null)
+    setFormData(blank)
+    setOpenedForm(blank)
+    setFormError('')
+    setShowCreateForm(true)
   }
 
   function parseFormPayload() {
@@ -290,7 +321,7 @@ export default function OAuthClientsPage() {
   async function handleCreateClient(event) {
     event.preventDefault()
     setLoading(true)
-    setMessage('')
+    setFormError('')
     setNewClientSecret(null)
 
     try {
@@ -301,12 +332,15 @@ export default function OAuthClientsPage() {
       })
       const publicClient = formData.token_endpoint_auth_method === 'none'
       setNewClientSecret(publicClient ? null : data.client_secret)
-      setMessage(publicClient ? 'Public client created. Copy its client ID for your app.' : 'Client created successfully. Save the secret now.')
+      notifyActionComplete({
+        title: 'App created',
+        message: publicClient ? 'Copy its client ID for your app.' : 'Save the secret now.',
+      })
       resetEditorState()
       await loadClients()
     } catch (err) {
       if (!isAuthRedirectError(err)) {
-        setMessage(err.message || 'Failed to create client')
+        setFormError(err.message || 'The app was not created. Please try again.')
       }
     } finally {
       setLoading(false)
@@ -316,7 +350,7 @@ export default function OAuthClientsPage() {
   async function handleUpdateClient(event) {
     event.preventDefault()
     setLoading(true)
-    setMessage('')
+    setFormError('')
 
     try {
       await fetchAdminJson(`/api/admin/oauth-clients/${editingClientId}`, {
@@ -324,12 +358,12 @@ export default function OAuthClientsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(parseFormPayload()),
       })
-      setMessage('Client updated successfully.')
+      notifyActionComplete({ title: 'App saved' })
       resetEditorState()
       await loadClients()
     } catch (err) {
       if (!isAuthRedirectError(err)) {
-        setMessage(err.message || 'Failed to update client')
+        setFormError(err.message || 'The app was not saved. Please try again.')
       }
     } finally {
       setLoading(false)
@@ -351,32 +385,39 @@ export default function OAuthClientsPage() {
       await fetchAdminJson(`/api/admin/oauth-clients/${clientId}`, {
         method: 'DELETE',
       })
-      setMessage(`Client "${clientName}" deleted successfully.`)
+      notifyActionComplete({ title: `${clientName} deleted` })
       await loadClients()
     } catch (err) {
       if (!isAuthRedirectError(err)) {
-        setMessage(err.message || 'Failed to delete client')
+        notifyError({ title: `${clientName} not deleted`, message: err.message })
       }
     } finally {
       setLoading(false)
     }
   }
 
-  async function handleToggleStatus(clientId, currentStatus) {
-    const newStatus = currentStatus === 'active' ? 'suspended' : 'active'
+  async function handleToggleStatus(client) {
+    const suspend = client.status === 'active'
+    if (suspend && !await confirm({
+      title: 'Suspend this app?',
+      message: 'Nobody can sign in to it until you activate it again.',
+      targetName: client.name,
+      confirmLabel: 'Suspend',
+      danger: true,
+    })) return
 
     try {
       setLoading(true)
-      await fetchAdminJson(`/api/admin/oauth-clients/${clientId}`, {
+      await fetchAdminJson(`/api/admin/oauth-clients/${client.client_id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({ status: suspend ? 'suspended' : 'active' }),
       })
-      setMessage(`Client status updated to ${newStatus}.`)
+      notifyActionComplete({ title: suspend ? `${client.name} suspended` : `${client.name} activated` })
       await loadClients()
     } catch (err) {
       if (!isAuthRedirectError(err)) {
-        setMessage(err.message || 'Failed to update client status')
+        notifyError({ title: suspend ? `${client.name} not suspended` : `${client.name} not activated`, message: err.message })
       }
     } finally {
       setLoading(false)
@@ -397,25 +438,24 @@ export default function OAuthClientsPage() {
 
     try {
       setLoading(true)
-      setMessage('')
       const data = await fetchAdminJson(`/api/admin/oauth-clients/${clientId}/regenerate-secret`, {
         method: 'POST',
       })
       setNewClientSecret(data.client_secret)
-      setMessage(`Secret regenerated for "${clientName}". Save it now.`)
       await loadClients()
     } catch (err) {
       if (!isAuthRedirectError(err)) {
-        setMessage(err.message || 'Failed to regenerate secret')
+        notifyError({ title: `The secret of ${clientName} is unchanged`, message: err.message })
       }
     } finally {
       setLoading(false)
     }
   }
 
-  function handleStartEdit(client) {
-    setEditingClientId(client.client_id)
-    setFormData({
+  async function handleStartEdit(client) {
+    if (showCreateForm && !await closeEditor()) return
+    if (!await ensureFreshSignIn()) return
+    const form = {
       name: client.name,
       description: client.description || '',
       redirect_uris: client.redirect_uris.join('\n'),
@@ -428,7 +468,11 @@ export default function OAuthClientsPage() {
       grant_types: client.grant_types && client.grant_types.length > 0
         ? client.grant_types
         : ['authorization_code', 'refresh_token'],
-    })
+    }
+    setEditingClientId(client.client_id)
+    setFormData(form)
+    setOpenedForm(form)
+    setFormError('')
     setShowCreateForm(false)
   }
 
@@ -446,7 +490,7 @@ export default function OAuthClientsPage() {
       await logoutAdmin()
     } catch (logoutError) {
       console.error('Logout error:', logoutError)
-      setMessage('Logout failed. Please try again.')
+      notifyError({ title: 'You are still signed in', message: 'The sign-out did not work. Please try again.' })
     }
   }
 
@@ -475,11 +519,7 @@ export default function OAuthClientsPage() {
           actions={admin?.role === 'admin' ? (
               <Button
                 leftSection={<GdsIcon name="Add" size="md" />}
-                onClick={() => {
-                  setEditingClientId(null)
-                  setFormData(initialClientForm())
-                  setShowCreateForm((current) => !current)
-                }}
+                onClick={() => void (showCreateForm ? closeEditor() : openCreateForm())}
                 size="md"
               >
                 {showCreateForm ? 'Close Create Form' : 'New Client'}
@@ -487,39 +527,46 @@ export default function OAuthClientsPage() {
             ) : null}
         />
 
-      {message ? (
-        <InlineAlert severity={isErrorMessage(message) ? 'error' : 'info'} title={message} />
+      {loadError ? (
+        <InlineAlert severity="error" title={loadError} />
       ) : null}
 
-      {newClientSecret ? (
-        <InlineAlert
-          action={(
-            <Stack gap="sm">
-              <DocsCodeBlock code={newClientSecret} title="Client secret" />
-              <Group justify="flex-end">
-                <Button onClick={() => setNewClientSecret(null)} variant="default" size="md">
-                  I&apos;ve saved it
-                </Button>
-              </Group>
-            </Stack>
-          )}
-          message="This secret will not be shown again."
-          severity="warning"
-          title="Save client secret now"
-        />
-      ) : null}
-
+      {/* Shown once only, so a tap outside or Escape must not throw it away. */}
       <Modal
-        onClose={resetEditorState}
+        closeOnClickOutside={false}
+        closeOnEscape={false}
+        onClose={() => setNewClientSecret(null)}
+        opened={Boolean(newClientSecret)}
+        size="lg"
+        title="Save this client secret now"
+        withCloseButton={false}
+      >
+        <Stack gap="md">
+          <BodyText>It will not be shown again. The app needs it to sign users in.</BodyText>
+          <DocsCodeBlock code={newClientSecret || ''} title="Client secret" />
+          <Group justify="flex-end">
+            <Button onClick={() => setNewClientSecret(null)} size="md">
+              I&apos;ve saved it
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      {/* A tap beside this long form must not throw the typing away; X and Cancel ask first. */}
+      <Modal
+        closeOnClickOutside={false}
+        closeOnEscape={false}
+        onClose={() => void closeEditor()}
         opened={Boolean(editingClientId)}
         size="lg"
         title="Edit OAuth Client"
       >
         <ClientForm
           ariaLabel="Edit OAuth Client"
+          error={formError}
           formData={formData}
           loading={loading}
-          onCancel={resetEditorState}
+          onCancel={() => void closeEditor()}
           onChange={updateForm}
           onSubmit={handleUpdateClient}
           submitAction="save"
@@ -529,9 +576,10 @@ export default function OAuthClientsPage() {
       {showCreateForm && admin?.role === 'admin' ? (
         <SectionPanel>
           <ClientForm
+            error={formError}
             formData={formData}
             loading={loading}
-            onCancel={() => setShowCreateForm(false)}
+            onCancel={() => void closeEditor()}
             onChange={updateForm}
             onSubmit={handleCreateClient}
             creating
@@ -670,6 +718,9 @@ function ClientCardContent({
   handleStartEdit,
   handleToggleStatus,
 }) {
+  const [showDetails, setShowDetails] = useState(false)
+  const detailsId = `client-details-${client.client_id}`
+
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
@@ -712,6 +763,19 @@ function ClientCardContent({
         />
       </Group>
 
+      <Button
+        aria-controls={showDetails ? detailsId : undefined}
+        aria-expanded={showDetails}
+        fullWidth
+        onClick={() => setShowDetails((current) => !current)}
+        size="md"
+        variant="subtle"
+      >
+        {showDetails ? 'Hide details' : 'Show details'}
+      </Button>
+
+      {showDetails ? (
+      <Stack gap="md" id={detailsId}>
       <DocsCodeBlock code={client.client_id} title="Client ID" />
 
       <div>
@@ -738,6 +802,8 @@ function ClientCardContent({
         <BodyText>Created: {new Date(client.created_at).toLocaleDateString()}</BodyText>
         <BodyText>Updated: {new Date(client.updated_at).toLocaleDateString()}</BodyText>
       </Group>
+      </Stack>
+      ) : null}
     </Stack>
   )
 }

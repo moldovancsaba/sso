@@ -92,6 +92,7 @@ export default async function handler(req, res) {
  *       name: string,
  *       role: 'admin' | 'user' | 'none',
  *       status: 'approved' | 'pending' | 'revoked',
+ *       hasRecord: boolean (false: the user never had access, nothing was revoked),
  *       createdAt?: string (ISO 8601 with milliseconds),
  *       updatedAt?: string (ISO 8601 with milliseconds),
  *     }
@@ -126,6 +127,7 @@ async function handleGet(req, res, userId) {
         description: client.description,
         role: permission.role || 'none',
         status: permission.status || 'revoked',
+        hasRecord: true,
         createdAt: permission.createdAt,
         updatedAt: permission.updatedAt,
         grantedAt: permission.grantedAt || null,
@@ -140,6 +142,7 @@ async function handleGet(req, res, userId) {
         description: client.description,
         role: 'none',
         status: 'revoked',
+        hasRecord: false,
         createdAt: null,
         updatedAt: null,
         grantedAt: null,

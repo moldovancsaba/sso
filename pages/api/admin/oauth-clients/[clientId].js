@@ -14,6 +14,7 @@ import { getClient, updateClient, deleteClient } from '../../../../lib/oauth/cli
 import { BrandingValidationError, BrandingVersionConflictError, BrandingNotFoundError } from '../../../../lib/oauth/branding.mjs'
 import logger from '../../../../lib/logger.mjs'
 import { runCors } from '../../../../lib/cors.mjs'
+import { ADMIN_CLIENT_ID } from '../../../../lib/adminAuthFlow.js'
 
 export default async function handler(req, res) {
   // Apply CORS
@@ -67,6 +68,12 @@ export default async function handler(req, res) {
 
       const updates = req.body
 
+      // WHAT: The client this admin console signs in with must stay active.
+      // WHY: Suspending or deleting it locks every admin out, with nobody left to undo it.
+      if (clientId === ADMIN_CLIENT_ID && updates?.status !== undefined && updates.status !== 'active') {
+        return res.status(409).json({ error: 'The SSO admin app cannot be suspended. Nobody could sign in to these pages any more.' })
+      }
+
       // Don't allow updating client_id or owner_user_id
       delete updates.client_id
       delete updates.owner_user_id
@@ -108,6 +115,10 @@ export default async function handler(req, res) {
           clientId,
         })
         return res.status(403).json({ error: 'Forbidden: admin role required' })
+      }
+
+      if (clientId === ADMIN_CLIENT_ID) {
+        return res.status(409).json({ error: 'The SSO admin app cannot be deleted. Nobody could sign in to these pages any more.' })
       }
 
       const deleted = await deleteClient(clientId)

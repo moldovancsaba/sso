@@ -139,7 +139,7 @@ export default function AdminDashboard() {
                 View Activity
               </Button>
               <Button component={Link} fullWidth href="/admin/privacy-erasure" leftSection={<GdsIcon name="Checklist" size="md" />} variant="default" size="md">
-                Review erasure requests
+                Deletion requests
               </Button>
               <Button component={Link} fullWidth href="/docs" leftSection={<GdsIcon name="Checklist" size="md" />} variant="default" size="md">
                 Open Documentation

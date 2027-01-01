@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import Head from 'next/head'
-import Link from 'next/link'
 import {
   Badge,
   BodyText,
@@ -26,10 +24,21 @@ import { useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
 import { ResponsiveDataView } from '@sovereignsquad/gds-admin/client'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
 import AdminPageHeader from '../../lib/AdminPageHeader.js'
+import { useFreshAdminSignIn } from '../../lib/useFreshAdminSignIn.js'
+
+const PAGE_SIZE = 25
 
 function loginMethodLabel(method) {
   if (method === 'password') return 'Email+Password'
   return method.charAt(0).toUpperCase() + method.slice(1)
+}
+
+const APP_ACCESS_LABELS = { approved: 'Approved', pending: 'Waiting for approval', revoked: 'Access revoked' }
+
+// WHAT: An app without a stored record reads "No access".
+// WHY: The API answers `revoked` for it too, which looked as if somebody had taken access away.
+function appAccessLabel(app) {
+  return app.hasRecord === false ? 'No access' : APP_ACCESS_LABELS[app.status] || app.status
 }
 
 function openUserDetails(user, setSelectedUser, setShowDetails) {
@@ -40,6 +49,7 @@ function openUserDetails(user, setSelectedUser, setShowDetails) {
 export default function AdminUsersPage() {
   const { confirm, confirmDestructive } = useGdsConfirm()
   const { notifyActionComplete, notifyError } = useGdsToasts()
+  const ensureFreshSignIn = useFreshAdminSignIn()
   const [admin, setAdmin] = useState(null)
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -50,7 +60,8 @@ export default function AdminUsersPage() {
   const [selectedUser, setSelectedUser] = useState(null)
   const [showDetails, setShowDetails] = useState(false)
   const [actionLoading, setActionLoading] = useState(false)
-  const [message, setMessage] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
 
   const [appPermissions, setAppPermissions] = useState([])
   const [appPermissionsLoading, setAppPermissionsLoading] = useState(false)
@@ -75,10 +86,11 @@ export default function AdminUsersPage() {
 
       const data = await fetchAdminJson(`/api/admin/public-users?${params}`)
       setUsers(data.users || [])
+      setLoadError('')
     } catch (err) {
       if (!isAuthRedirectError(err)) {
         console.error('Failed to fetch users:', err)
-        setMessage({ type: 'error', text: err.message || 'An unexpected error occurred' })
+        setLoadError(err.message || 'The user list could not be loaded.')
       }
     } finally {
       setLoading(false)
@@ -176,15 +188,15 @@ export default function AdminUsersPage() {
       // WHAT: Disabling also signs the user out everywhere; say how much was ended.
       const sessions = Number(result?.revokedSessions || 0)
       const tokens = Number(result?.revokedRefreshTokens || 0)
-      setMessage({
-        type: 'success',
-        text: `User disabled. Ended ${sessions} ${sessions === 1 ? 'session' : 'sessions'} and ${tokens} app ${tokens === 1 ? 'sign-in' : 'sign-ins'}.`,
+      notifyActionComplete({
+        title: 'User disabled',
+        message: `Ended ${sessions} ${sessions === 1 ? 'session' : 'sessions'} and ${tokens} app ${tokens === 1 ? 'sign-in' : 'sign-ins'}.`,
       })
       fetchUsers()
       setShowDetails(false)
     } catch (err) {
       if (!isAuthRedirectError(err)) {
-        setMessage({ type: 'error', text: err.data?.message || err.message || 'An unexpected error occurred' })
+        notifyError({ title: err.data?.message || 'User not disabled' })
       }
     } finally {
       setActionLoading(false)
@@ -200,12 +212,12 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ status: 'active' }),
       })
 
-      setMessage({ type: 'success', text: 'User enabled successfully' })
+      notifyActionComplete({ title: 'User enabled' })
       fetchUsers()
       setShowDetails(false)
     } catch (err) {
       if (!isAuthRedirectError(err)) {
-        setMessage({ type: 'error', text: err.message || 'An unexpected error occurred' })
+        notifyError({ title: 'User not enabled', message: err.message })
       }
     } finally {
       setActionLoading(false)
@@ -227,12 +239,12 @@ export default function AdminUsersPage() {
         method: 'DELETE',
       })
 
-      setMessage({ type: 'success', text: 'User deleted successfully' })
+      notifyActionComplete({ title: 'User deleted' })
       fetchUsers()
       setShowDetails(false)
     } catch (err) {
       if (!isAuthRedirectError(err)) {
-        setMessage({ type: 'error', text: err.message || 'An unexpected error occurred' })
+        notifyError({ title: 'User not deleted', message: err.message })
       }
     } finally {
       setActionLoading(false)
@@ -241,7 +253,6 @@ export default function AdminUsersPage() {
 
   const handleGrantAccess = async (userId, clientId, role) => {
     setAppActionLoading((prev) => ({ ...prev, [clientId]: true }))
-    setAppPermissionsError('')
 
     try {
       await fetchAdminJson(`/api/admin/app-permissions/${userId}`, {
@@ -255,7 +266,7 @@ export default function AdminUsersPage() {
     } catch (err) {
       if (!isAuthRedirectError(err)) {
         console.error('Failed to grant access:', err)
-        setAppPermissionsError(err.message || 'Connection error. Please try again.')
+        notifyError({ title: 'Access not granted', message: err.message })
       }
     } finally {
       setAppActionLoading((prev) => ({ ...prev, [clientId]: false }))
@@ -275,7 +286,6 @@ export default function AdminUsersPage() {
     }
 
     setAppActionLoading((prev) => ({ ...prev, [clientId]: true }))
-    setAppPermissionsError('')
 
     try {
       await fetchAdminJson(`/api/admin/app-permissions/${userId}`, {
@@ -289,7 +299,7 @@ export default function AdminUsersPage() {
     } catch (err) {
       if (!isAuthRedirectError(err)) {
         console.error('Failed to revoke access:', err)
-        setAppPermissionsError(err.message || 'Connection error. Please try again.')
+        notifyError({ title: 'Access not revoked', message: err.message })
       }
     } finally {
       setAppActionLoading((prev) => ({ ...prev, [clientId]: false }))
@@ -298,7 +308,6 @@ export default function AdminUsersPage() {
 
   const handleChangeRole = async (userId, clientId, newRole) => {
     setAppActionLoading((prev) => ({ ...prev, [clientId]: true }))
-    setAppPermissionsError('')
 
     try {
       await fetchAdminJson(`/api/admin/app-permissions/${userId}`, {
@@ -312,7 +321,7 @@ export default function AdminUsersPage() {
     } catch (err) {
       if (!isAuthRedirectError(err)) {
         console.error('Failed to change role:', err)
-        setAppPermissionsError(err.message || 'Connection error. Please try again.')
+        notifyError({ title: 'Role not changed', message: err.message })
       }
     } finally {
       setAppActionLoading((prev) => ({ ...prev, [clientId]: false }))
@@ -359,7 +368,7 @@ export default function AdminUsersPage() {
       })
 
       fetchUsers()
-      setMessage({ type: 'success', text: `${providerName} unlinked successfully` })
+      notifyActionComplete({ title: `${providerName} unlinked` })
       if (selectedUser) {
         setSelectedUser((prev) => ({
           ...prev,
@@ -368,7 +377,7 @@ export default function AdminUsersPage() {
       }
     } catch (err) {
       if (!isAuthRedirectError(err)) {
-        setMessage({ type: 'error', text: err.message || 'Connection error' })
+        notifyError({ title: `${providerName} not unlinked`, message: err.data?.details || err.message })
       }
     } finally {
       setUnlinkLoading(false)
@@ -380,7 +389,7 @@ export default function AdminUsersPage() {
       await logoutAdmin()
     } catch (logoutError) {
       console.error('Logout error:', logoutError)
-      setMessage({ type: 'error', text: 'Logout failed. Please try again.' })
+      notifyError({ title: 'You are still signed in', message: 'The sign-out did not work. Please try again.' })
     }
   }
 
@@ -405,11 +414,6 @@ export default function AdminUsersPage() {
   }
 
   return (
-    <>
-      <Head>
-        <title>User Management - SSO Admin</title>
-      </Head>
-
       <Container py="xl" size="xl">
         <Stack gap="lg">
           <AdminPageHeader
@@ -419,8 +423,8 @@ export default function AdminUsersPage() {
             onLogout={handleLogout}
           />
 
-        {message ? (
-          <InlineAlert severity={message.type === 'error' ? 'error' : 'success'} title={message.text} />
+        {loadError ? (
+          <InlineAlert severity="error" title={loadError} />
         ) : null}
 
         <SectionPanel
@@ -434,7 +438,10 @@ export default function AdminUsersPage() {
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <TextInput
               label="Search"
-              onChange={(event) => setSearch(event.currentTarget.value)}
+              onChange={(event) => {
+                setSearch(event.currentTarget.value)
+                setVisibleCount(PAGE_SIZE)
+              }}
               placeholder="Email, name, or ID..."
               size="md"
               value={search}
@@ -446,7 +453,10 @@ export default function AdminUsersPage() {
                 { label: 'Disabled Only', value: 'disabled' },
               ]}
               label="Status Filter"
-              onChange={(value) => setFilter(value)}
+              onChange={(value) => {
+                setFilter(value)
+                setVisibleCount(PAGE_SIZE)
+              }}
               size="md"
               value={filter}
               allowDeselect={false}
@@ -458,18 +468,30 @@ export default function AdminUsersPage() {
                 { label: 'Last Login', value: 'lastLoginAt' },
               ]}
               label="Sort By"
-              onChange={(value) => setSortBy(value)}
+              onChange={(value) => {
+                setSortBy(value)
+                setSortOrder(value === 'email' ? 'asc' : 'desc')
+                setVisibleCount(PAGE_SIZE)
+              }}
               size="md"
               value={sortBy}
               allowDeselect={false}
             />
             <Select
-              data={[
-                { label: 'Newest First', value: 'desc' },
-                { label: 'Oldest First', value: 'asc' },
-              ]}
+              data={sortBy === 'email'
+                ? [
+                    { label: 'A to Z', value: 'asc' },
+                    { label: 'Z to A', value: 'desc' },
+                  ]
+                : [
+                    { label: 'Newest First', value: 'desc' },
+                    { label: 'Oldest First', value: 'asc' },
+                  ]}
               label="Sort Order"
-              onChange={(value) => setSortOrder(value)}
+              onChange={(value) => {
+                setSortOrder(value)
+                setVisibleCount(PAGE_SIZE)
+              }}
               size="md"
               value={sortOrder}
               allowDeselect={false}
@@ -545,7 +567,7 @@ export default function AdminUsersPage() {
                   ),
                 },
               ]}
-              data={filteredUsers}
+              data={filteredUsers.slice(0, visibleCount)}
               emptyDescription="No users match the current search and status filters."
               emptyTitle="No users found"
               getRowKey={(user) => user.id}
@@ -582,6 +604,14 @@ export default function AdminUsersPage() {
                 </SectionPanel>
               )}
             />
+            {filteredUsers.length > visibleCount ? (
+              <Stack align="center" gap="xs">
+                <MetadataText component="p">Showing {visibleCount} of {filteredUsers.length} users</MetadataText>
+                <Button onClick={() => setVisibleCount((count) => count + PAGE_SIZE)} size="md" variant="default">
+                  Load more
+                </Button>
+              </Stack>
+            ) : null}
           </Stack>
         </SectionPanel>
 
@@ -679,18 +709,19 @@ export default function AdminUsersPage() {
                           </div>
                           <Group gap="xs">
                             <StatusBadge status={isApproved ? 'success' : isPending ? 'warning' : 'neutral'}>
-                              {app.status}
+                              {appAccessLabel(app)}
                             </StatusBadge>
-                            <Badge variant="outline">Role: {app.role}</Badge>
+                            {app.role && app.role !== 'none' ? <Badge variant="outline">Role: {app.role}</Badge> : null}
                           </Group>
                           <Select
+                            aria-label={`Role in ${app.name}`}
                             data={[
                               { label: 'User', value: 'user' },
                               { label: 'Admin', value: 'admin' },
                             ]}
                             onChange={(value) => handleRoleSelectChange(app.clientId, value)}
                             size="md"
-                            value={isApproved ? app.role : currentRole}
+                            value={currentRole}
                             allowDeselect={false}
                           />
 
@@ -704,15 +735,15 @@ export default function AdminUsersPage() {
                               {isPending ? 'Approve' : 'Grant Access'}
                             </Button>
                           ) : (
-                            <Group grow>
+                            <SimpleGrid cols={{ base: 1, sm: 2 }}>
                               <Button
                                 disabled={isLoading || appPermissionsLoading}
-                                onClick={() => handleChangeRole(selectedUser.id, app.clientId, selectedRoles[app.clientId] || app.role)}
+                                onClick={() => handleChangeRole(selectedUser.id, app.clientId, currentRole)}
                                 loading={isLoading}
                                 size="md"
                                 variant="default"
                               >
-                                Update Role
+                                Save role
                               </Button>
                               <Button
                                 color="red"
@@ -723,7 +754,7 @@ export default function AdminUsersPage() {
                               >
                                 Revoke
                               </Button>
-                            </Group>
+                            </SimpleGrid>
                           )}
                         </Stack>
                       </SectionPanel>
@@ -742,7 +773,8 @@ export default function AdminUsersPage() {
                       .map((provider) => ({
                         provider,
                         label: `Link ${provider === 'facebook' ? 'Facebook' : 'Google'}`,
-                        onClick: () => {
+                        onClick: async () => {
+                          if (!await ensureFreshSignIn()) return
                           setLinkingProvider(provider)
                           setLinkFormData({ providerId: '', email: '', name: '', picture: '' })
                           setLinkError('')
@@ -825,6 +857,5 @@ export default function AdminUsersPage() {
         </Modal>
         </Stack>
       </Container>
-    </>
   )
 }

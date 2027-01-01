@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import Head from 'next/head'
-import Link from 'next/link'
 import {
   Badge,
   BodyText,
@@ -53,6 +51,8 @@ export async function getServerSideProps(context) {
   }
 }
 
+const PAGE_SIZE = 50
+
 const eventLabels = {
   access_attempt: 'Access Attempt',
   access_granted: 'Access Granted',
@@ -86,7 +86,8 @@ export default function ActivityDashboard({ admin }) {
   const [loading, setLoading] = useState(true)
   const [logs, setLogs] = useState([])
   const [pagination, setPagination] = useState({ total: 0, hasMore: false })
-  const [skip, setSkip] = useState(0)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [moreError, setMoreError] = useState('')
   const [timeRange, setTimeRange] = useState('7d')
 
   async function handleLogout() {
@@ -98,39 +99,71 @@ export default function ActivityDashboard({ admin }) {
     }
   }
 
-  const fetchLogs = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const params = new URLSearchParams({
-        timeRange,
-        eventType,
-        limit: '50',
-        skip: skip.toString(),
-      })
+  const requestLogs = useCallback(async (skip) => {
+    const params = new URLSearchParams({
+      timeRange,
+      eventType,
+      limit: String(PAGE_SIZE),
+      skip: String(skip),
+    })
 
-      const res = await fetch(`/api/admin/activity?${params}`, {
-        credentials: 'include',
-      })
+    const res = await fetch(`/api/admin/activity?${params}`, {
+      credentials: 'include',
+    })
 
-      if (!res.ok) {
-        throw new Error('Failed to load activity logs')
+    if (!res.ok) {
+      throw new Error('The activity list could not be loaded. Please try again.')
+    }
+
+    return res.json()
+  }, [eventType, timeRange])
+
+  useEffect(() => {
+    // An answer for filters the admin has already changed must not replace the newer one.
+    let current = true
+
+    async function loadFirstPage() {
+      setLoading(true)
+      setError('')
+      setMoreError('')
+      try {
+        const data = await requestLogs(0)
+        if (!current) return
+        setLogs(data.logs || [])
+        setPagination(data.pagination || { total: 0, hasMore: false })
+      } catch (err) {
+        console.error('Activity fetch error:', err)
+        if (!current) return
+        setLogs([])
+        setPagination({ total: 0, hasMore: false })
+        setError(err.message)
+      } finally {
+        if (current) setLoading(false)
       }
+    }
 
-      const data = await res.json()
-      setLogs(data.logs || [])
+    void loadFirstPage()
+    return () => { current = false }
+  }, [requestLogs])
+
+  async function loadMore() {
+    setLoadingMore(true)
+    setMoreError('')
+    try {
+      const data = await requestLogs(logs.length)
+      // New events push older ones down between two pages; keep each row once.
+      setLogs((current) => {
+        const known = new Set(current.map((log) => log._id))
+        return [...current, ...(data.logs || []).filter((log) => !known.has(log._id))]
+      })
       setPagination(data.pagination || { total: 0, hasMore: false })
     } catch (err) {
       console.error('Activity fetch error:', err)
-      setError(err.message || 'Failed to load activity logs')
+      setMoreError(err.message)
     } finally {
-      setLoading(false)
+      setLoadingMore(false)
     }
-  }, [eventType, skip, timeRange])
-
-  useEffect(() => {
-    fetchLogs()
-  }, [fetchLogs])
+  }
 
   const formatTimestamp = (timestamp) => {
     const date = new Date(timestamp)
@@ -143,15 +176,10 @@ export default function ActivityDashboard({ admin }) {
   }
 
   return (
-    <>
-      <Head>
-        <title>Activity Dashboard - SSO Admin</title>
-      </Head>
-
       <Container py="xl" size="xl">
         <Stack gap="lg">
           <AdminPageHeader
-            description="Cross-app user access attempts, permission changes, and login events."
+            description="Who was given access to an app, whose role changed, and whose access was revoked."
             title="Activity Dashboard"
             admin={admin}
             onLogout={handleLogout}
@@ -159,7 +187,7 @@ export default function ActivityDashboard({ admin }) {
 
           <SectionPanel
             action={<Badge variant="light">{pagination.total}</Badge>}
-            description="Filter audit activity by time range and event family."
+            description="Choose a time range and a kind of event."
             divided={false}
             title="Activity Filters"
             titleOrder={2}
@@ -177,7 +205,6 @@ export default function ActivityDashboard({ admin }) {
               label="Time Range"
               onChange={(value) => {
                 setTimeRange(value)
-                setSkip(0)
               }}
               size="md"
               value={timeRange}
@@ -186,14 +213,11 @@ export default function ActivityDashboard({ admin }) {
             <Select
               data={[
                 { label: 'All Events', value: 'all' },
-                { label: 'Access Attempts', value: 'access_attempts' },
                 { label: 'Permission Changes', value: 'permission_changes' },
-                { label: 'Login Events', value: 'login_events' },
               ]}
               label="Event Type"
               onChange={(value) => {
                 setEventType(value)
-                setSkip(0)
               }}
               size="md"
               value={eventType}
@@ -210,12 +234,12 @@ export default function ActivityDashboard({ admin }) {
           {loading ? (
             <SectionPanel>
               <StateBlock
-                description="Fetching cross-app access attempts and login events."
+                description="Fetching access and role changes."
                 variant="loading"
                 title="Loading activity"
               />
             </SectionPanel>
-          ) : logs.length === 0 ? (
+          ) : logs.length === 0 && !error ? (
             <SectionPanel>
               <StateBlock
                 description="No activity logs match the selected filters yet."
@@ -288,16 +312,17 @@ export default function ActivityDashboard({ admin }) {
               ))}
 
               {pagination.hasMore ? (
-                <Group justify="center">
-                  <Button onClick={() => setSkip(skip + 50)} variant="default" size="md">
-                    Load More
+                <Stack align="center" gap="xs">
+                  {moreError ? <InlineAlert severity="error" title={moreError} /> : null}
+                  <MetadataText component="p">Showing {logs.length} of {pagination.total} events</MetadataText>
+                  <Button loading={loadingMore} onClick={() => void loadMore()} variant="default" size="md">
+                    Load more
                   </Button>
-                </Group>
+                </Stack>
               ) : null}
             </Stack>
           )}
         </Stack>
       </Container>
-    </>
   )
 }
