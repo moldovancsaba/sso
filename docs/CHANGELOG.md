@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.53.0] - 2027-01-01
+
+### Added
+
+- Sign-in logs (access attempts) are deleted after 90 days, as the privacy policy and the terms say. The history of permission changes stays.
+
 ## [5.52.0] - 2027-01-01
 
 Phone and desktop review of every page (37 findings), and a firmer sign-in.
