@@ -1,18 +1,21 @@
+import Head from 'next/head'
 import Link from 'next/link'
+import SiteFooter from '../lib/SiteFooter.js'
 import {
   Anchor,
   ArticleShell,
   Box,
   GdsProse,
-  Group,
-  MetadataText,
-  PublicBrandFooter,
   PublicShell,
   Stack,
 } from '@sovereignsquad/gds-core/server'
 
 export default function TermsPage() {
   return (
+    <>
+    <Head>
+      <title>Terms of service - DoneIsBetter SSO</title>
+    </Head>
     <PublicShell
       brand={
         <Anchor component={Link} href="/" fw="var(--gds-weight-bold)" td="none">
@@ -20,21 +23,7 @@ export default function TermsPage() {
         </Anchor>
       }
       compact
-      footer={
-        <PublicBrandFooter
-          brandTitle="DoneIsBetter"
-          compact
-          description="Universal SSO service for shared identity, OAuth, and centralized account access."
-          legal={<MetadataText>© 2025 DoneIsBetter. All rights reserved.</MetadataText>}
-          secondary={
-            <Group gap="md">
-              <Anchor component={Link} href="/" size="xs">Home</Anchor>
-              <Anchor component={Link} href="/privacy" size="xs">Privacy Policy</Anchor>
-              <Anchor component={Link} href="/data-deletion" size="xs">Data Deletion</Anchor>
-            </Group>
-          }
-        />
-      }
+      footer={<SiteFooter />}
       maxContentWidth="md"
     >
       <Box py="xl">
@@ -356,5 +345,6 @@ export default function TermsPage() {
         </ArticleShell>
       </Box>
     </PublicShell>
+    </>
   )
 }

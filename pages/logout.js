@@ -50,8 +50,7 @@ export default function LogoutPage() {
   return (
     <>
       <Head>
-        <title>Logging out - SSO Service</title>
-        <meta name="description" content="Logging out of SSO" />
+        <title>Signing out - DoneIsBetter SSO</title>
       </Head>
 
       <AuthShell
@@ -60,7 +59,7 @@ export default function LogoutPage() {
             <GdsIcon name="Logout" size="2xl" />
           </ThemeIcon>
         }
-        description="Please wait while we clear your active sessions and return you to a safe destination."
+        description="One moment, please."
         title={status}
       >
       <StateBlock compact title="Please wait..." variant="loading" />

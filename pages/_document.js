@@ -2,6 +2,15 @@ import { Head, Html, Main, NextScript } from 'next/document';
 import { getGdsAppearanceScript } from '@sovereignsquad/gds-theme/server';
 import { SSO_COLOR_SCHEME, ssoFontStylesheetUrls, ssoThemeDocument } from '../lib/theme/mantineTheme';
 
+// WHAT: At least 44 px for everything a finger taps.
+// WHY: The GDS controls are a little lower (fields and buttons 42, the eye button 28, text links
+//      about 20). Remove this when the design system does it. Links inside running text stay as they are.
+const touchCss = `@media (pointer: coarse) {
+  .mantine-Button-root, .mantine-Input-input { min-height: 44px; }
+  button.mantine-PasswordInput-visibilityToggle { min-width: 44px; min-height: 44px; }
+  a.mantine-Anchor-root { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+}`;
+
 const appearanceScript = getGdsAppearanceScript({ forceColorScheme: SSO_COLOR_SCHEME });
 
 // WHAT: Passes the per-request CSP nonce from middleware.js (x-nonce) to every script Next.js
@@ -22,6 +31,7 @@ export default function SsoDocument({ nonce }) {
                 lib/securityHeaders.mjs (style-src and font-src).
         */}
         <style nonce={nonce} dangerouslySetInnerHTML={{ __html: ssoThemeDocument.css }} />
+        <style nonce={nonce} dangerouslySetInnerHTML={{ __html: touchCss }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {ssoFontStylesheetUrls.map((href) => (
