@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.51.0] - 2027-01-01
+
+### Added
+
+- Machine scope `management:content.edit`: maintains live listings and editorial pieces through the management admin API with no human login. Obtainable only through `client_credentials`.
+
+### Fixed
+
+- The nightly clean-up of footers in GitHub text goes on with the next text when one cannot be read, and names the failed one.
+
 ## [5.50.1] - 2026-12-31
 
 ### Security

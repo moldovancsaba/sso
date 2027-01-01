@@ -65,13 +65,13 @@ async function main() {
   const clean = async (path, listed) => {
     scanned += 1;
     if (stripAiFooter(listed ?? '') === (listed ?? '')) return;
-    // A sweep lists everything first; the text may have been edited since.
-    const text = (await request(path)).body ?? '';
-    const cleaned = stripAiFooter(text);
-    if (cleaned === text) return;
-    if (cleaned === '') { failures.push(`${path}: nothing would be left; not changed`); return; }
-    if (dryRun) { changed.push(path); return; }
     try {
+      // A sweep lists everything first; the text may have been edited since.
+      const text = (await request(path)).body ?? '';
+      const cleaned = stripAiFooter(text);
+      if (cleaned === text) return;
+      if (cleaned === '') { failures.push(`${path}: nothing would be left; not changed`); return; }
+      if (dryRun) { changed.push(path); return; }
       await request(path, { method: path.includes('/reviews/') ? 'PUT' : 'PATCH', body: JSON.stringify({ body: cleaned }) });
       if (((await request(path)).body ?? '') === cleaned) changed.push(path);
       else failures.push(`${path}: reads back differently`);
