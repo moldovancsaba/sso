@@ -57,8 +57,8 @@ describe('client_credentials with HTTP Basic client authentication', () => {
     expect(generateAccessToken).not.toHaveBeenCalled()
   })
 
-  test('the content editor scope is never granted to a person signing in', () => {
-    expect(validateScopes('openid classscout:content.edit').invalid).toEqual(['classscout:content.edit'])
+  test.each(['classscout:content.edit', 'management:content.edit'])('%s is never granted to a person signing in', (scope) => {
+    expect(validateScopes(`openid ${scope}`).invalid).toEqual([scope])
   })
 
   test('no log line carries the secret', async () => {

@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.50.1
+Version: 5.51.0
 
 Last updated: 2026-10-23T15:36:00.000Z
 

@@ -1,6 +1,16 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.50.1-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.51.0-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.51.0] - 2027-01-01
+
+### Added
+
+- Machine scope `management:content.edit`: maintains live listings and editorial pieces through the management admin API with no human login. Obtainable only through `client_credentials`.
+
+### Fixed
+
+- The nightly clean-up of footers in GitHub text goes on with the next text when one cannot be read, and names the failed one.
 
 ## [v5.50.1] - 2026-12-31
 

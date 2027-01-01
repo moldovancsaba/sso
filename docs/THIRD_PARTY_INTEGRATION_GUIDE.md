@@ -1,6 +1,6 @@
 # Third-Party Integration Guide — SSO Service
 
-**Version**: 5.50.1
+**Version**: 5.51.0
 
 For SovereignCode Desktop select **Public native or browser client**, **Authorization Code**, and scopes `openid profile`. Register `https://sso.doneisbetter.com/sovereigncode-callback.html`. This callback forwards the one-time authorization response to the fixed listener on the initiating Mac. The app exchanges its code using S256 PKCE and its public client ID.
 
@@ -441,6 +441,7 @@ service and nothing else. Request the narrowest one that does the job:
 | `classscout:content.edit` | Maintain live listings, editorial pieces and settings through the ClassScout admin API, with no human login |
 | `management:ingest.write` | Create and patch listing records via the management ingest API |
 | `management:catalog.read` | Read the management listing catalog |
+| `management:content.edit` | Maintain live listings and editorial pieces through the management admin API, with no human login |
 | `management:staff` | Act as staff in the management app — console and admin actions — with no human login |
 
 `management:staff` is the most privileged of these. It exists for headless staff-console
