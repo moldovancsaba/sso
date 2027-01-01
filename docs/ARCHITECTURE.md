@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.52.0
+Version: 5.53.0
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -386,6 +386,7 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 
 ### `appAccessLogs`
 - Access attempts and permission-change events around app authorization
+- Access attempts are deleted after 90 days by the minute job (`deleteOldSignInLogs` in `lib/appAccessLogs.mjs`); permission changes stay
 
 ### `accessTokens`
 - OAuth bearer access token records issued at `/api/oauth/token` (`lib/oauth/tokens.mjs`)

@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { processOneErasureStep } from '../../../../lib/privacy/erasureCoordinator.mjs'
 import { getDb } from '../../../../lib/db.mjs'
 import { logDailyEscalation } from '../../../../lib/privacy/coordinatorSummary.mjs'
+import { deleteOldSignInLogs } from '../../../../lib/appAccessLogs.mjs'
 import logger from '../../../../lib/logger.mjs'
 
 function validCronSecret(req) {
@@ -20,6 +21,10 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'method_not_allowed' })
   }
   if (!validCronSecret(req)) return res.status(401).json({ error: 'unauthorized' })
+  // First and on its own: neither job may stop the other.
+  await deleteOldSignInLogs().catch((error) => {
+    logger.error('Deleting old sign-in logs failed', { event: 'sign_in_logs_delete_failed', error: error.message })
+  })
   try {
     const step = await processOneErasureStep()
     // The daily line must never fail the deletion step it follows.

@@ -1,6 +1,10 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.52.0-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.53.0-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.53.0] - 2027-01-01
+
+Sign-in logs are now deleted by themselves after 90 days, as the privacy policy says.
 
 ## [v5.52.0] - 2027-01-01
 
