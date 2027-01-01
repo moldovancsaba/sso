@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import Head from 'next/head'
 import Link from 'next/link'
+import SiteFooter from '../lib/SiteFooter.js'
 import { useRouter } from 'next/router'
-import { PublicBrandFooter, PublicShell } from '@sovereignsquad/gds-core/server'
+import { GdsProse, PublicShell } from '@sovereignsquad/gds-core/server'
 import {
   Anchor,
   BodyText,
@@ -13,7 +15,34 @@ import {
   TextInput,
 } from '@sovereignsquad/gds-core/client'
 
-const GENERIC_VERIFICATION_MESSAGE = 'If you can access that inbox, a confirmation link will be sent.'
+const STATE_TEXT = {
+  received: 'We have your request. A person will check it.',
+  verification_required: 'We have your request. We first need to check that it is really you.',
+  resolving: 'We are looking for your data.',
+  awaiting_decision: 'We have your request. A person will check it. Nothing has been deleted yet.',
+  deleting: 'Your data is being deleted.',
+  partially_failed: 'Most of it is done. Something did not work yet, and we are working on it.',
+  completed: 'Your data has been deleted.',
+  rejected: 'We did not delete anything. Contact us if you want to know why.',
+  retained_exception: 'Your data has been deleted, except for what we must keep by law.',
+}
+
+const TARGET_NAMES = {
+  sso: 'Your account',
+  camera: 'Your photos',
+  fanmass: 'What we read from your photos',
+  messmass: 'Your photos in reports',
+  camera_backup: 'Backup copies of your photos',
+}
+
+const TARGET_STATUS_TEXT = {
+  pending: 'waiting',
+  deleted: 'deleted',
+  not_found: 'nothing to delete',
+  retryable_failure: 'did not work yet, we will try again',
+  permanent_failure: 'did not work, we are looking into it',
+  retained_exception: 'kept, because the law says so',
+}
 
 function makeIdempotencyKey() {
   if (typeof window !== 'undefined' && window.crypto?.randomUUID) return window.crypto.randomUUID()
@@ -27,8 +56,10 @@ export default function DataDeletionPage() {
   const [session, setSession] = useState('loading')
   const [email, setEmail] = useState('')
   const [confirmationCode, setConfirmationCode] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(null) // 'request' | 'status' while one of the two forms works
   const [notice, setNotice] = useState(null)
+  const [statusNotice, setStatusNotice] = useState(null)
+  const [requestDone, setRequestDone] = useState(false)
   const [certificateAvailable, setCertificateAvailable] = useState(false)
 
   useEffect(() => {
@@ -48,9 +79,8 @@ export default function DataDeletionPage() {
 
   async function submitRequest(event) {
     event.preventDefault()
-    setBusy(true)
+    setBusy('request')
     setNotice(null)
-    setCertificateAvailable(false)
     try {
       const authenticated = session === 'authenticated'
       const response = await fetch(authenticated
@@ -65,77 +95,82 @@ export default function DataDeletionPage() {
         body: JSON.stringify(authenticated ? {} : { email }),
       })
       const result = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(result.error || 'privacy_request_unavailable')
-      if (authenticated && result.confirmation_code) {
+      if (response.status === 429) throw new Error(result.message)
+      if (!response.ok) {
+        throw new Error({
+          authentication_required: 'You were signed out. Reload this page and try again.',
+          invalid_email: 'Enter the e-mail address you used when sending your photos.',
+          email_failed: 'We could not send the e-mail. Please try again in a few minutes.',
+        }[result.error] || 'We could not save your request. Please try again later.')
+      }
+      setRequestDone(true)
+      if (authenticated) {
         setConfirmationCode(result.confirmation_code)
-        setNotice({ severity: 'success', title: 'Request recorded', message: `Your request is awaiting review. Keep this confirmation code: ${result.confirmation_code}` })
+        setNotice({
+          severity: 'success',
+          title: response.status === 201 ? 'We have your request' : 'You already have an open request',
+          message: `${STATE_TEXT[result.status] || STATE_TEXT.received} Keep this code to see how far it is: ${result.confirmation_code}`,
+        })
       } else {
-        setNotice({ severity: 'info', title: 'Check your inbox', message: GENERIC_VERIFICATION_MESSAGE })
-        setEmail('')
+        setNotice({ severity: 'info', title: 'Check your e-mail', message: `We sent a link to ${email}. Open it within 30 minutes to confirm your request.` })
       }
     } catch (error) {
-      const message = error.message === 'authentication_required'
-        ? 'Your sign-in session expired. Refresh this page and try again.'
-        : error.message === 'invalid_email'
-          ? 'Enter the email address you used when sending your photos.'
-          : 'The request could not be recorded. Please try again later.'
-      setNotice({ severity: 'error', title: 'Request not sent', message })
+      setNotice({ severity: 'error', title: 'Request not sent', message: error.message })
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
   async function lookupStatus(event) {
     event.preventDefault()
-    setBusy(true)
-    setNotice(null)
+    setStatusNotice(null)
     setCertificateAvailable(false)
     const code = confirmationCode.replaceAll('-', '').trim()
     if (!/^[0-9a-f]{32}$/i.test(code)) {
-      setNotice({ severity: 'error', title: 'Check the code', message: 'Enter the 32-character confirmation code from your request receipt.' })
-      setBusy(false)
+      setStatusNotice({ severity: 'error', title: 'Check the code', message: 'The code has 32 letters and numbers. You find it in our e-mail.' })
       return
     }
+    setBusy('status')
     try {
       const response = await fetch(`/api/public/privacy/deletion-status?confirmation_code=${encodeURIComponent(code)}`, { cache: 'no-store' })
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error('not_found')
-      const targets = (result.targets || []).map((item) => `${item.target}: ${item.status}`).join(' · ')
+      const targets = (result.targets || []).map((item) => `${TARGET_NAMES[item.target] || 'Other data'}: ${TARGET_STATUS_TEXT[item.status] || 'waiting'}`)
       setCertificateAvailable(['completed', 'retained_exception'].includes(result.status))
-      setNotice({
+      setStatusNotice({
         severity: 'info',
-        title: `Request status: ${result.status}`,
-        message: `${targets || 'Deletion targets are being prepared.'} A request is complete only after every required system and backup receipt has been verified.`,
+        title: STATE_TEXT[result.status] || STATE_TEXT.received,
+        message: targets.length ? <GdsProse size="sm"><ul>{targets.map((line) => <li key={line}>{line}</li>)}</ul></GdsProse> : undefined,
       })
     } catch {
-      setNotice({ severity: 'error', title: 'Request not found', message: 'Check the confirmation code and try again.' })
+      setStatusNotice({ severity: 'error', title: 'Request not found', message: 'Check the code and try again.' })
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
   const stage = {
     id: 'data-erasure-request',
     title: 'Request deletion of your data',
-    description: 'Use your signed-in account or verify control of the email address you used for your photos.',
+    description: 'Ask us to delete your account and your photos.',
     status: session === 'loading' ? 'loading' : 'ready',
     body: session === 'loading' ? null : (
       <Stack gap="lg">
         <BodyText>
-          No data is deleted by opening this page. After identity is verified, an authorized reviewer checks the request and each product records its own deletion evidence.
+          First we make sure that it is you. Then a person checks the request. Nothing is deleted before that.
         </BodyText>
         <form onSubmit={submitRequest}>
           <Stack gap="md">
             {session === 'authenticated' ? (
-              <BodyText>Your current SSO session will be used to identify the account. The request will still be reviewed before deletion begins.</BodyText>
+              <BodyText>You are signed in, so we know which account it is about.</BodyText>
             ) : (
               <FormField
                 label="Email address used for your photos"
-                description="We send a one-time link to verify that you control this inbox."
+                description="We send you a link to confirm that the address is yours."
               >
                 <TextInput
                   autoComplete="email"
-                  disabled={busy}
+                  disabled={Boolean(busy)}
                   id="privacy-email"
                   onChange={(event) => setEmail(event.currentTarget.value)}
                   placeholder="you@example.com"
@@ -146,33 +181,36 @@ export default function DataDeletionPage() {
                 />
               </FormField>
             )}
-            <Button disabled={busy} loading={busy} type="submit" size="md">
-              {session === 'authenticated' ? 'Submit deletion request' : 'Send verification link'}
-            </Button>
+            {requestDone && session === 'authenticated' ? null : (
+              <Button disabled={Boolean(busy)} loading={busy === 'request'} type="submit" size="md">
+                {session === 'authenticated' ? 'Ask for deletion' : requestDone ? 'Send the link again' : 'Send the link'}
+              </Button>
+            )}
           </Stack>
         </form>
         {notice ? <InlineAlert title={notice.title} message={notice.message} severity={notice.severity} /> : null}
-        {certificateAvailable && confirmationCode ? (
-          <Anchor
-            download
-            href={`/api/public/privacy/deletion-certificate?confirmation_code=${encodeURIComponent(confirmationCode.replaceAll('-', ''))}`}
-          >Download the erasure record PDF</Anchor>
-        ) : null}
         <form onSubmit={lookupStatus}>
           <Stack gap="md">
-            <FormField label="Confirmation code" description="Check the progress of an existing request without signing in.">
+            <FormField label="Confirmation code" description="Did you ask already? Enter the code from your request to see how far it is.">
               <TextInput
                 autoComplete="off"
-                disabled={busy}
+                disabled={Boolean(busy)}
                 id="privacy-confirmation-code"
                 onChange={(event) => setConfirmationCode(event.currentTarget.value)}
                 size="md"
                 value={confirmationCode}
               />
             </FormField>
-            <Button disabled={busy} loading={busy} type="submit" variant="outline" size="md">Check request status</Button>
+            <Button disabled={Boolean(busy)} loading={busy === 'status'} type="submit" variant="outline" size="md">See how far it is</Button>
           </Stack>
         </form>
+        {statusNotice ? <InlineAlert title={statusNotice.title} message={statusNotice.message} severity={statusNotice.severity} /> : null}
+        {certificateAvailable && confirmationCode ? (
+          <Anchor
+            download
+            href={`/api/public/privacy/deletion-certificate?confirmation_code=${encodeURIComponent(confirmationCode.replaceAll('-', ''))}`}
+          >Download the deletion record (PDF)</Anchor>
+        ) : null}
         <BodyText>
           Need help? <Anchor href="mailto:support@doneisbetter.com">Contact support</Anchor>. <Anchor component={Link} href="/privacy">Read the privacy policy</Anchor>.
         </BodyText>
@@ -181,13 +219,18 @@ export default function DataDeletionPage() {
   }
 
   return (
+    <>
+    <Head>
+      <title>Delete my data - DoneIsBetter SSO</title>
+    </Head>
     <PublicShell
       brand={<Anchor component={Link} href="/" fw="var(--gds-weight-bold)" td="none">DoneIsBetter SSO</Anchor>}
       compact
-      footer={<PublicBrandFooter brandTitle="DoneIsBetter" compact description="Universal SSO service for shared identity, OAuth, and centralized account access." />}
+      footer={<SiteFooter />}
       maxContentWidth="md"
     >
       <PublicFlowShell eyebrow="Privacy" stage={stage} />
     </PublicShell>
+    </>
   )
 }

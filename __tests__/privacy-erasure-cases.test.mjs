@@ -20,6 +20,7 @@ function matches(document, filter) {
   return Object.entries(filter).every(([key, expected]) => {
     const actual = readPath(document, key)
     if (expected && typeof expected === 'object' && '$lte' in expected) return new Date(actual) <= expected.$lte
+    if (expected && typeof expected === 'object' && '$nin' in expected) return !expected.$nin.includes(actual)
     return actual === expected
   })
 }
@@ -209,6 +210,22 @@ describe('durable erasure ledger contract', () => {
     expect(first.case).not.toHaveProperty('subjectRefEncrypted')
     expect(first.case).not.toHaveProperty('idempotencyKeyHash')
     expect(first.case.dueAt.toISOString()).toBe(erasure.addCalendarMonths(first.case.receivedAt, 1).toISOString())
+  })
+
+  test('a person who asks again gets the open request back, and a new one after it is closed', async () => {
+    const ask = (id, key) => erasure.createErasureCase({
+      body: { source: 'participant', subjectRef: { kind: 'sso_user', id }, targets },
+      idempotencyKey: key,
+      actor,
+      verifiedSessionAt: new Date(),
+    })
+    const first = await ask('user-uuid-20', 'participant-open-0001')
+    const again = await ask('user-uuid-20', 'participant-open-0002')
+    const other = await ask('user-uuid-21', 'participant-open-0003')
+    expect([again.created, again.case.requestId]).toEqual([false, first.case.requestId])
+    expect(other.created).toBe(true)
+    store.get('privacyErasureCases').find((row) => row.requestId === first.case.requestId).state = 'rejected'
+    expect((await ask('user-uuid-20', 'participant-open-0004')).created).toBe(true)
   })
 
   test('refuses idempotency-key reuse for a different subject', async () => {
