@@ -4,10 +4,12 @@
  * WHY: Users need ability to update their credentials for security
  */
 
-import { getPublicUserFromRequest } from '../../../lib/publicSessions.mjs'
+import { getPublicSessionFromRequest, revokeAllUserSessions } from '../../../lib/publicSessions.mjs'
 import { getDb } from '../../../lib/db.mjs'
 import logger from '../../../lib/logger.mjs'
 import { validateRequestOrigin } from '../../../lib/middleware/csrf.mjs'
+import { revokeUserRefreshTokens } from '../../../lib/oauth/tokens.mjs'
+import { invalidateByUser } from '../../../lib/passwordReset.mjs'
 import bcrypt from 'bcryptjs'
 
 export default async function handler(req, res) {
@@ -23,11 +25,12 @@ export default async function handler(req, res) {
 
   try {
     // Get logged-in user
-    const user = await getPublicUserFromRequest(req)
+    const current = await getPublicSessionFromRequest(req)
     
-    if (!user) {
+    if (!current) {
       return res.status(401).json({ error: 'Authentication required' })
     }
+    const { user, token } = current
 
     const { currentPassword, newPassword } = req.body
 
@@ -55,6 +58,14 @@ export default async function handler(req, res) {
       return res.status(404).json({ error: 'User not found' })
     }
 
+    // An account made with Google or Facebook has no password to compare with.
+    if (!fullUser.passwordHash) {
+      return res.status(409).json({
+        error: 'password_not_set',
+        message: 'This account has no password yet. Choose Set a password to get a link by e-mail.',
+      })
+    }
+
     // Verify current password
     const isValidPassword = await bcrypt.compare(currentPassword, fullUser.passwordHash)
 
@@ -62,7 +73,6 @@ export default async function handler(req, res) {
       logger.warn('Password change failed - invalid current password', {
         event: 'change_password_invalid',
         userId: user.id,
-        email: user.email
       })
       return res.status(401).json({ error: 'Current password is incorrect' })
     }
@@ -81,15 +91,20 @@ export default async function handler(req, res) {
       }
     )
 
+    // WHAT: Sign out every other device and app, and end unused password links.
+    // WHY: Whoever knew the old password must not stay signed in.
+    await invalidateByUser(user.id)
+    await revokeAllUserSessions(user.id, 'password_changed', { exceptToken: token })
+    await revokeUserRefreshTokens(user.id, null, 'password_changed')
+
     logger.info('Password changed successfully', {
       event: 'password_changed',
       userId: user.id,
-      email: user.email
     })
 
     return res.status(200).json({
       success: true,
-      message: 'Password changed successfully'
+      message: 'Password changed. Other devices were signed out.'
     })
 
   } catch (error) {

@@ -5,16 +5,14 @@
  * Enhanced: Provides helpful guidance for social-only accounts
  */
 
-import { ensurePublicUserId } from '../../../lib/publicUsers.mjs'
+import { ensurePublicUserId, recordFinishedSignIn } from '../../../lib/publicUsers.mjs'
 import { createPublicSession, setPublicSessionCookie } from '../../../lib/publicSessions.mjs'
-import { shouldTriggerPin, issuePin, ensurePinIndexes } from '../../../lib/loginPin.mjs'
-import { sendEmail } from '../../../lib/email.mjs'
-import { buildLoginPinEmail } from '../../../lib/emailTemplates.mjs'
+import { shouldTriggerPin, findPendingPin, sendLoginPin } from '../../../lib/loginPin.mjs'
 import { getDb } from '../../../lib/db.mjs'
 import logger from '../../../lib/logger.mjs'
 import bcrypt from 'bcryptjs'
 import { getUserLoginMethods, canLoginWithPassword } from '../../../lib/accountLinking.mjs'
-import { loginRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
+import { loginRateLimiter, loginAddressRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
 import { isUserDisabled, isAccountDisabledError, accountDisabledBody } from '../../../lib/userStatus.mjs'
 
@@ -24,6 +22,8 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
+  await applyRateLimiter(loginAddressRateLimiter, req, res)
+  if (res.writableEnded) return
   await applyRateLimiter(loginRateLimiter, req, res)
   if (res.writableEnded) return
 
@@ -48,7 +48,6 @@ export default async function handler(req, res) {
     if (!user) {
       logger.warn('Public login: user not found', {
         event: 'public_login_failed',
-        email: emailLower,
       })
       // Generic error to prevent email enumeration
       return res.status(401).json({ error: 'Invalid email or password' })
@@ -66,7 +65,6 @@ export default async function handler(req, res) {
       logger.warn('Login attempted with password for social-only account', {
         event: 'public_login_social_only',
         userId: user.id || user._id.toString(),
-        email: user.email,
         availableMethods: loginMethods,
       })
       
@@ -91,7 +89,6 @@ export default async function handler(req, res) {
       logger.warn('Public login: invalid password', {
         event: 'public_login_failed',
         userId: user._id.toString(),
-        email: user.email,
       })
       return res.status(401).json({ error: 'Invalid email or password' })
     }
@@ -101,7 +98,6 @@ export default async function handler(req, res) {
       logger.warn('Public login: email not verified', {
         event: 'public_login_unverified',
         userId: user._id.toString(),
-        email: user.email,
       })
       return res.status(403).json({ 
         error: 'Please verify your email address before logging in'
@@ -116,76 +112,32 @@ export default async function handler(req, res) {
       return res.status(403).json(accountDisabledBody())
     }
 
-    // WHAT: Increment login count and check if PIN should be triggered
-    // WHY: Random PIN verification (5th-10th login) for additional security
-    const loginCount = (user.loginCount || 0) + 1
-    
-    // Update login count
-    await db.collection('publicUsers').updateOne(
-      { _id: user._id },
-      { 
-        $set: { loginCount, lastLoginAt: new Date().toISOString() }
-      }
-    )
-
-    // WHAT: Ensure user has UUID identifier before PIN flow
-    // WHY: PIN system uses UUID as userId
+    // WHAT: Ensure user has UUID identifier (for backward compatibility with old users)
+    // WHY: PINs and sessions use the UUID as userId, not the MongoDB ObjectId
     Object.assign(user, await ensurePublicUserId(user))
-    
-    // Check if PIN should be triggered (now async - checks database settings)
-    if (await shouldTriggerPin(loginCount)) {
-      // Issue PIN and send email
-      await ensurePinIndexes() // Ensure indexes exist
-      const { pin } = await issuePin({
-        userId: user.id,
-        email: user.email,
-        userType: 'public',
-      })
 
-      // Send PIN email
-      const emailContent = buildLoginPinEmail({
-        userType: 'public',
-        email: user.email,
-        pin,
-      })
+    // WHAT: Random PIN verification for additional security. The count goes up only when the
+    //       sign-in is finished, and a PIN that was asked for stays required until it is entered.
+    const pinUser = { userId: user.id, userType: 'public' }
+    const loginCount = (user.loginCount || 0) + 1
+    const pending = await findPendingPin(pinUser)
 
-      try {
-        await sendEmail({
-          to: user.email,
-          subject: emailContent.subject,
-          text: emailContent.text,
-        })
-      } catch (emailError) {
-      logger.error('Failed to send PIN email', {
-        event: 'pin_email_failed',
-        userId: user.id,
-        email: user.email,
-        error: emailError.message,
-      })
-        // Continue anyway - PIN is in database, user can retry
+    if (await shouldTriggerPin(loginCount, { pending: Boolean(pending) })) {
+      // A PIN that is still good was e-mailed a moment ago; do not send another one.
+      if (!pending?.usable) {
+        const delivery = await sendLoginPin({ ...pinUser, email: user.email })
+        if (!delivery.sent) return res.status(delivery.status).json(delivery.body)
       }
 
-      logger.info('Public login PIN required', {
-        event: 'public_login_pin_required',
-        userId: user.id,
-        email: user.email,
-        loginCount,
-      })
+      logger.info('Public login PIN required', { event: 'public_login_pin_required', userId: user.id, loginCount })
 
-      // Return special response indicating PIN is required
       return res.status(200).json({
         success: false, // Login not complete yet
         requiresPin: true,
         message: 'Please check your email for a verification PIN',
-        email: user.email, // Send back for PIN verification
       })
     }
 
-    // No PIN required - proceed with normal login
-    // WHAT: Ensure user has UUID identifier (for backward compatibility with old users)
-    // WHY: Sessions need stable UUID, not MongoDB ObjectId
-    Object.assign(user, await ensurePublicUserId(user))
-    
     // Create session with UUID
     const sessionToken = await createPublicSession(user.id, {
       ip: req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown',
@@ -193,11 +145,11 @@ export default async function handler(req, res) {
       authenticatedAt: new Date().toISOString(),
     })
     setPublicSessionCookie(res, sessionToken)
+    await recordFinishedSignIn(user.id)
 
     logger.info('Public login successful', {
       event: 'public_login_success',
       userId: user.id,
-      email: user.email,
       loginCount,
       loginMethod: 'password',
       availableMethods: getUserLoginMethods(user),

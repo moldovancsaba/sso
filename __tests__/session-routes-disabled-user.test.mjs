@@ -8,7 +8,7 @@ import { FakeDb, createResponse } from './helpers/fakeDb.mjs'
 const fakeDb = new FakeDb()
 jest.unstable_mockModule('../lib/db.mjs', () => ({ getDb: async () => fakeDb }))
 jest.unstable_mockModule('../lib/apiHelpers.mjs', () => ({ applyRateLimiter: jest.fn(async () => {}) }))
-jest.unstable_mockModule('../lib/middleware/rateLimit.mjs', () => ({ loginRateLimiter: jest.fn(), strictRateLimiter: jest.fn() }))
+jest.unstable_mockModule('../lib/middleware/rateLimit.mjs', () => ({ loginRateLimiter: jest.fn(), loginAddressRateLimiter: jest.fn(), linkRateLimiter: jest.fn() }))
 jest.unstable_mockModule('../lib/logger.mjs', () => ({ default: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() } }))
 jest.unstable_mockModule('../lib/email.mjs', () => ({ sendEmail: jest.fn(async () => ({ success: true })) }))
 
