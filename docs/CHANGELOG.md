@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.54.0] - 2027-01-01
+
+### Fixed
+
+- Expired sign-in sessions are deleted, as the privacy policy says. The database's own expiry never worked, because the dates are stored as text. Nobody is signed out.
+
 ## [5.53.0] - 2027-01-01
 
 ### Added
