@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import Head from 'next/head'
-import Link from 'next/link'
 import {
   Badge,
   BodyText,
@@ -21,74 +19,110 @@ import {
   StateBlock,
   TextInput,
 } from '@sovereignsquad/gds-core/server'
+import { useGdsConfirm, useGdsToasts } from '@sovereignsquad/gds-core/client'
 import { ResponsiveDataView } from '@sovereignsquad/gds-admin/client'
 import { fetchAdminJson, isAuthRedirectError, logoutAdmin } from '../../lib/adminAuthFlow.js'
 import AdminPageHeader from '../../lib/AdminPageHeader.js'
+import { useFreshAdminSignIn } from '../../lib/useFreshAdminSignIn.js'
+import {
+  CASE_STATE_ACTIONS,
+  CASE_STATE_COLORS,
+  CASE_STATE_LABELS,
+  REASON_LABELS,
+  RECEIPT_LABELS,
+  SOURCE_LABELS,
+  TARGET_LABELS,
+  VERIFICATION_METHOD_LABELS,
+  confirmationCode,
+  coordinatorNote,
+} from '../../lib/privacy/erasureCaseWords.mjs'
 
-function stateBadgeColor(state) {
-  switch (state) {
-    case 'completed':
-      return 'green'
-    case 'deleting':
-      return 'blue'
-    case 'needs_review':
-    case 'partially_failed':
-      return 'orange'
-    case 'rejected':
-      return 'red'
-    case 'submitted':
-    default:
-      return 'gray'
-  }
+// The most the server sends in one answer.
+const PAGE_SIZE = 100
+
+const options = (labels) => Object.entries(labels).map(([value, label]) => ({ value, label }))
+
+// WHAT: The steps that need one choice before they are sent.
+const CHOICE_STEPS = {
+  verify: { label: 'How was the identity confirmed?', data: options(VERIFICATION_METHOD_LABELS), button: 'Save' },
+  reject: { label: 'Reason for the rejection', data: options(REASON_LABELS), button: 'Reject request', color: 'red' },
+  resume: { label: 'Why can the deletion go on?', data: options(REASON_LABELS), button: 'Continue deletion' },
 }
 
 function formatDate(isoString) {
-  if (!isoString) return '—'
-  try {
-    const date = new Date(isoString)
-    return Number.isNaN(date.getTime()) ? String(isoString) : date.toLocaleString()
-  } catch {
-    return String(isoString)
-  }
+  if (!isoString) return '-'
+  const date = new Date(isoString)
+  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString()
+}
+
+function isOverdue(row) {
+  return CASE_STATE_ACTIONS[row.state]?.length > 0 && new Date(row.dueAt) < new Date()
+}
+
+function StateBadge({ row }) {
+  const { state } = row
+  // The server keeps the state "deleting" while a stopped deletion waits for an admin.
+  if (row.coordinator?.blocked) return <Badge color="red" size="sm">Deletion has stopped</Badge>
+  return <Badge color={CASE_STATE_COLORS[state] || 'gray'} size="sm">{CASE_STATE_LABELS[state] || state}</Badge>
+}
+
+function Fact({ label, children }) {
+  return (
+    <div>
+      <MetadataText component="p">{label}</MetadataText>
+      <BodyText>{children}</BodyText>
+    </div>
+  )
 }
 
 export default function AdminPrivacyErasurePage({ initialAdmin }) {
+  const { confirm } = useGdsConfirm()
+  const { notifyActionComplete, notifyError } = useGdsToasts()
+  const ensureFreshSignIn = useFreshAdminSignIn()
   const [admin, setAdmin] = useState(initialAdmin || null)
   const [cases, setCases] = useState([])
+  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [search, setSearch] = useState('')
   const [filterState, setFilterState] = useState('all')
   const [selectedCase, setSelectedCase] = useState(null)
-  const [actionNotice, setActionNotice] = useState(null)
-  const [submittingAction, setSubmittingAction] = useState(false)
-  const [rejectReason, setRejectReason] = useState('')
-  const [showRejectInput, setShowRejectInput] = useState(false)
+  const [step, setStep] = useState(null)
+  const [choice, setChoice] = useState(null)
+  const [stepError, setStepError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   const handleLogout = async () => {
     try {
       await logoutAdmin()
     } catch (logoutError) {
       console.error('Logout error:', logoutError)
-      setActionNotice({ type: 'error', message: 'Logout failed. Please try again.' })
+      notifyError({ title: 'You are still signed in', message: 'The sign-out did not work. Please try again.' })
     }
   }
 
-  const loadData = useCallback(async () => {
+  const loadCases = useCallback(async (skip = 0) => {
     try {
       setLoading(true)
+      setLoadError('')
       const adminData = await fetchAdminJson('/api/admin/check-access')
       if (adminData?.user) {
         setAdmin(adminData.user)
       }
 
-      const url = filterState && filterState !== 'all'
-        ? `/api/internal/privacy/requests?limit=100&state=${encodeURIComponent(filterState)}`
-        : '/api/internal/privacy/requests?limit=100'
-      const response = await fetchAdminJson(url)
-      setCases(Array.isArray(response?.cases) ? response.cases : [])
+      const params = new URLSearchParams({ limit: String(PAGE_SIZE), skip: String(skip) })
+      if (filterState !== 'all') params.set('state', filterState)
+      const response = await fetchAdminJson(`/api/internal/privacy/requests?${params}`)
+      const rows = Array.isArray(response?.cases) ? response.cases : []
+      setCases((current) => {
+        if (!skip) return rows
+        const known = new Set(current.map((row) => row.requestId))
+        return [...current, ...rows.filter((row) => !known.has(row.requestId))]
+      })
+      setTotal(response?.pagination?.total || rows.length)
     } catch (error) {
       if (!isAuthRedirectError(error)) {
-        setActionNotice({ type: 'error', message: error?.message || 'Could not load privacy erasure cases.' })
+        setLoadError('The deletion requests could not be loaded. Please try again.')
       }
     } finally {
       setLoading(false)
@@ -96,101 +130,98 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
   }, [filterState])
 
   useEffect(() => {
-    void loadData()
-  }, [loadData])
+    void loadCases()
+  }, [loadCases])
 
-  async function handleApprove(requestId) {
-    setSubmittingAction(true)
-    setActionNotice(null)
+  function openStep(nextStep) {
+    setStep(nextStep)
+    setChoice(null)
+    setStepError('')
+  }
+
+  function openCase(row) {
+    setSelectedCase(row)
+    openStep(null)
+  }
+
+  // WHAT: Sends one decision and shows the case as the server now has it.
+  async function send(path, method, body, doneTitle) {
+    setSubmitting(true)
+    setStepError('')
     try {
-      await fetchAdminJson(`/api/internal/privacy/requests/${requestId}/decision`, {
-        method: 'PATCH',
+      const data = await fetchAdminJson(`/api/internal/privacy/requests/${selectedCase.requestId}/${path}`, {
+        method,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ outcome: 'approved' }),
+        body: JSON.stringify(body),
       })
-      setActionNotice({ type: 'success', message: `Case ${requestId} approved successfully.` })
-      setSelectedCase(null)
-      await loadData()
+      notifyActionComplete({ title: doneTitle })
+      setSelectedCase(data.case)
+      openStep(null)
+      await loadCases()
     } catch (error) {
-      setActionNotice({ type: 'error', message: error?.message || 'Failed to approve case.' })
+      if (!isAuthRedirectError(error)) {
+        setStepError(error?.data?.error_description || 'That did not work. Please try again.')
+      }
     } finally {
-      setSubmittingAction(false)
+      setSubmitting(false)
     }
   }
 
-  async function handleReject(requestId) {
-    if (!rejectReason.trim()) {
-      setActionNotice({ type: 'error', message: 'A refusal reason is required to reject a case.' })
+  async function startStep(nextStep) {
+    setStepError('')
+    if (!await ensureFreshSignIn()) return
+    if (nextStep in CHOICE_STEPS) {
+      openStep(nextStep)
       return
     }
-    setSubmittingAction(true)
-    setActionNotice(null)
-    try {
-      await fetchAdminJson(`/api/internal/privacy/requests/${requestId}/decision`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ outcome: 'rejected', refusalReason: rejectReason.trim() }),
-      })
-      setActionNotice({ type: 'success', message: `Case ${requestId} rejected.` })
-      setShowRejectInput(false)
-      setRejectReason('')
-      setSelectedCase(null)
-      await loadData()
-    } catch (error) {
-      setActionNotice({ type: 'error', message: error?.message || 'Failed to reject case.' })
-    } finally {
-      setSubmittingAction(false)
+    if (nextStep === 'ready_for_decision') {
+      await send('decision', 'PATCH', { action: nextStep }, 'You can decide now')
+      return
     }
+    const confirmed = await confirm({
+      title: 'Approve and delete?',
+      message: "This deletes the person's photos in all apps and their SSO account. It cannot be undone.",
+      confirmLabel: 'Approve and delete',
+      danger: true,
+    })
+    if (confirmed) await send('decision', 'PATCH', { action: 'approve' }, 'Approved. The deletion starts by itself.')
   }
 
-  async function handleResume(requestId) {
-    setSubmittingAction(true)
-    setActionNotice(null)
-    try {
-      await fetchAdminJson(`/api/internal/privacy/requests/${requestId}/resume`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ reasonCode: 'operator_override' }),
-      })
-      setActionNotice({ type: 'success', message: `Coordinator resumed for case ${requestId}.` })
-      setSelectedCase(null)
-      await loadData()
-    } catch (error) {
-      setActionNotice({ type: 'error', message: error?.message || 'Failed to resume coordinator.' })
-    } finally {
-      setSubmittingAction(false)
-    }
+  async function submitChoice() {
+    if (step === 'verify') await send('decision', 'PATCH', { action: 'verify', method: choice }, 'Identity confirmed')
+    if (step === 'reject') await send('decision', 'PATCH', { action: 'reject', reasonCode: choice }, 'Request rejected')
+    if (step === 'resume') await send('resume', 'POST', { reasonCode: choice }, 'The deletion goes on')
   }
 
-  const filteredCases = cases.filter((c) => {
-    if (!search.trim()) return true
-    const term = search.trim().toLowerCase()
-    return (
-      (c.requestId && c.requestId.toLowerCase().includes(term)) ||
-      (c.confirmationCode && c.confirmationCode.toLowerCase().includes(term)) ||
-      (c.source && c.source.toLowerCase().includes(term))
-    )
-  })
+  const term = search.trim().toLowerCase()
+  const filteredCases = cases.filter((row) => (
+    !term || row.requestId.toLowerCase().includes(term) || confirmationCode(row.requestId).includes(term)
+  ))
+  const hasMore = total > cases.length
+
+  const actions = CASE_STATE_ACTIONS[selectedCase?.state] || []
+  const choiceStep = CHOICE_STEPS[step]
+  const note = coordinatorNote(selectedCase?.coordinator)
+  const finished = ['completed', 'retained_exception'].includes(selectedCase?.state)
+
+  const dueText = (row) => (
+    <>
+      {formatDate(row.dueAt)}
+      {isOverdue(row) ? <> <Badge color="red" size="sm">Late</Badge></> : null}
+    </>
+  )
 
   const tableColumns = [
-    { key: 'requestId', label: 'Request ID', render: (row) => <BodyText><code>{row.requestId}</code></BodyText> },
-    { key: 'source', label: 'Source', render: (row) => <BodyText>{row.source}</BodyText> },
-    {
-      key: 'state',
-      label: 'State',
-      render: (row) => <Badge color={stateBadgeColor(row.state)} size="sm">{row.state}</Badge>,
-    },
-    { key: 'createdAt', label: 'Created', render: (row) => <BodyText>{formatDate(row.createdAt)}</BodyText> },
-    {
-      key: 'decision',
-      label: 'Decision',
-      render: (row) => <BodyText>{row.decision?.outcome || 'pending'}</BodyText>,
-    },
+    { key: 'state', label: 'Status', render: (row) => <StateBadge row={row} /> },
+    { key: 'dueAt', label: 'Answer due', render: (row) => <BodyText>{dueText(row)}</BodyText> },
+    { key: 'createdAt', label: 'Received', render: (row) => <BodyText>{formatDate(row.createdAt)}</BodyText> },
+    { key: 'source', label: 'Sent by', render: (row) => <BodyText>{SOURCE_LABELS[row.source] || row.source}</BodyText> },
+    { key: 'requestId', label: 'Confirmation code', render: (row) => <BodyText><code>{confirmationCode(row.requestId)}</code></BodyText> },
     {
       key: 'actions',
       label: 'Actions',
       render: (row) => (
-        <Button size="md" variant="default" onClick={() => setSelectedCase(row)}>
+        <Button size="md" variant="default" onClick={() => openCase(row)}>
           Details
         </Button>
       ),
@@ -199,14 +230,11 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
 
   return (
     <>
-      <Head>
-        <title>Privacy Erasure Console - Admin</title>
-      </Head>
       <Container size="xl" py="lg">
         <Stack gap="lg">
           <AdminPageHeader
-            description="Inspect, approve, monitor, and recover cross-product privacy erasure cases."
-            title="Privacy Erasure Console"
+            description="People who asked us to delete their data. Decide, and follow the deletion in every app."
+            title="Deletion requests"
             admin={admin}
             onLogout={handleLogout}
             actions={(
@@ -215,51 +243,36 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
                 loading={loading}
                 size="md"
                 variant="default"
-                onClick={() => void loadData()}
+                onClick={() => void loadCases()}
               >
                 Refresh
               </Button>
             )}
           />
 
-          {actionNotice && (
-            <InlineAlert
-              onClose={() => setActionNotice(null)}
-              severity={actionNotice.type === 'error' ? 'error' : 'success'}
-              title={actionNotice.message}
-            />
-          )}
+          {loadError ? <InlineAlert severity="error" title={loadError} /> : null}
 
           <SectionPanel
-            action={<Badge variant="light">{filteredCases.length}</Badge>}
-            description={`Showing ${filteredCases.length} of ${cases.length} privacy cases.`}
+            action={<Badge variant="light">{total}</Badge>}
             divided={false}
-            title="Erasure Filters"
+            title="Find a request"
             titleOrder={2}
           >
             <Stack gap="md">
               <DataToolbar />
               <Group gap="sm" wrap="wrap">
                 <TextInput
-                  aria-label="Search cases by ID or confirmation code"
-                  placeholder="Search by Request ID..."
+                  aria-label="Search by confirmation code"
+                  placeholder="Confirmation code..."
                   size="md"
                   flex={1}
                   miw="var(--gds-layout-field-min-width)"
                   value={search}
-                  onChange={(e) => setSearch(e.currentTarget.value)}
+                  onChange={(event) => setSearch(event.currentTarget.value)}
                 />
                 <Select
-                  aria-label="Filter by case state"
-                  data={[
-                    { value: 'all', label: 'All states' },
-                    { value: 'submitted', label: 'Submitted (pending decision)' },
-                    { value: 'deleting', label: 'Deleting' },
-                    { value: 'needs_review', label: 'Needs review' },
-                    { value: 'partially_failed', label: 'Partially failed' },
-                    { value: 'completed', label: 'Completed' },
-                    { value: 'rejected', label: 'Rejected' },
-                  ]}
+                  aria-label="Filter by status"
+                  data={[{ value: 'all', label: 'All requests' }, ...options(CASE_STATE_LABELS)]}
                   size="md"
                   value={filterState}
                   onChange={(value) => setFilterState(value)}
@@ -271,14 +284,16 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
 
           {loading && cases.length === 0 ? (
             <StateBlock
-              description="Fetching active privacy requests..."
-              title="Loading cases"
+              description="Fetching the deletion requests."
+              title="Loading requests"
               variant="loading"
             />
-          ) : filteredCases.length === 0 ? (
+          ) : filteredCases.length === 0 && !loadError ? (
             <StateBlock
-              description="No privacy requests match the current filters."
-              title="No cases found"
+              description={hasMore
+                ? `No match in the ${cases.length} requests shown. There are ${total} in all: load more below.`
+                : 'No deletion request matches your search and filter.'}
+              title="No requests found"
               variant="empty"
             />
           ) : (
@@ -286,21 +301,19 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
               <ResponsiveDataView
                 columns={tableColumns}
                 data={filteredCases}
-                keyField="requestId"
+                getRowKey={(row) => row.requestId}
                 renderCard={(row) => (
                   <SectionPanel key={row.requestId}>
                     <Stack gap="xs">
-                      <Group justify="space-between">
-                        <Badge color={stateBadgeColor(row.state)} size="sm">{row.state}</Badge>
-                        <MetadataText component="p">{formatDate(row.createdAt)}</MetadataText>
+                      <Group>
+                        <StateBadge row={row} />
                       </Group>
-                      <LabelText component="p"><code>{row.requestId}</code></LabelText>
-                      <Group gap="xs">
-                        <MetadataText component="p">Source: {row.source}</MetadataText>
-                        <MetadataText component="p">Decision: {row.decision?.outcome || 'pending'}</MetadataText>
-                      </Group>
-                      <Button fullWidth size="md" variant="default" onClick={() => setSelectedCase(row)}>
-                        View details
+                      <BodyText>Answer due: {dueText(row)}</BodyText>
+                      <MetadataText component="p">Received: {formatDate(row.createdAt)}</MetadataText>
+                      <MetadataText component="p">Sent by: {SOURCE_LABELS[row.source] || row.source}</MetadataText>
+                      <MetadataText component="p">Code: <code>{confirmationCode(row.requestId)}</code></MetadataText>
+                      <Button fullWidth size="md" variant="default" onClick={() => openCase(row)}>
+                        Details
                       </Button>
                     </Stack>
                   </SectionPanel>
@@ -308,202 +321,141 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
               />
             </SectionPanel>
           )}
+
+          {hasMore ? (
+            <Stack align="center" gap="xs">
+              <MetadataText component="p">
+                Showing {cases.length} of {total} requests. The search looks only at the ones shown.
+              </MetadataText>
+              <Button loading={loading} onClick={() => void loadCases(cases.length)} size="md" variant="default">
+                Load more
+              </Button>
+            </Stack>
+          ) : null}
         </Stack>
       </Container>
 
       <Modal
         opened={Boolean(selectedCase)}
         size="lg"
-        title="Privacy Case Details"
-        onClose={() => {
-          setSelectedCase(null)
-          setShowRejectInput(false)
-          setRejectReason('')
-        }}
+        title="Deletion request"
+        onClose={() => openCase(null)}
       >
         {selectedCase && (
           <Stack gap="md">
-            <SimpleGrid cols={2}>
-              <div>
-                <MetadataText component="p">Request ID</MetadataText>
-                <LabelText component="p"><code>{selectedCase.requestId}</code></LabelText>
-              </div>
-              <div>
-                <MetadataText component="p">State</MetadataText>
-                <Badge color={stateBadgeColor(selectedCase.state)} size="sm">{selectedCase.state}</Badge>
-              </div>
-              <div>
-                <MetadataText component="p">Source</MetadataText>
-                <BodyText>{selectedCase.source}</BodyText>
-              </div>
-              <div>
-                <MetadataText component="p">Confirmation Code</MetadataText>
-                <BodyText><code>{selectedCase.confirmationCode || '—'}</code></BodyText>
-              </div>
-              <div>
-                <MetadataText component="p">Created</MetadataText>
-                <BodyText>{formatDate(selectedCase.createdAt)}</BodyText>
-              </div>
-              <div>
-                <MetadataText component="p">Updated</MetadataText>
-                <BodyText>{formatDate(selectedCase.updatedAt)}</BodyText>
-              </div>
+            <Group>
+              <StateBadge row={selectedCase} />
+            </Group>
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <Fact label="Answer due">{dueText(selectedCase)}</Fact>
+              <Fact label="Received">{formatDate(selectedCase.createdAt)}</Fact>
+              <Fact label="Sent by">{SOURCE_LABELS[selectedCase.source] || selectedCase.source}</Fact>
+              <Fact label="Last change">{formatDate(selectedCase.updatedAt)}</Fact>
+              <Fact label="Confirmation code"><code>{confirmationCode(selectedCase.requestId)}</code></Fact>
+              {selectedCase.verification ? (
+                <Fact label="Identity">
+                  {VERIFICATION_METHOD_LABELS[selectedCase.verification.method] || 'Confirmed'}
+                </Fact>
+              ) : null}
+              {selectedCase.decision ? (
+                <Fact label="Decision">
+                  {selectedCase.decision.outcome === 'approved' ? 'Approved' : 'Rejected'}, {formatDate(selectedCase.decision.decidedAt)}
+                  {selectedCase.decision.reasonCode ? `. ${REASON_LABELS[selectedCase.decision.reasonCode]}` : ''}
+                </Fact>
+              ) : null}
             </SimpleGrid>
 
-            {selectedCase.decision && (
+            {selectedCase.decision?.outcome === 'approved' ? (
               <>
-                <CardTitle order={3}>Decision</CardTitle>
-                <SectionPanel>
-                  <Stack gap="var(--gds-space-2xs)">
-                    <Group justify="space-between">
-                      <LabelText component="p">Outcome: {selectedCase.decision.outcome}</LabelText>
-                      <MetadataText component="p">{formatDate(selectedCase.decision.decidedAt)}</MetadataText>
-                    </Group>
-                    {selectedCase.decision.decidedBy && (
-                      <MetadataText component="p">Decided by: {selectedCase.decision.decidedBy}</MetadataText>
-                    )}
-                    {selectedCase.decision.refusalReason && (
-                      <BodyText>Refusal reason: {selectedCase.decision.refusalReason}</BodyText>
-                    )}
-                  </Stack>
-                </SectionPanel>
-              </>
-            )}
-
-            {selectedCase.coordinator && (
-              <>
-                <CardTitle order={3}>Coordinator Fan-out</CardTitle>
+                <CardTitle order={3}>Deletion in each app</CardTitle>
                 <SectionPanel>
                   <Stack gap="xs">
-                    <Group justify="space-between">
-                      <LabelText component="p">Status: {selectedCase.coordinator.status}</LabelText>
-                      {selectedCase.coordinator.blocked && <Badge color="red" size="sm">Blocked</Badge>}
-                    </Group>
-                    {(selectedCase.coordinator.blocked || selectedCase.coordinator.status === 'retrying') && selectedCase.coordinator.lastErrorCode && (
-                      <MetadataText component="p">Reason: {selectedCase.coordinator.lastErrorCode}</MetadataText>
-                    )}
-                    {Array.isArray(selectedCase.coordinator.downstreams) && selectedCase.coordinator.downstreams.length > 0 && (
-                      <Stack gap="var(--gds-space-2xs)" mt="xs">
-                        <LabelText component="p">Downstream targets:</LabelText>
-                        {selectedCase.coordinator.downstreams.map((d) => (
-                          <Group key={d.target} justify="space-between">
-                            <BodyText>{d.target}</BodyText>
-                            <Group gap="xs">
-                              <Badge size="xs" variant="light">{d.status}</Badge>
-                              {d.attempts > 1 && <MetadataText component="p">({d.attempts} attempts)</MetadataText>}
-                            </Group>
-                          </Group>
-                        ))}
-                      </Stack>
-                    )}
+                    {note ? <BodyText>{note}</BodyText> : null}
+                    {Object.entries(selectedCase.targets || {}).map(([target, receipt]) => (
+                      <Group key={target} justify="space-between" wrap="nowrap">
+                        <BodyText>{TARGET_LABELS[target] || target}</BodyText>
+                        <LabelText component="p" ta="right">{RECEIPT_LABELS[receipt.status] || receipt.status}</LabelText>
+                      </Group>
+                    ))}
                   </Stack>
                 </SectionPanel>
               </>
-            )}
+            ) : null}
 
-            {selectedCase.certificate && (
-              <>
-                <CardTitle order={3}>Deletion Certificate</CardTitle>
-                <SectionPanel>
-                  <Group justify="space-between">
-                    <div>
-                      <MetadataText component="p">Certificate ID</MetadataText>
-                      <BodyText><code>{selectedCase.certificate.certificateId}</code></BodyText>
-                    </div>
-                    {selectedCase.certificate.downloadUrl && (
-                      <Button
-                        component="a"
-                        download
-                        href={selectedCase.certificate.downloadUrl}
-                        size="md"
-                        variant="light"
-                      >
-                        Download PDF
-                      </Button>
-                    )}
-                  </Group>
-                </SectionPanel>
-              </>
-            )}
+            {finished && ['facebook', 'participant'].includes(selectedCase.source) ? (
+              <Button
+                component="a"
+                download
+                href={`/api/public/privacy/deletion-certificate?confirmation_code=${confirmationCode(selectedCase.requestId)}`}
+                size="md"
+                variant="light"
+              >
+                Download the deletion record (PDF)
+              </Button>
+            ) : null}
 
-            
+            {choiceStep ? (
+              <Select
+                data={choiceStep.data}
+                label={choiceStep.label}
+                onChange={setChoice}
+                placeholder="Choose one"
+                size="md"
+                value={choice}
+                allowDeselect={false}
+              />
+            ) : null}
+
+            {stepError ? <InlineAlert severity="error" title={stepError} /> : null}
 
             <Group justify="flex-end" gap="sm">
-              {selectedCase.state === 'submitted' && (
+              {choiceStep ? (
                 <>
-                  {!showRejectInput ? (
-                    <>
-                      <Button
-                        color="red"
-                        leftSection={<GdsIcon name="Close" size="sm" />}
-                        loading={submittingAction}
-                        size="md"
-                        variant="outline"
-                        onClick={() => setShowRejectInput(true)}
-                      >
-                        Reject
-                      </Button>
-                      <Button
-                        color="green"
-                        leftSection={<GdsIcon name="Success" size="sm" />}
-                        loading={submittingAction}
-                        size="md"
-                        onClick={() => void handleApprove(selectedCase.requestId)}
-                      >
-                        Approve
-                      </Button>
-                    </>
-                  ) : (
-                    <Stack gap="xs" w="100%">
-                      <TextInput
-                        label="Refusal reason"
-                        placeholder="e.g. Legal obligation to retain audit trail"
-                        required
-                        size="md"
-                        value={rejectReason}
-                        onChange={(e) => setRejectReason(e.currentTarget.value)}
-                      />
-                      <Group justify="flex-end" gap="xs">
-                        <Button size="md" variant="default" onClick={() => setShowRejectInput(false)}>
-                          Cancel
-                        </Button>
-                        <Button
-                          color="red"
-                          loading={submittingAction}
-                          size="md"
-                          onClick={() => void handleReject(selectedCase.requestId)}
-                        >
-                          Confirm rejection
-                        </Button>
-                      </Group>
-                    </Stack>
-                  )}
+                  <Button disabled={submitting} size="md" variant="default" onClick={() => openStep(null)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    color={choiceStep.color}
+                    disabled={!choice}
+                    loading={submitting}
+                    size="md"
+                    onClick={() => void submitChoice()}
+                  >
+                    {choiceStep.button}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button size="md" variant="default" onClick={() => openCase(null)}>
+                    Close
+                  </Button>
+                  {selectedCase.coordinator?.blocked ? (
+                    <Button loading={submitting} size="md" onClick={() => void startStep('resume')}>
+                      Continue deletion
+                    </Button>
+                  ) : null}
+                  {actions.includes('reject') ? (
+                    <Button color="red" loading={submitting} size="md" variant="outline" onClick={() => void startStep('reject')}>
+                      Reject
+                    </Button>
+                  ) : null}
+                  {actions.includes('verify') ? (
+                    <Button loading={submitting} size="md" onClick={() => void startStep('verify')}>
+                      Confirm identity
+                    </Button>
+                  ) : null}
+                  {actions.includes('ready_for_decision') ? (
+                    <Button loading={submitting} size="md" onClick={() => void startStep('ready_for_decision')}>
+                      Go to the decision
+                    </Button>
+                  ) : null}
+                  {actions.includes('approve') ? (
+                    <Button loading={submitting} size="md" onClick={() => void startStep('approve')}>
+                      Approve
+                    </Button>
+                  ) : null}
                 </>
               )}
-
-              {(selectedCase.coordinator?.blocked || selectedCase.coordinator?.status === 'needs_review') && (
-                <Button
-                  color="blue"
-                  leftSection={<GdsIcon name="Play" size="sm" />}
-                  loading={submittingAction}
-                  size="md"
-                  onClick={() => void handleResume(selectedCase.requestId)}
-                >
-                  Resume coordinator
-                </Button>
-              )}
-
-              <Button
-                size="md"
-                variant="default"
-                onClick={() => {
-                  setSelectedCase(null)
-                  setShowRejectInput(false)
-                  setRejectReason('')
-                }}
-              >
-                Close
-              </Button>
             </Group>
           </Stack>
         )}
