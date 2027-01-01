@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import Head from 'next/head'
+import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { AuthShell, GdsIcon, StateBlock, ThemeIcon } from '@sovereignsquad/gds-core/server'
-import { AccessRecoveryPanel } from '@sovereignsquad/gds-core/client'
-import { decodeAdminLoginState, sanitizeAdminRedirectPath } from '../../lib/adminAuthFlow.js'
+import { AuthShell, Button, GdsIcon, InlineAlert, Stack, StateBlock, ThemeIcon } from '@sovereignsquad/gds-core/server'
+import { decodeAdminLoginState, logoutAdmin, sanitizeAdminRedirectPath } from '../../lib/adminAuthFlow.js'
+import { adminSignInProblem } from '../../lib/adminSignInErrors.mjs'
 
 /**
  * Admin OAuth Callback
@@ -17,15 +19,15 @@ import { decodeAdminLoginState, sanitizeAdminRedirectPath } from '../../lib/admi
 
 export default function AdminCallbackPage() {
   const router = useRouter()
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [problem, setProblem] = useState(null)
+  const [signingOut, setSigningOut] = useState(false)
 
   useEffect(() => {
     const { code, error: oauthError, error_description, state } = router.query
 
     if (oauthError) {
-      setError(error_description || oauthError)
-      setLoading(false)
+      console.error('[Admin Callback] Sign-in refused:', oauthError, error_description)
+      setProblem(adminSignInProblem(Array.isArray(oauthError) ? oauthError[0] : oauthError))
       return
     }
 
@@ -59,8 +61,7 @@ export default function AdminCallbackPage() {
         if (!response.ok) {
           const data = await response.json().catch(() => ({ error: 'Unknown error' }))
           console.error('[Admin Callback] Error response:', data)
-          setError(data.error || `Failed to complete login (${response.status})`)
-          setLoading(false)
+          setProblem(adminSignInProblem(data.error, response.status))
           return
         }
 
@@ -74,47 +75,81 @@ export default function AdminCallbackPage() {
         router.push(redirectPath)
       } catch (err) {
         console.error('[Admin Callback] Exception:', err)
-        setError('Network error: ' + err.message)
-        setLoading(false)
+        setProblem(adminSignInProblem())
       }
     }
 
     completeLogin()
   }, [router.query, router])
 
-  if (error) {
+  // WHAT: Sign out first, then open the admin sign-in.
+  // WHY: The session of the refused account would otherwise answer again with the same refusal.
+  async function signInWithAnotherAccount() {
+    setSigningOut(true)
+    try {
+      await logoutAdmin()
+    } catch (err) {
+      console.error('[Admin Callback] Logout failed:', err)
+      setProblem((current) => ({ ...current, text: 'We could not sign you out. Please try again.' }))
+      setSigningOut(false)
+    }
+  }
+
+  if (problem) {
     return (
+      <>
+      <Head>
+        <title>Sign-in problem - SSO Admin</title>
+      </Head>
       <AuthShell
         brand={
           <ThemeIcon color="red" radius="xl" size="var(--gds-icon-size-3xl)" variant="light">
             <GdsIcon name="Danger" size="2xl" />
           </ThemeIcon>
         }
-        description="The admin authorization flow could not be completed."
-        title="Access Denied"
+        title={problem.noAccess ? 'No admin access' : 'Sign-in did not finish'}
       >
-      <AccessRecoveryPanel
-        compact
-        description={error}
-        onBack={() => router.push('/')}
-        state="forbidden"
-        title="Authorization failed"
-      />
+      <Stack gap="md">
+        <InlineAlert severity="error" title={problem.text} />
+        {problem.noAccess ? null : (
+          <Button component="a" fullWidth href="/admin" size="md">
+            Try again
+          </Button>
+        )}
+        <Button
+          fullWidth
+          loading={signingOut}
+          onClick={() => void signInWithAnotherAccount()}
+          size="md"
+          variant={problem.noAccess ? 'filled' : 'default'}
+        >
+          Sign in with another account
+        </Button>
+        <Button component={Link} fullWidth href="/" size="md" variant="subtle">
+          Back to the home page
+        </Button>
+      </Stack>
       </AuthShell>
+      </>
     )
   }
 
   return (
+    <>
+    <Head>
+      <title>Signing in - SSO Admin</title>
+    </Head>
     <AuthShell
       brand={
         <ThemeIcon radius="xl" size="var(--gds-icon-size-3xl)" variant="light">
           <GdsIcon name="Lock" size="2xl" />
         </ThemeIcon>
       }
-      description="Finalizing admin authorization and restoring your dashboard session."
+      description="Opening your admin pages."
       title="SSO Admin"
     >
-    <StateBlock compact title="Completing authorization..." variant="loading" />
+    <StateBlock compact title="Signing in..." variant="loading" />
     </AuthShell>
+    </>
   )
 }
