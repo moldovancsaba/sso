@@ -19,6 +19,8 @@ import { createPublicSession, setPublicSessionCookie } from '../../../../lib/pub
 import { isAccountDisabledError, accountDisabledLoginPath } from '../../../../lib/userStatus.mjs'
 import logger from '../../../../lib/logger.mjs'
 import { clearCsrfCookie, validateStateCsrfToken } from '../../../../lib/middleware/csrf.mjs'
+import { authorizeUrlFrom } from '../../../../lib/oauthContinuation.mjs'
+import { loginErrorPath } from '../../../../lib/loginErrors.mjs'
 import { parseOAuthCallbackState } from '../../../../lib/oauth/callbackState.mjs'
 import { getSocialCallbackRedirectUri } from '../../../../lib/oauth/socialRedirectUri.mjs'
 
@@ -28,48 +30,36 @@ export default async function handler(req, res) {
   }
 
   const { code, state, error, error_description } = req.query
+  let oauthRequest = null
 
   try {
-    // WHAT: Handle OAuth errors (user denied permission)
-    // WHY: Provide clear error message to user
-    if (error) {
-      logger.warn('Facebook OAuth error', { error, error_description })
-      return res.redirect(`/?error=facebook_${error}&message=${encodeURIComponent(error_description || 'Facebook login failed')}`)
-    }
-
-    // WHAT: Validate required parameters
-    if (!code) {
-      return res.status(400).json({ error: 'Authorization code is required' })
-    }
-
-    if (!state) {
-      return res.status(400).json({ error: 'State parameter is required' })
-    }
-
     // WHAT: Decode state parameter to extract CSRF token and OAuth request
-    // WHY: State contains both CSRF protection and OAuth flow context
-    let stateData
-    let oauthRequest = null
+    // WHY: Read first, so a person who stops here keeps the app they came from
+    let stateData = null
     try {
-      stateData = parseOAuthCallbackState(state)
-      oauthRequest = stateData.oauth_request || null
-      
-      logger.info('Facebook callback state decoded', {
-        hasCsrf: !!stateData.csrf,
-        hasOAuthRequest: !!oauthRequest,
-      })
+      if (state) stateData = parseOAuthCallbackState(state)
     } catch (err) {
       logger.error('Failed to decode Facebook state', { error: err.message })
-      return res.status(400).json({ error: 'Invalid state parameter' })
     }
-    
+    oauthRequest = stateData?.oauth_request || null
+
+    // WHAT: Facebook answered with an error (mostly: the person pressed Cancel)
+    if (error) {
+      logger.warn('Facebook OAuth error', { error, error_description })
+      return res.redirect(loginErrorPath(error === 'access_denied' ? 'facebook_cancelled' : 'facebook_failed', oauthRequest))
+    }
+
+    if (!code || !stateData) {
+      return res.redirect(loginErrorPath('facebook_invalid_state', oauthRequest))
+    }
+
     const csrfValidation = validateStateCsrfToken(req, stateData.csrf)
     if (!csrfValidation.valid) {
       logger.warn('Facebook callback state validation failed', {
         reason: csrfValidation.reason,
         hasOAuthRequest: !!oauthRequest,
       })
-      return res.redirect('/?error=facebook_invalid_state&message=' + encodeURIComponent('Login session expired or state is invalid. Please try again.'))
+      return res.redirect(loginErrorPath('facebook_invalid_state', oauthRequest))
     }
 
     clearCsrfCookie(res)
@@ -94,7 +84,7 @@ export default async function handler(req, res) {
 
     if (!facebookProfile.email) {
       logger.error('Facebook profile missing email', { facebookId: facebookProfile.id })
-      return res.redirect(`/?error=facebook_no_email&message=${encodeURIComponent('Facebook account must have a verified email address')}`)
+      return res.redirect(loginErrorPath('facebook_no_email', oauthRequest))
     }
 
     // WHAT: Link Facebook account to existing user or create new user
@@ -137,57 +127,9 @@ export default async function handler(req, res) {
     // 1. OAuth flow - redirect to authorization endpoint with preserved request
     // 2. Regular login - redirect to home page
     
-    if (oauthRequest) {
-      // WHAT: Continue OAuth flow by redirecting to authorization endpoint
-      // WHY: User logged in via Facebook during OAuth client authorization
-      // HOW: Decode oauth_request and build authorization URL
-      try {
-        const base64 = oauthRequest.replace(/-/g, '+').replace(/_/g, '/')
-        const decoded = JSON.parse(decodeURIComponent(escape(atob(base64))))
-        
-        logger.info('Continuing OAuth flow after Facebook login', {
-          userId: user.id,
-          clientId: decoded.client_id,
-          redirectUri: decoded.redirect_uri,
-        })
-        
-        const params = new URLSearchParams({
-          response_type: decoded.response_type,
-          client_id: decoded.client_id,
-          redirect_uri: decoded.redirect_uri,
-          scope: decoded.scope,
-          state: decoded.state,
-        })
-        
-        // Add PKCE parameters if present
-        if (decoded.code_challenge) {
-          params.set('code_challenge', decoded.code_challenge)
-          params.set('code_challenge_method', decoded.code_challenge_method || 'S256')
-        }
-        
-        // WHAT: Never forward prompt=login back into this retry call.
-        // WHY: authorize.js treats prompt=login as "always show the login
-        //     form," unconditionally, before it even checks whether the
-        //     user is now authenticated -- forwarding it here after a
-        //     successful Facebook login sends the user straight back to the
-        //     login form again, forever. Re-authentication just happened;
-        //     that job is done. Other prompt values (consent, select_account)
-        //     still have meaning post-login and are preserved.
-        if (decoded.prompt && decoded.prompt !== 'login') {
-          params.set('prompt', decoded.prompt)
-        }
+    const authorizeUrl = authorizeUrlFrom(oauthRequest)
+    if (authorizeUrl) return res.redirect(302, authorizeUrl)
 
-        const authUrl = `/api/oauth/authorize?${params.toString()}`
-        return res.redirect(302, authUrl)
-      } catch (err) {
-        logger.error('Failed to decode oauth_request in Facebook callback', {
-          error: err.message,
-          userId: user.id,
-        })
-        // Fall through to regular redirect
-      }
-    }
-    
     // Regular login - go to home page
     const redirectUrl = '/?login=success'
 
@@ -199,6 +141,6 @@ export default async function handler(req, res) {
       stack: error.stack,
     })
 
-    return res.redirect(`/?error=facebook_callback_failed&message=${encodeURIComponent('Facebook login failed. Please try again.')}`)
+    return res.redirect(loginErrorPath('facebook_failed', oauthRequest))
   }
 }

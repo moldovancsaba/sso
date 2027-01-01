@@ -13,6 +13,7 @@
  * WHY: security-embargo issue 3 — the page sends only the id and the decision.
  */
 import { getAuthenticatedUser } from '../../../../../lib/unifiedAuth.mjs'
+import { getAuthTime } from '../../../../../lib/publicSessions.mjs'
 import { decideAuthorizationRequest } from '../../../../../lib/oauth/consentDecision.mjs'
 import { validateRequestOrigin } from '../../../../../lib/middleware/csrf.mjs'
 import logger from '../../../../../lib/logger.mjs'
@@ -42,7 +43,7 @@ export default async function handler(req, res) {
     const id = Array.isArray(req.query?.id) ? req.query.id[0] : req.query?.id
     const decision = req.body && typeof req.body === 'object' ? req.body.decision : undefined
 
-    const result = await decideAuthorizationRequest({ id, decision, user: auth.user })
+    const result = await decideAuthorizationRequest({ id, decision, user: auth.user, authTime: await getAuthTime(req, auth.user.id) })
     return res.status(result.code).json(result.body)
   } catch (error) {
     logger.error('consent decision failed', { event: 'sso_consent_decision_error', error_class: error?.name || 'Error' })

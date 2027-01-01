@@ -1,12 +1,13 @@
 /**
  * WHAT: Session status check endpoint for public users
- * WHY: Frontend (_app.js) checks session every 60 seconds to detect expiration
- * HOW: Validates public-session cookie using the same logic as other endpoints
+ * WHY: The account page (_app.js) checks session every 60 seconds to detect expiration
+ * HOW: Validates public-session cookie using the same logic as other endpoints.
+ *      `none`: no session cookie was sent, `expired`: one was sent and is no longer good.
  * 
  * FIXED: Was checking req.session (undefined) instead of cookie-based session
  * BUG: Caused premature "session expired" alerts (every 60 seconds)
  */
-import { getPublicUserFromRequest } from '../../../lib/publicSessions.mjs'
+import { SESSION_COOKIE_NAME, getPublicUserFromRequest } from '../../../lib/publicSessions.mjs'
 import logger from '../../../lib/logger.mjs'
 
 export default async function handler(req, res) {
@@ -21,7 +22,8 @@ export default async function handler(req, res) {
 
     if (!user) {
       // No valid session found
-      return res.status(200).json({ status: 'expired' })
+      const hasCookie = Boolean(req.cookies?.[SESSION_COOKIE_NAME])
+      return res.status(200).json({ status: hasCookie ? 'expired' : 'none' })
     }
 
     // Valid session exists and has been extended (sliding window)

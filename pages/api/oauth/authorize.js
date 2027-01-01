@@ -22,6 +22,7 @@ import { getAuthenticatedUser } from '../../../lib/unifiedAuth.mjs'
 import { validateAuthorizationRequest, checkInternalClientAccess } from '../../../lib/oauth/authorizationValidation.mjs'
 import { getInitiatingOrigin, resolveRedirectUriForOrigin } from '../../../lib/oauth/redirectOrigin.mjs'
 import { createAuthorizationCode } from '../../../lib/oauth/codes.mjs'
+import { getAuthTime } from '../../../lib/publicSessions.mjs'
 import { createAuthorizationRequest } from '../../../lib/oauth/authorizationRequests.mjs'
 import { getDb } from '../../../lib/db.mjs'
 import logger from '../../../lib/logger.mjs'
@@ -332,6 +333,7 @@ export default async function handler(req, res) {
       nonce, // Store nonce with authorization code
       code_challenge,
       code_challenge_method,
+      auth_time: await getAuthTime(req, user.id),
     })
 
     logger.info('Authorization code issued', {
@@ -373,7 +375,8 @@ export default async function handler(req, res) {
  * redirect_uri has been confirmed to belong to a real, active, registered client — per
  * OAuth 2.0 RFC 6749 §4.1.2.1, a missing/invalid/mismatching redirect_uri must never itself
  * be used as a redirect target (that's an open redirect to an attacker-chosen URL).
- * Before that point, every error is returned as JSON instead.
+ * Before that point a person's browser gets a page with a plain sentence, and every other caller
+ * gets the error as JSON.
  *
  * @param {Object} res - Response object
  * @param {string} redirect_uri - Client redirect URI
@@ -388,6 +391,9 @@ function respondWithError(res, redirect_uri, state, error, error_description, op
   const { redirectVerified = false } = options
 
   if (!redirect_uri || !redirectVerified) {
+    if (res.req?.headers?.accept?.includes('text/html')) {
+      return res.redirect(302, error === 'server_error' ? '/oauth/consent?error=server_error' : '/oauth/consent')
+    }
     return res.status(400).json({
       error,
       error_description,

@@ -11,6 +11,7 @@
 
 import { getAuthenticatedUser } from '../../../../lib/unifiedAuth.mjs'
 import { createAuthorizationCode } from '../../../../lib/oauth/codes.mjs'
+import { getAuthTime } from '../../../../lib/publicSessions.mjs'
 import { validateAuthorizationRequest, checkInternalClientAccess } from '../../../../lib/oauth/authorizationValidation.mjs'
 import logger from '../../../../lib/logger.mjs'
 import { runCors } from '../../../../lib/cors.mjs'
@@ -102,6 +103,7 @@ export default async function handler(req, res) {
       nonce, // Include nonce for OIDC ID token validation
       code_challenge,
       code_challenge_method: code_challenge_method || 'S256',
+      auth_time: await getAuthTime(req, user.id),
     })
 
     logger.info('Authorization code issued (post-consent)', {

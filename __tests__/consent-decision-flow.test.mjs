@@ -101,7 +101,7 @@ describe('authorize -> stored request -> approve -> token', () => {
     expect(res.statusCode).toBe(200)
     expect(res.body.client).toEqual({ name: 'App One', logo_uri: 'https://app.example.test/logo.png', homepage_uri: null })
     expect(res.body.user).toEqual({ name: 'Ada User' })
-    expect(res.body.scopes.map((s) => s.name)).toEqual(['OpenID', 'Profile'])
+    expect(res.body.scopes.map((s) => s.name)).toEqual(['Sign-in', 'Profile'])
     expect(res.body.scopes[0]).toEqual(expect.objectContaining({ category: 'authentication', description: expect.any(String) }))
     expect(JSON.stringify(res.body)).not.toContain('ada@example.test')
     expect(res.body.switch_account_url.startsWith('/api/oauth/authorize?')).toBe(true)
