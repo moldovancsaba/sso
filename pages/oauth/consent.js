@@ -33,7 +33,10 @@ import {
 import { consentPageServerProps } from '../../lib/oauth/consentPage.mjs'
 
 export async function getServerSideProps(context) {
-  return consentPageServerProps(context)
+  const result = await consentPageServerProps(context)
+  // /api/oauth/authorize sends people here when it cannot send them back to the app.
+  if (result.props && context.query.error === 'server_error') result.props.failed = true
+  return result
 }
 
 function requestPath(requestId) {
@@ -67,9 +70,9 @@ function ShieldMark() {
   )
 }
 
-export default function ConsentPage({ requestId, invalidLink }) {
+export default function ConsentPage({ requestId, invalidLink, failed = false }) {
   // phase: loading | ready | redirecting | expired | used | wrong_user | load_error | failed | answered | invalid
-  const [phase, setPhase] = useState(invalidLink || !requestId ? 'invalid' : 'loading')
+  const [phase, setPhase] = useState(failed ? 'failed' : invalidLink || !requestId ? 'invalid' : 'loading')
   const [view, setView] = useState(null)
   const [busy, setBusy] = useState(null)
   const [retryDecision, setRetryDecision] = useState(null)
@@ -268,7 +271,7 @@ export default function ConsentPage({ requestId, invalidLink }) {
                 {group.items.map((scope) => (
                   <li key={`${group.key}-${scope.name}`}>
                     <InlineEmphasis>{scope.name}</InlineEmphasis>
-                    <InlineText>{` — ${scope.description}`}</InlineText>
+                    <InlineText>{`: ${scope.description}`}</InlineText>
                   </li>
                 ))}
               </ul></GdsProse>
@@ -320,7 +323,7 @@ export default function ConsentPage({ requestId, invalidLink }) {
   return (
     <>
       <Head>
-        <title>Allow access</title>
+        <title>{`${title} - DoneIsBetter SSO`}</title>
       </Head>
       <AuthShell brand={brand} title={title}>
         <Box aria-busy={phase === 'loading' || phase === 'redirecting'} aria-live="polite">

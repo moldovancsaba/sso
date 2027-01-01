@@ -1,0 +1,46 @@
+/*
+  The documentation menu on a phone and a tablet. Two faults of the shared PublicShell are worked
+  around here; remove these rules when it is repaired there:
+  1. It puts a button inside the <summary> that opens the menu. The button takes the tap, so the menu
+     never opens. The tap now goes through to the summary.
+  2. The open menu sits inside the fixed-height header and grows up out of the screen. It now hangs
+     below the header and scrolls by itself.
+*/
+.mobileNavigation > summary {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+}
+
+.mobileNavigation > summary > button {
+  pointer-events: none;
+}
+
+.mobileNavigation > summary + div {
+  position: absolute;
+  top: 100%;
+  left: var(--mantine-spacing-md);
+  right: var(--mantine-spacing-md);
+  max-width: 24rem;
+  max-height: calc(100dvh - var(--app-shell-header-height, 72px) - 1rem);
+  margin-top: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Between 48em and 75em the header row shows one link per section and the side column is not there
+   yet, so the full menu stays available. */
+@media (min-width: 48em) and (max-width: 74.99em) {
+  .mobileNavigation.mobileNavigation {
+    display: block !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .touchLinks a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

@@ -9,6 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.52.0] - 2027-01-01
+
+Phone and desktop review of every page (37 findings), and a firmer sign-in.
+
+### Added
+
+- A forgotten password is set with a one-time link (`/reset-password`, `POST /api/public/reset-password`). The old password works until the link is used.
+- `POST /api/public/resend-pin` sends a new sign-in code. The account page lists the apps a person allowed and removes them (`DELETE /api/public/authorizations/{clientId}`).
+- Admin: deletion requests are decided and followed in plain words, with due date and code; lists load in steps; approve and suspend ask first.
+
+### Changed
+
+- A sign-in code that was asked for stays required until it is entered, for admins too. A new or changed password signs out the other devices.
+- `prompt=login` always asks for a real sign-in, once.
+- Only wrong passwords count towards the sign-in limit, and the waiting time shown is the true one.
+- When an e-mail cannot be sent the page says so (`503 email_failed`).
+- The admin app itself can no longer be suspended or deleted from its own page.
+- `POST /api/admin/forgot-password` answers `410`; `/admin/forgot-password` leads to `/forgot-password`.
+- Pages fit a phone, every page has a title, the docs menu works on a phone, and the home page and privacy policy use plainer words.
+
+### Removed
+
+- The pages `/demo` and `/test-fetch`.
+
+### Fixed
+
+- Deleting an account also removes its consents, refresh tokens and sign-in links.
+- The app a person came from is kept through registration, a forgotten password, a magic link and a social sign-in.
+
 ## [5.51.0] - 2027-01-01
 
 ### Added

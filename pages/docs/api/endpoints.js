@@ -114,7 +114,19 @@ Content-Type: application/json
             <p>Response is intentionally generic even when the account does not exist.</p>
 
             <h3>POST /api/public/verify-pin</h3>
-            <p>Completes a PIN-gated login flow.</p>
+            <p>Completes a PIN-gated login flow. A wrong code answers <code>401</code> with <code>message</code> and <code>attemptsLeft</code>.</p>
+
+            <h3>POST /api/public/resend-pin</h3>
+            <p>Sends a new code for a sign-in that waits for one. Needs <code>email</code> and <code>password</code>; the older code stops working.</p>
+
+            <h3>POST /api/public/forgot-password</h3>
+            <p>E-mails a one-time link to set a new password. The answer is the same when the account does not exist.</p>
+
+            <h3>POST /api/public/reset-password</h3>
+            <p>Sets a new password with the <code>token</code> from the link and <code>newPassword</code>, and ends every session of the user.</p>
+
+            <h3>{'DELETE /api/public/authorizations/{clientId}'}</h3>
+            <p>Removes an app the signed-in user allowed.</p>
 
             <h3>GET /api/public/session</h3>
             <p>Validates the <code>public-session</code> cookie and returns sanitized user information.</p>

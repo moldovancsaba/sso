@@ -3,17 +3,14 @@
  * WHAT: Authenticates against MongoDB with rate limiting, CSRF protection, and audit logging.
  * WHY: Production-ready authentication with brute force protection and session revocation.
  */
-import { findUserByEmail, ensureUserUuid, verifyAdminPassword, updateUserPassword } from '../../../lib/users.mjs'
+import { findUserByEmail, ensureUserUuid, verifyAdminPassword, updateUserPassword, recordFinishedAdminSignIn } from '../../../lib/users.mjs'
 import { setAdminSessionCookie, clearAdminSessionCookie, getCookie, decodeSessionToken } from '../../../lib/auth.mjs'
 import { createSession, revokeSession } from '../../../lib/sessions.mjs'
 import { logLoginSuccess, logLoginFailure, logLogout } from '../../../lib/logger.mjs'
 import { adminLoginRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
 import { ensureCsrfToken } from '../../../lib/middleware/csrf.mjs'
-import { shouldTriggerPin, issuePin, ensurePinIndexes } from '../../../lib/loginPin.mjs'
-import { sendEmail } from '../../../lib/email.mjs'
-import { buildLoginPinEmail } from '../../../lib/emailTemplates.mjs'
-import { getDb } from '../../../lib/db.mjs'
+import { shouldTriggerPin, findPendingPin, sendLoginPin } from '../../../lib/loginPin.mjs'
 
 /**
  * getClientMetadata
@@ -90,45 +87,17 @@ export default async function handler(req, res) {
         }
       }
 
-      // WHAT: Increment login count and check if PIN should be triggered
-      // WHY: Random PIN verification (5th-10th login) for additional security
-      const db = await getDb()
+      // WHAT: Random PIN verification for additional security. The count goes up only when the
+      //       sign-in is finished, and a PIN that was asked for stays required until it is entered.
+      const pinUser = { userId: user.id, userType: 'admin' }
       const loginCount = (user.loginCount || 0) + 1
-      
-      // Update login count
-      await db.collection('users').updateOne(
-        { id: user.id },
-        { 
-          $set: { loginCount, lastLoginAt: new Date().toISOString() }
-        }
-      )
+      const pending = await findPendingPin(pinUser)
 
-      // Check if PIN should be triggered (now async - checks database settings)
-      if (await shouldTriggerPin(loginCount)) {
-        // Issue PIN and send email
-        await ensurePinIndexes() // Ensure indexes exist
-        const { pin } = await issuePin({
-          userId: user.id,
-          email: user.email,
-          userType: 'admin',
-        })
-
-        // Send PIN email
-        const emailContent = buildLoginPinEmail({
-          userType: 'admin',
-          email: user.email,
-          pin,
-        })
-
-        try {
-          await sendEmail({
-            to: user.email,
-            subject: emailContent.subject,
-            text: emailContent.text,
-          })
-        } catch (emailError) {
-          console.error('Failed to send PIN email:', emailError.message)
-          // Continue anyway - PIN is in database, user can retry
+      if (await shouldTriggerPin(loginCount, { pending: Boolean(pending) })) {
+        // A PIN that is still good was e-mailed a moment ago; do not send another one.
+        if (!pending?.usable) {
+          const delivery = await sendLoginPin({ ...pinUser, email: user.email })
+          if (!delivery.sent) return res.status(delivery.status).json(delivery.body)
         }
 
         logLoginSuccess(user.id, user.email, user.role, { 
@@ -170,6 +139,7 @@ export default async function handler(req, res) {
 
       // Set secure cookie (4 hours to match session timeout)
       setAdminSessionCookie(res, signedToken, 4 * 60 * 60)
+      await recordFinishedAdminSignIn(user.id)
       
       // Log successful login
       logLoginSuccess(user.id, user.email, user.role, { ...metadata, sessionId })

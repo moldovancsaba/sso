@@ -12,7 +12,7 @@ import logger from '../../../lib/logger.mjs'
 import { magicLinkInvalidLoginPath } from '../../../lib/magicLinkStatus.mjs'
 import crypto from 'crypto'
 import { getDb } from '../../../lib/db.mjs'
-import { strictRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
+import { linkRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
 import { timingSafeStringEqual } from '../../../lib/timingSafeCompare.mjs'
 
@@ -97,7 +97,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  await applyRateLimiter(strictRateLimiter, req, res)
+  await applyRateLimiter(linkRateLimiter, req, res)
   if (res.writableEnded) return
 
   try {

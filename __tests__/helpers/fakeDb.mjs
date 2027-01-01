@@ -107,8 +107,12 @@ export class FakeCollection {
 
   async findOne(filter = {}, options = {}) {
     this._log('findOne', filter)
-    const d = this.docs.find((x) => matches(x, filter))
-    return d ? project(d, options.projection) : null
+    let hits = this.docs.filter((x) => matches(x, filter))
+    if (options.sort) {
+      const [[k, dir]] = Object.entries(options.sort)
+      hits = hits.sort((a, b) => cmp(getPath(a, k), getPath(b, k)) * dir)
+    }
+    return hits[0] ? project(hits[0], options.projection) : null
   }
 
   find(filter = {}, options = {}) {
@@ -187,6 +191,13 @@ export class FakeCollection {
     const i = this.docs.findIndex((x) => matches(x, filter))
     if (i >= 0) this.docs.splice(i, 1)
     return { deletedCount: i >= 0 ? 1 : 0 }
+  }
+
+  async deleteMany(filter) {
+    this._log('deleteMany', filter)
+    const before = this.docs.length
+    this.docs = this.docs.filter((x) => !matches(x, filter))
+    return { deletedCount: before - this.docs.length }
   }
 
   async createIndex(spec, options = {}) {

@@ -67,21 +67,22 @@ export async function getServerSideProps(context) {
 }
 
 function loginMethodLabel(method) {
-  if (method === 'password') return 'Email + Password'
+  if (method === 'password') return 'E-mail and password'
   return method.charAt(0).toUpperCase() + method.slice(1)
 }
 
 export default function AccountPage({ initialUser }) {
   const { confirm, confirmDestructive } = useGdsConfirm()
-  const { notifyError } = useGdsToasts()
+  const { notifyError, notifySuccess } = useGdsToasts()
   const [authorizations, setAuthorizations] = useState([])
   const [authsLoading, setAuthsLoading] = useState(true)
+  const [authsFailed, setAuthsFailed] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const [editingProfile, setEditingProfile] = useState(false)
   const [passwordData, setPasswordData] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
   const [passwordError, setPasswordError] = useState('')
   const [passwordLoading, setPasswordLoading] = useState(false)
-  const [passwordSuccess, setPasswordSuccess] = useState(false)
+  const [passwordSuccess, setPasswordSuccess] = useState('')
   const [profileData, setProfileData] = useState({ name: '' })
   const [profileError, setProfileError] = useState('')
   const [profileLoading, setProfileLoading] = useState(false)
@@ -103,12 +104,12 @@ export default function AccountPage({ initialUser }) {
     ;(async () => {
       try {
         const res = await fetch('/api/public/authorizations', { credentials: 'include' })
-        if (res.ok) {
-          const data = await res.json()
-          setAuthorizations(data.authorizations || [])
-        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const data = await res.json()
+        setAuthorizations(data.authorizations || [])
       } catch (err) {
         console.error('Failed to fetch authorizations:', err)
+        setAuthsFailed(true)
       } finally {
         setAuthsLoading(false)
       }
@@ -134,10 +135,7 @@ export default function AccountPage({ initialUser }) {
       if (res.ok) {
         setUser({ ...user, name: profileData.name })
         setProfileSuccess(true)
-        setTimeout(() => {
-          setEditingProfile(false)
-          setProfileSuccess(false)
-        }, 2000)
+        setEditingProfile(false)
       } else {
         setProfileError(data.error || 'Failed to update profile')
       }
@@ -153,7 +151,7 @@ export default function AccountPage({ initialUser }) {
     event.preventDefault()
     setPasswordLoading(true)
     setPasswordError('')
-    setPasswordSuccess(false)
+    setPasswordSuccess('')
 
     if (passwordData.newPassword !== passwordData.confirmPassword) {
       setPasswordError('New passwords do not match')
@@ -181,14 +179,11 @@ export default function AccountPage({ initialUser }) {
       const data = await res.json()
 
       if (res.ok) {
-        setPasswordSuccess(true)
+        setPasswordSuccess(data.message)
         setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
-        setTimeout(() => {
-          setChangingPassword(false)
-          setPasswordSuccess(false)
-        }, 2000)
+        setChangingPassword(false)
       } else {
-        setPasswordError(data.error || 'Failed to change password')
+        setPasswordError(data.message || data.error || 'Failed to change password')
       }
     } catch (err) {
       console.error('Password change error:', err)
@@ -198,10 +193,32 @@ export default function AccountPage({ initialUser }) {
     }
   }
 
-  const handleRevokeService = async (authId, clientName) => {
+  // WHAT: An account made with Google or Facebook gets its first password through the same
+  //       e-mailed link as a forgotten one.
+  const handleSetPassword = async () => {
+    setPasswordLoading(true)
+    setPasswordError('')
+    setPasswordSuccess('')
+    try {
+      const res = await fetch('/api/public/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: user.email }),
+      })
+      const data = await res.json()
+      if (res.ok) setPasswordSuccess(`We sent a link to ${user.email}. Open it to set your password.`)
+      else setPasswordError(data.message || 'Something went wrong. Please try again.')
+    } catch {
+      setPasswordError('Something went wrong. Please try again.')
+    } finally {
+      setPasswordLoading(false)
+    }
+  }
+
+  const handleRevokeService = async (clientId, clientName) => {
     const confirmed = await confirmDestructive({
       title: 'Revoke access',
-      message: 'The application loses access to your account until you sign in to it again.',
+      message: 'The app can no longer use your account. To use the app again, you will be asked to allow it again.',
       targetName: clientName,
       confirmAction: 'confirm',
     })
@@ -210,34 +227,35 @@ export default function AccountPage({ initialUser }) {
     }
 
     try {
-      const res = await fetch(`/api/public/authorizations/${authId}`, {
+      const res = await fetch(`/api/public/authorizations/${encodeURIComponent(clientId)}`, {
         method: 'DELETE',
         credentials: 'include',
       })
 
-      if (res.ok) {
-        setAuthorizations(authorizations.filter((auth) => auth._id !== authId))
-      } else {
-        notifyError({ title: 'Failed to revoke access' })
-      }
+      // 404: it was revoked already, for example in another tab.
+      if (!res.ok && res.status !== 404) throw new Error(`HTTP ${res.status}`)
+      setAuthorizations((list) => list.filter((auth) => auth.clientId !== clientId))
+      notifySuccess({ title: 'Access revoked', message: clientName })
     } catch (err) {
       console.error('Revoke error:', err)
-      notifyError({ title: 'An unexpected error occurred' })
+      notifyError({ title: 'Could not revoke access. Try again.' })
     }
   }
 
   const handleUnlinkProvider = async (provider) => {
-    const providerName = provider === 'password' ? 'Email+Password' : provider.charAt(0).toUpperCase() + provider.slice(1)
+    const providerName = loginMethodLabel(provider)
     const methodsCount = user.loginMethods?.length || 0
 
     if (methodsCount <= 1) {
-      notifyError({ title: 'Cannot unlink', message: 'You must have at least one login method.' })
+      notifyError({ title: 'Cannot unlink', message: 'You need at least one way to sign in.' })
       return
     }
 
     const confirmed = await confirm({
       title: `Unlink ${providerName}`,
-      message: `You can re-link it later by logging in with ${providerName}.`,
+      message: provider === 'password'
+        ? 'You can no longer sign in with your password. To use a password again, choose Forgot password on the sign-in page.'
+        : `You can no longer sign in with ${providerName}. To link it again, sign in with ${providerName} and the same e-mail address.`,
       confirmAction: 'confirm',
     })
     if (!confirmed) {
@@ -275,11 +293,13 @@ export default function AccountPage({ initialUser }) {
     return null
   }
 
+  const hasPassword = user.loginMethods?.includes('password')
+
   return (
     <>
       <Head>
-        <title>My Account - SSO Service</title>
-        <meta name="description" content="Manage your SSO account" />
+        <title>My account - DoneIsBetter SSO</title>
+        <meta name="description" content="Your profile, sign-in methods and connected apps" />
       </Head>
 
       <Container py="xl" size="md">
@@ -287,7 +307,7 @@ export default function AccountPage({ initialUser }) {
           <RedirectNotice />
           <SectionPanel>
             <PageHeader
-              description="Manage your SSO profile, login methods, and connected services."
+              description="Your profile, sign-in methods and connected apps."
               secondaryActions={
                 <Group gap="sm">
                   <Button component={Link} href="/logout" variant="default" size="md">
@@ -356,7 +376,7 @@ export default function AccountPage({ initialUser }) {
 
         <SectionPanel
           action={!editingProfile ? (
-            <Button onClick={() => setEditingProfile(true)} variant="default" size="md">
+            <Button onClick={() => { setEditingProfile(true); setProfileSuccess(false) }} variant="default" size="md">
               Edit
             </Button>
           ) : null}
@@ -371,9 +391,6 @@ export default function AccountPage({ initialUser }) {
                 {profileError ? (
                   <InlineAlert severity="error" title={profileError} />
                 ) : null}
-                {profileSuccess ? (
-                  <InlineAlert severity="success" title="Profile updated successfully." />
-                ) : null}
 
                 <TextInput
                   label="Name"
@@ -387,7 +404,7 @@ export default function AccountPage({ initialUser }) {
                   size="md"
                   value={user.email}
                 />
-                <MetadataText component="p">Email cannot be changed.</MetadataText>
+                <MetadataText component="p">To change your e-mail address, contact us at support@doneisbetter.com.</MetadataText>
 
                 <Group>
                   <Button loading={profileLoading} type="submit" size="md">
@@ -409,6 +426,7 @@ export default function AccountPage({ initialUser }) {
               </Stack>
             ) : (
               <Stack gap="var(--gds-space-2xs)">
+                {profileSuccess ? <InlineAlert severity="success" title="Your profile is saved." /> : null}
                 <BodyText><strong>Name:</strong> {user.name || 'Not set'}</BodyText>
                 <BodyText><strong>Email:</strong> {user.email}</BodyText>
               </Stack>
@@ -417,35 +435,38 @@ export default function AccountPage({ initialUser }) {
         </SectionPanel>
 
         <SectionPanel
-          description="Services that currently have access to your SSO account."
+          description="Apps you allowed to use your account."
           divided={false}
-          title="Connected Services"
+          title="Connected apps"
           titleOrder={2}
         >
           <Stack gap="md">
             {authsLoading ? (
-              <StateBlock compact title="Loading connected services" variant="loading" />
+              <StateBlock compact title="Loading connected apps" variant="loading" />
+            ) : authsFailed ? (
+              <InlineAlert severity="error" title="The list could not be loaded. Reload the page to try again." />
             ) : authorizations.length === 0 ? (
-              <MetadataText component="p">No connected services yet.</MetadataText>
+              <MetadataText component="p">No apps are connected to your account.</MetadataText>
             ) : (
               <Stack gap="sm">
                 {authorizations.map((auth) => (
-                  <SectionPanel key={auth._id}>
+                  <SectionPanel key={auth.clientId}>
                     <Group justify="space-between" align="flex-start">
                       <Stack gap="var(--gds-space-3xs)">
-                        <LabelText component="p">{auth.clientName || auth.clientId}</LabelText>
+                        <LabelText component="p">{auth.clientName}</LabelText>
                         <MetadataText component="p">
-                          Granted: {new Date(auth.createdAt).toLocaleDateString()}
+                          Allowed on {new Date(auth.grantedAt).toLocaleDateString()}
                         </MetadataText>
-                        {auth.scope ? (
+                        {auth.scopeNames?.length ? (
                           <MetadataText component="p">
-                            Scopes: {auth.scope}
+                            Can use: {auth.scopeNames.join(', ')}
                           </MetadataText>
                         ) : null}
                       </Stack>
                       <Button
+                        aria-label={`Revoke access for ${auth.clientName}`}
                         color="red"
-                        onClick={() => handleRevokeService(auth._id, auth.clientName || auth.clientId)}
+                        onClick={() => handleRevokeService(auth.clientId, auth.clientName)}
                         size="md"
                         variant="light"
                       >
@@ -460,44 +481,54 @@ export default function AccountPage({ initialUser }) {
         </SectionPanel>
 
         <SectionPanel
-          action={!changingPassword ? (
-            <Button onClick={() => setChangingPassword(true)} variant="default" size="md">
+          action={changingPassword ? null : hasPassword ? (
+            <Button onClick={() => { setChangingPassword(true); setPasswordSuccess('') }} variant="default" size="md">
               Change Password
             </Button>
-          ) : null}
-          description="Change your password."
+          ) : (
+            <Button loading={passwordLoading} onClick={handleSetPassword} variant="default" size="md">
+              Set a password
+            </Button>
+          )}
+          description={hasPassword
+            ? 'Change your password. Your other devices will be signed out.'
+            : 'Your account has no password yet. We can send you a link to set one.'}
           divided={false}
           title="Security"
           titleOrder={2}
         >
           <Stack gap="md">
+            {passwordSuccess ? <InlineAlert severity="success" title={passwordSuccess} /> : null}
+            {passwordError && !changingPassword ? <InlineAlert severity="error" title={passwordError} /> : null}
             {changingPassword ? (
               <Stack component="form" gap="md" onSubmit={handlePasswordChange}>
-                {passwordError ? (
-                  <InlineAlert severity="error" title={passwordError} />
-                ) : null}
-                {passwordSuccess ? (
-                  <InlineAlert severity="success" title="Password changed successfully." />
-                ) : null}
+                {/* Tells a password manager which account the new password belongs to. */}
+                <input autoComplete="username" hidden readOnly type="email" value={user.email} />
 
                 <PasswordInput
+                  autoComplete="current-password"
                   label="Current Password"
                   onChange={(event) => setPasswordData({ ...passwordData, currentPassword: event.currentTarget.value })}
                   size="md"
                   value={passwordData.currentPassword}
                 />
                 <PasswordInput
+                  autoComplete="new-password"
                   label="New Password"
                   onChange={(event) => setPasswordData({ ...passwordData, newPassword: event.currentTarget.value })}
                   size="md"
                   value={passwordData.newPassword}
                 />
                 <PasswordInput
+                  autoComplete="new-password"
                   label="Confirm New Password"
                   onChange={(event) => setPasswordData({ ...passwordData, confirmPassword: event.currentTarget.value })}
                   size="md"
                   value={passwordData.confirmPassword}
                 />
+                {passwordError ? (
+                  <InlineAlert severity="error" title={passwordError} />
+                ) : null}
 
                 <Group>
                   <Button loading={passwordLoading} type="submit" size="md">
@@ -522,7 +553,7 @@ export default function AccountPage({ initialUser }) {
         </SectionPanel>
 
         <SectionPanel
-          description="Submit an authenticated request for review. Your account is not removed until the SSO case is approved and each connected system reports its deletion evidence."
+          description="Ask us to delete your account and your photos. A person checks every request first, and nothing is deleted before that."
           eyebrow="Privacy"
           title="Account and photo deletion"
           tone="warning"

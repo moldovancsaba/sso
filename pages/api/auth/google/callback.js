@@ -22,6 +22,8 @@ import { createSession } from '../../../../lib/sessions.mjs'
 import { setAdminSessionCookie } from '../../../../lib/auth.mjs'
 import logger from '../../../../lib/logger.mjs'
 import { clearCsrfCookie, validateStateCsrfToken } from '../../../../lib/middleware/csrf.mjs'
+import { authorizeUrlFrom } from '../../../../lib/oauthContinuation.mjs'
+import { loginErrorPath } from '../../../../lib/loginErrors.mjs'
 import { parseOAuthCallbackState } from '../../../../lib/oauth/callbackState.mjs'
 import { getSocialCallbackRedirectUri } from '../../../../lib/oauth/socialRedirectUri.mjs'
 
@@ -31,44 +33,30 @@ export default async function handler(req, res) {
   }
 
   const { code, state, error, error_description } = req.query
+  let oauthRequest = null
 
   try {
-    // WHAT: Handle OAuth errors (user denied permission)
-    // WHY: Provide clear error message to user
-    if (error) {
-      logger.warn('Google OAuth error', { error, error_description })
-      return res.redirect(`/?error=google_${error}&message=${encodeURIComponent(error_description || 'Google login failed')}`)
-    }
-
-    // WHAT: Validate required parameters
-    if (!code) {
-      return res.status(400).json({ error: 'Authorization code is required' })
-    }
-
-    if (!state) {
-      return res.status(400).json({ error: 'State parameter is required' })
-    }
-
-    // WHAT: Decode state parameter to extract CSRF token, OAuth request, and admin login flag
-    // WHY: State contains CSRF protection, OAuth flow context, and admin login indicator
-    let stateData
-    let oauthRequest = null
-    let isAdminLogin = false
+    // WHAT: Decode state parameter to extract CSRF token and OAuth request and admin login flag
+    // WHY: Read first, so a person who stops here keeps the app they came from
+    let stateData = null
     try {
-      stateData = parseOAuthCallbackState(state)
-      oauthRequest = stateData.oauth_request || null
-      isAdminLogin = stateData.admin_login === true
-      
-      logger.info('Google callback state decoded', {
-        hasCsrf: !!stateData.csrf,
-        hasOAuthRequest: !!oauthRequest,
-        isAdminLogin,
-      })
+      if (state) stateData = parseOAuthCallbackState(state)
     } catch (err) {
       logger.error('Failed to decode Google state', { error: err.message })
-      return res.status(400).json({ error: 'Invalid state parameter' })
     }
-    
+    oauthRequest = stateData?.oauth_request || null
+    const isAdminLogin = stateData?.admin_login === true
+
+    // WHAT: Google answered with an error (mostly: the person pressed Cancel)
+    if (error) {
+      logger.warn('Google OAuth error', { error, error_description })
+      return res.redirect(loginErrorPath(error === 'access_denied' ? 'google_cancelled' : 'google_failed', oauthRequest))
+    }
+
+    if (!code || !stateData) {
+      return res.redirect(loginErrorPath('google_invalid_state', oauthRequest))
+    }
+
     const csrfValidation = validateStateCsrfToken(req, stateData.csrf)
     if (!csrfValidation.valid) {
       logger.warn('Google callback state validation failed', {
@@ -77,12 +65,8 @@ export default async function handler(req, res) {
         isAdminLogin,
       })
 
-      const message = encodeURIComponent('Login session expired or state is invalid. Please try again.')
-      const errorCode = 'google_invalid_state'
-      if (isAdminLogin) {
-        return res.redirect(`/admin?error=${errorCode}&message=${message}`)
-      }
-      return res.redirect(`/?error=${errorCode}&message=${message}`)
+      if (isAdminLogin) return res.redirect('/admin?error=google_invalid_state')
+      return res.redirect(loginErrorPath('google_invalid_state', oauthRequest))
     }
 
     clearCsrfCookie(res)
@@ -109,7 +93,7 @@ export default async function handler(req, res) {
 
     if (!googleProfile.email) {
       logger.error('Google profile missing email', { googleId: googleProfile.id })
-      return res.redirect(`/?error=google_no_email&message=${encodeURIComponent('Google account must have a verified email address')}`)
+      return res.redirect(loginErrorPath('google_no_email', oauthRequest))
     }
 
     // WHAT: Check if this is an admin login attempt
@@ -123,7 +107,7 @@ export default async function handler(req, res) {
           email: googleProfile.email,
           googleId: googleProfile.id,
         })
-        return res.redirect('/admin?error=not_admin&message=' + encodeURIComponent('This Google account is not authorized for admin access'))
+        return res.redirect('/admin?error=not_admin')
       }
       
       // WHAT: Create admin session in MongoDB
@@ -204,69 +188,9 @@ export default async function handler(req, res) {
     // 1. OAuth flow - redirect to authorization endpoint with preserved request
     // 2. Regular login - redirect to home page
     
-    if (oauthRequest) {
-      // WHAT: Continue OAuth flow by redirecting to authorization endpoint
-      // WHY: User logged in via Google during OAuth client authorization
-      // HOW: Decode oauth_request and build authorization URL
-      try {
-        const base64 = oauthRequest.replace(/-/g, '+').replace(/_/g, '/')
-        const decoded = JSON.parse(decodeURIComponent(escape(atob(base64))))
-        
-        logger.info('Continuing OAuth flow after Google login', {
-          userId: user.id,
-          clientId: decoded.client_id,
-          redirectUri: decoded.redirect_uri,
-        })
-        
-        const params = new URLSearchParams({
-          response_type: decoded.response_type,
-          client_id: decoded.client_id,
-          redirect_uri: decoded.redirect_uri,
-          scope: decoded.scope,
-          state: decoded.state,
-        })
+    const authorizeUrl = authorizeUrlFrom(oauthRequest)
+    if (authorizeUrl) return res.redirect(302, authorizeUrl)
 
-        if (decoded.nonce) {
-          params.set('nonce', decoded.nonce)
-        }
-
-        // Add PKCE parameters if present
-        if (decoded.code_challenge) {
-          params.set('code_challenge', decoded.code_challenge)
-          params.set('code_challenge_method', decoded.code_challenge_method || 'S256')
-        }
-
-        // WHAT: Never forward prompt=login back into this retry call.
-        // WHY: authorize.js treats prompt=login as "always show the login
-        //     form," unconditionally, before it even checks whether the
-        //     user is now authenticated -- forwarding it here after a
-        //     successful Google login sends the user straight back to the
-        //     login form again, forever. Re-authentication just happened;
-        //     that job is done. Other prompt values (consent, select_account)
-        //     still have meaning post-login and are preserved.
-        if (decoded.prompt && decoded.prompt !== 'login') {
-          params.set('prompt', decoded.prompt)
-        }
-
-        if (decoded.provider) {
-          params.set('provider', decoded.provider)
-        }
-
-        if (decoded.login_hint) {
-          params.set('login_hint', decoded.login_hint)
-        }
-
-        const authUrl = `/api/oauth/authorize?${params.toString()}`
-        return res.redirect(302, authUrl)
-      } catch (err) {
-        logger.error('Failed to decode oauth_request in Google callback', {
-          error: err.message,
-          userId: user.id,
-        })
-        // Fall through to regular redirect
-      }
-    }
-    
     // Regular login - go to home page
     const redirectUrl = '/?login=success'
 
@@ -278,6 +202,6 @@ export default async function handler(req, res) {
       stack: error.stack,
     })
 
-    return res.redirect(`/?error=google_callback_failed&message=${encodeURIComponent('Google login failed. Please try again.')}`)
+    return res.redirect(loginErrorPath('google_failed', oauthRequest))
   }
 }

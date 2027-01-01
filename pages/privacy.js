@@ -1,18 +1,21 @@
+import Head from 'next/head'
 import Link from 'next/link'
+import SiteFooter from '../lib/SiteFooter.js'
 import {
   Anchor,
   ArticleShell,
   Box,
   GdsProse,
-  Group,
-  MetadataText,
-  PublicBrandFooter,
   PublicShell,
   Stack,
 } from '@sovereignsquad/gds-core/server'
 
 export default function PrivacyPage() {
   return (
+    <>
+    <Head>
+      <title>Privacy policy - DoneIsBetter SSO</title>
+    </Head>
     <PublicShell
       brand={
         <Anchor component={Link} href="/" fw="var(--gds-weight-bold)" td="none">
@@ -20,21 +23,7 @@ export default function PrivacyPage() {
         </Anchor>
       }
       compact
-      footer={
-        <PublicBrandFooter
-          brandTitle="DoneIsBetter"
-          compact
-          description="Universal SSO service for shared identity, OAuth, and centralized account access."
-          legal={<MetadataText>© 2025 DoneIsBetter. All rights reserved.</MetadataText>}
-          secondary={
-            <Group gap="md">
-              <Anchor component={Link} href="/" size="xs">Home</Anchor>
-              <Anchor component={Link} href="/terms" size="xs">Terms of Service</Anchor>
-              <Anchor component={Link} href="/data-deletion" size="xs">Data Deletion</Anchor>
-            </Group>
-          }
-        />
-      }
+      footer={<SiteFooter />}
       maxContentWidth="md"
     >
       <Box py="xl">
@@ -127,6 +116,7 @@ export default function PrivacyPage() {
               <li><strong>Vercel</strong> - Hosting and deployment infrastructure</li>
               <li><strong>MongoDB Atlas</strong> - Database hosting and management</li>
               <li><strong>Email Service Provider</strong> - For sending authentication emails</li>
+              <li><strong>Google and Facebook</strong> - Only if you choose to sign in with them</li>
             </ul>
 
             <h3>Integrated Applications</h3>
@@ -154,13 +144,15 @@ export default function PrivacyPage() {
             <p>You have the following rights regarding your personal information:</p>
             <ul>
               <li><strong>Access</strong> - Request access to your personal data through your account page</li>
-              <li><strong>Correction</strong> - Update your email, username, or password at any time</li>
+              <li>
+                <strong>Correction</strong> - Change your name or password on your account page. To change your
+                email, contact us at support@doneisbetter.com
+              </li>
               <li>
                 <strong>Deletion</strong> - Request account deletion via our{' '}
                 <Link href="/data-deletion">data deletion page</Link>
               </li>
               <li><strong>Export</strong> - Request a copy of your data at support@doneisbetter.com</li>
-              <li><strong>Opt-Out</strong> - Manage email notification preferences in your account settings</li>
             </ul>
           </GdsProse>
         </Stack>
@@ -239,5 +231,6 @@ export default function PrivacyPage() {
         </ArticleShell>
       </Box>
     </PublicShell>
+    </>
   )
 }

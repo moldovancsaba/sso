@@ -4,8 +4,11 @@ import {
   decodeAdminLoginState,
   encodeAdminLoginState,
   fetchAdminJson,
+  needsFreshAdminSignIn,
   sanitizeAdminRedirectPath,
+  takeChangeNotSaved,
 } from '../lib/adminAuthFlow.js'
+import { adminSignInProblem } from '../lib/adminSignInErrors.mjs'
 
 function mockFetchOnce(status, body) {
   global.fetch = jest.fn().mockResolvedValue({
@@ -97,5 +100,57 @@ describe('fetchAdminJson error message extraction', () => {
     mockFetchOnce(500, null)
 
     await expect(fetchAdminJson('/api/whatever')).rejects.toThrow('Request failed: 500')
+  })
+})
+
+describe('a change refused by the forced sign-in', () => {
+  const reauth = { error: { code: 'REAUTH_REQUIRED', message: 'Recent authentication required' } }
+  let assign
+
+  beforeEach(() => {
+    const stored = new Map()
+    assign = jest.fn()
+    global.window = {
+      location: { pathname: '/admin/users', search: '', hash: '', assign },
+      sessionStorage: {
+        getItem: (key) => stored.get(key) ?? null,
+        setItem: (key, value) => stored.set(key, value),
+        removeItem: (key) => stored.delete(key),
+      },
+    }
+  })
+
+  afterEach(() => {
+    delete global.window
+    jest.restoreAllMocks()
+  })
+
+  test('is remembered once and sends the admin to a renewed sign-in', async () => {
+    mockFetchOnce(403, reauth)
+    await expect(fetchAdminJson('/api/whatever', { method: 'PATCH' })).rejects.toMatchObject({ redirected: true })
+    expect(assign).toHaveBeenCalledWith('/admin?redirect=%2Fadmin%2Fusers&reauth=1')
+    expect(takeChangeNotSaved()).toBe(true)
+    expect(takeChangeNotSaved()).toBe(false)
+  })
+
+  test('is not claimed for a page that was only being read', async () => {
+    mockFetchOnce(403, reauth)
+    await expect(fetchAdminJson('/api/whatever')).rejects.toMatchObject({ redirected: true })
+    expect(takeChangeNotSaved()).toBe(false)
+  })
+
+  test('needsFreshAdminSignIn follows the session answer', () => {
+    expect(needsFreshAdminSignIn({ auth: { requiresRecentAuth: true } })).toBe(true)
+    expect(needsFreshAdminSignIn({ auth: { requiresBoundSession: true } })).toBe(true)
+    expect(needsFreshAdminSignIn({ auth: { requiresRecentAuth: false, requiresBoundSession: false } })).toBe(false)
+    expect(needsFreshAdminSignIn({ isValid: true })).toBe(false)
+  })
+})
+
+test('a failed admin sign-in is told in plain words', () => {
+  expect(adminSignInProblem('access_denied').noAccess).toBe(true)
+  expect(adminSignInProblem('Admin access not granted', 403).noAccess).toBe(true)
+  expect(adminSignInProblem('Invalid or expired authorization code', 400)).toEqual({
+    noAccess: false, text: 'The sign-in did not finish. Please try again.',
   })
 })

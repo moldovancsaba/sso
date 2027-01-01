@@ -1,6 +1,12 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.51.0-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.52.0-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.52.0] - 2027-01-01
+
+Forgotten password now sends a one-time link; your old password works until you use it. Changing or resetting your password signs out your other devices. Sign-in codes can be sent again. Your account page shows the apps you allowed and lets you remove them. Messages say what went wrong, also when an e-mail cannot be sent. Deletion requests are in plain words. The home page is simpler, and buttons are easier to tap on a phone. The demo and test pages are removed.
+
+For admins: deletion requests are decided and followed in plain words with their due date; approve and suspend ask first; the admin app cannot be suspended or deleted; changes lost to a new sign-in are announced; lists load in steps.
 
 ## [v5.51.0] - 2027-01-01
 

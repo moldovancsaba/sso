@@ -24,6 +24,7 @@ import {
   ThemeIcon,
 } from '@sovereignsquad/gds-core/server'
 import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
+import { authorizeUrlFrom, withContinuation } from '../lib/oauthContinuation.mjs'
 
 export async function getServerSideProps(context) {
   const { redirect, oauth_request } = context.query
@@ -128,28 +129,10 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
       const data = await res.json()
 
       if (res.ok) {
-        if (oauthRequest) {
-          try {
-            const base64 = oauthRequest.replace(/-/g, '+').replace(/_/g, '/')
-            const decoded = JSON.parse(decodeURIComponent(escape(atob(base64))))
-            const params = new URLSearchParams({
-              response_type: decoded.response_type,
-              client_id: decoded.client_id,
-              redirect_uri: decoded.redirect_uri,
-              scope: decoded.scope,
-              state: decoded.state,
-            })
-
-            if (decoded.code_challenge) {
-              params.set('code_challenge', decoded.code_challenge)
-              params.set('code_challenge_method', decoded.code_challenge_method || 'S256')
-            }
-
-            window.location.href = `/api/oauth/authorize?${params.toString()}`
-            return
-          } catch (err) {
-            console.error('[Register] Failed to decode oauth_request:', err)
-          }
+        const authorizeUrl = authorizeUrlFrom(oauthRequest)
+        if (authorizeUrl) {
+          window.location.href = authorizeUrl
+          return
         }
 
         if (redirect) {
@@ -159,8 +142,6 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
         }
       } else if (res.status === 409) {
         setAccountExists(true)
-      } else if (res.status === 429) {
-        setServerError('Too many attempts. Try again in a few minutes.')
       } else {
         setServerError(data.message || 'Registration failed. Please try again.')
       }
@@ -172,16 +153,13 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
     }
   }
 
-  const loginHref = oauthRequest
-    ? `/login?oauth_request=${encodeURIComponent(oauthRequest)}`
-    : redirect
-      ? `/login?redirect=${encodeURIComponent(redirect)}`
-      : '/login'
+  const continuation = { oauthRequest, redirect }
+  const loginHref = withContinuation('/login', continuation)
 
   return (
     <>
       <Head>
-        <title>Register - SSO Service</title>
+        <title>Create account - DoneIsBetter SSO</title>
         <meta name="description" content="Create your SSO account" />
       </Head>
 
@@ -191,7 +169,7 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
             <GdsIcon name="Register" size="2xl" />
           </ThemeIcon>
         )}
-        description="Create your account to continue into the SSO service."
+        description="One account for every app that uses this sign-in."
         title="Create Account"
       >
       <Stack gap="lg">
@@ -204,7 +182,7 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
             action={(
               <Group gap="inline-gap">
                 <Button component={Link} href={loginHref} size="md">Sign in</Button>
-                <Button component={Link} href="/forgot-password" size="md" variant="default">Forgot password</Button>
+                <Button component={Link} href={withContinuation('/forgot-password', continuation)} size="md" variant="default">Forgot password</Button>
               </Group>
             )}
             focusable

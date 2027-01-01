@@ -1,16 +1,28 @@
 /**
- * pages/api/public/forgot-password.js - Public user forgot password endpoint
- * WHAT: Generates new password and emails it to public user
- * WHY: Public users who forget their password need a way to regain access
+ * pages/api/public/forgot-password.js - Ask for a link to set a new password
+ * WHAT: E-mails a one-time link to /reset-password. The password does not change until the link
+ *       is used.
+ * WHY: The answer is the same for every address, so it does not say whether an account exists.
  */
 
-import { findPublicUserByEmail, updatePublicUserPassword } from '../../../lib/publicUsers.mjs'
+import { ensurePublicUserId, findPublicUserByEmail } from '../../../lib/publicUsers.mjs'
+import { issue, isPasswordResetConfigured } from '../../../lib/passwordReset.mjs'
 import { sendEmail } from '../../../lib/email.mjs'
-import { buildForgotPasswordEmail } from '../../../lib/emailTemplates.mjs'
-import { generateStrongPassword } from '../../../lib/passwordGenerator.mjs'
+import { sendAccountMail, MAIL_FAILED } from '../../../lib/accountMail.mjs'
+import { buildPasswordResetEmail } from '../../../lib/emailTemplates.mjs'
+import { getBaseUrl } from '../../../lib/baseUrl.mjs'
+import { withContinuation } from '../../../lib/oauthContinuation.mjs'
 import logger from '../../../lib/logger.mjs'
-import { strictRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
+import { linkRateLimiter, mailRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
+import { isUserDisabled } from '../../../lib/userStatus.mjs'
+
+// Values that only travel with the link, so the person can go on to the app they came from.
+// Both are checked again where they are used (/login, /api/oauth/authorize).
+const continuationOf = (body) => {
+  const text = (value) => (typeof value === 'string' && value.length <= 4000 ? value : undefined)
+  return { oauthRequest: text(body.oauth_request), redirect: text(body.redirect) }
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -18,79 +30,34 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  await applyRateLimiter(strictRateLimiter, req, res)
+  await applyRateLimiter(linkRateLimiter, req, res)
+  if (res.writableEnded) return
+  await applyRateLimiter(mailRateLimiter, req, res)
   if (res.writableEnded) return
 
-  try {
-    const { email } = req.body
-
-    if (!email || typeof email !== 'string') {
-      return res.status(400).json({ error: 'Email is required' })
-    }
-
-    const emailLower = email.trim().toLowerCase()
-
-    // Find user
-    const user = await findPublicUserByEmail(emailLower)
-
-    // SECURITY: Always return success even if user not found
-    // WHY: Prevents email enumeration attacks
-    if (!user) {
-      logger.warn('Forgot password requested for non-existent public user', {
-        event: 'forgot_password_not_found',
-        email: emailLower,
-        userType: 'public',
-      })
-      return res.status(200).json({ 
-        success: true,
-        message: 'If an account exists with this email, you will receive a password reset email shortly'
-      })
-    }
-
-    // Generate new strong password
-    const newPassword = generateStrongPassword(16)
-
-    // Update password in database (will be bcrypt hashed)
-    await updatePublicUserPassword(user.id, newPassword)
-
-    // Send email with new password
-    const emailContent = buildForgotPasswordEmail({
-      userType: 'public',
-      email: user.email,
-      newPassword,
-    })
-
-    await sendEmail({
-      to: user.email,
-      subject: emailContent.subject,
-      text: emailContent.text,
-    })
-
-    logger.info('Public user password reset via forgot password', {
-      event: 'forgot_password_success',
-      userId: user.id,
-      email: user.email,
-      userType: 'public',
-      timestamp: new Date().toISOString(),
-    })
-
-    return res.status(200).json({
-      success: true,
-      message: 'If an account exists with this email, you will receive a password reset email shortly'
-    })
-
-  } catch (error) {
-    logger.error('Forgot password error', {
-      event: 'forgot_password_error',
-      error: error.message,
-      stack: error.stack,
-      userType: 'public',
-    })
-
-    // Generic error to avoid information leakage
-    return res.status(200).json({
-      success: true,
-      message: 'If an account exists with this email, you will receive a password reset email shortly'
-    })
+  const { email } = req.body ?? {}
+  if (!email || typeof email !== 'string') {
+    return res.status(400).json({ error: 'Email is required', message: 'Please enter your e-mail address.' })
   }
+
+  if (!isPasswordResetConfigured()) {
+    logger.error('Password reset has no signing secret', { event: 'forgot_password_not_configured' })
+    return res.status(503).json(MAIL_FAILED)
+  }
+
+  const works = await sendAccountMail(async () => {
+    const found = await findPublicUserByEmail(email.trim().toLowerCase())
+    if (!found || isUserDisabled(found)) return false
+    const user = await ensurePublicUserId(found)
+    const { token } = await issue({ userType: 'public', userId: user.id, email: user.email })
+    const link = withContinuation(`${getBaseUrl()}/reset-password?token=${encodeURIComponent(token)}`, continuationOf(req.body))
+    await sendEmail({ to: user.email, ...buildPasswordResetEmail({ email: user.email, link }), category: 'password_reset' })
+    return true
+  })
+  if (!works) return res.status(503).json(MAIL_FAILED)
+
+  return res.status(200).json({
+    success: true,
+    message: 'If there is an account with this e-mail address, you will get a link to set a new password.',
+  })
 }

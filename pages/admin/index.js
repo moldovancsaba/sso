@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
+import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { AuthShell, Button, GdsIcon, InlineAlert, Stack, StateBlock, ThemeIcon } from '@sovereignsquad/gds-core/server'
 import { loginErrorMessage } from '../../lib/loginErrors.mjs'
-import { encodeAdminLoginState, sanitizeAdminRedirectPath } from '../../lib/adminAuthFlow.js'
+import { ADMIN_CLIENT_ID, encodeAdminLoginState, sanitizeAdminRedirectPath } from '../../lib/adminAuthFlow.js'
 
 /**
  * Admin Login Page - OAuth Flow
@@ -30,19 +31,27 @@ export default function AdminLoginPage() {
     )
     const params = new URLSearchParams({
       response_type: 'code',
-      client_id: 'sso-admin-dashboard',
+      client_id: ADMIN_CLIENT_ID,
       redirect_uri: `${window.location.origin}/admin/callback`,
       scope: 'openid profile email',
       state: encodeAdminLoginState({ redirectPath }),
     })
+    // WHAT: A renewed sign-in asks for the sign-in form even though a session exists.
+    // WHY: Otherwise the old session answers for itself. The login page drops the value after the
+    //      sign-in, so it is asked once.
+    if (reauthRequired) params.set('prompt', 'login')
     
     // WHAT: Redirect to OAuth authorize endpoint
     // WHY: This will check if user is logged in, has permission, and redirect back
     window.location.href = `/api/oauth/authorize?${params.toString()}`
-  }, [router.isReady, router.query.redirect, linkError])
+  }, [router.isReady, router.query.redirect, linkError, reauthRequired])
 
   // WHAT: Show loading while redirecting to OAuth
   return (
+    <>
+    <Head>
+      <title>Sign in - SSO Admin</title>
+    </Head>
     <AuthShell
       brand={
         <ThemeIcon radius="xl" size="var(--gds-icon-size-3xl)" variant="light">
@@ -53,8 +62,8 @@ export default function AdminLoginPage() {
         linkError
           ? 'Sign in to continue to the admin dashboard.'
           : reauthRequired
-          ? 'Recent authentication is required before continuing to the admin dashboard.'
-          : 'Redirecting to the admin authorization flow.'
+          ? 'Please sign in again. You will then come back to the same page.'
+          : 'Opening the sign-in page.'
       }
       title="SSO Admin"
     >
@@ -66,8 +75,9 @@ export default function AdminLoginPage() {
         </Button>
       </Stack>
     ) : (
-      <StateBlock compact title={reauthRequired ? 'Re-authenticating...' : 'Preparing sign-in...'} variant="loading" />
+      <StateBlock compact title={reauthRequired ? 'Opening the sign-in page...' : 'Preparing sign-in...'} variant="loading" />
     )}
     </AuthShell>
+    </>
   )
 }

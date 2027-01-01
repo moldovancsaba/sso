@@ -368,6 +368,7 @@ Cookie: admin-session=... or public-session=...
       description: "Landing page builder",
       role: "admin",
       status: "approved",
+      hasRecord: true, // false: the user never had access to this app
       grantedAt: "2025-10-15T14:30:00.000Z",
       grantedBy: "admin-uuid"
     },

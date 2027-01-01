@@ -13,7 +13,7 @@ import { createPublicSession, setPublicSessionCookie, getSessionRequestMetadata 
 import { runCors } from '../../../lib/cors.mjs'
 import logger from '../../../lib/logger.mjs'
 import { findUserByEmail } from '../../../lib/accountLinking.mjs'
-import { loginRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
+import { registerRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
 import { isAccountDisabledError, accountDisabledBody } from '../../../lib/userStatus.mjs'
 
@@ -58,7 +58,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  await applyRateLimiter(loginRateLimiter, req, res)
+  await applyRateLimiter(registerRateLimiter, req, res)
   if (res.writableEnded) return
 
   try {

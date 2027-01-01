@@ -10,6 +10,7 @@ import { getDb } from '../../../../lib/db.mjs'
 import logger from '../../../../lib/logger.mjs'
 import { revokeAllUserSessions } from '../../../../lib/publicSessions.mjs'
 import { revokeUserRefreshTokens } from '../../../../lib/oauth/tokens.mjs'
+import { purgeOAuthRecords } from '../../../../lib/oauth/userRecords.mjs'
 import { logAuditEvent, AuditAction } from '../../../../lib/auditLog.mjs'
 
 export default async function handler(req, res) {
@@ -138,14 +139,14 @@ export default async function handler(req, res) {
       // Delete all sessions
       await db.collection('publicSessions').deleteMany({ userId: id })
 
-      // Delete all OAuth authorizations
-      await db.collection('authorizationCodes').deleteMany({ userId: id })
+      // Delete authorization codes, refresh tokens and consents
+      await purgeOAuthRecords(db, id)
 
-      // Delete all access tokens
-      await db.collection('accessTokens').deleteMany({ userId: id })
+      // Delete access to apps, the admin console included
+      await db.collection('appPermissions').deleteMany({ userId: id })
 
-      // Delete all refresh tokens
-      await db.collection('refreshTokens').deleteMany({ userId: id })
+      // Delete links to set a new password
+      await db.collection('passwordResetTokens').deleteMany({ userId: id })
 
       // Delete any login PINs
       await db.collection('loginPins').deleteMany({ userId: id })
@@ -156,8 +157,7 @@ export default async function handler(req, res) {
       logger.info('Admin deleted public user', {
         event: 'admin_delete_public_user',
         adminId: admin.id,
-        userId: id,
-        userEmail: user.email
+        userId: id
       })
 
       return res.status(200).json({

@@ -15,6 +15,7 @@ import { getGoogleAuthUrl } from '../../../../lib/google.mjs'
 import logger from '../../../../lib/logger.mjs'
 import { ensureCsrfToken } from '../../../../lib/middleware/csrf.mjs'
 import { buildOAuthCallbackState, parseOAuthCallbackState } from '../../../../lib/oauth/callbackState.mjs'
+import { loginErrorPath } from '../../../../lib/loginErrors.mjs'
 import { getSocialCallbackRedirectUri } from '../../../../lib/oauth/socialRedirectUri.mjs'
 
 export default async function handler(req, res) {
@@ -86,9 +87,6 @@ export default async function handler(req, res) {
       stack: error.stack,
     })
 
-    return res.status(500).json({
-      error: 'Failed to initiate Google login',
-      message: error.message,
-    })
+    return res.redirect(loginErrorPath('google_failed', typeof req.query.oauth_request === 'string' ? req.query.oauth_request : null))
   }
 }

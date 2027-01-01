@@ -7,11 +7,12 @@
 import { findPublicUserByEmail } from '../../../lib/publicUsers.mjs'
 import { getBaseUrl } from '../../../lib/baseUrl.mjs'
 import { sendEmail } from '../../../lib/email.mjs'
+import { sendAccountMail, MAIL_FAILED } from '../../../lib/accountMail.mjs'
 import { buildMagicLinkEmail } from '../../../lib/emailTemplates.mjs'
 import logger from '../../../lib/logger.mjs'
 import crypto from 'crypto'
 import { getDb } from '../../../lib/db.mjs'
-import { strictRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
+import { linkRateLimiter, mailRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
 
 /**
@@ -83,107 +84,46 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  await applyRateLimiter(strictRateLimiter, req, res)
+  await applyRateLimiter(linkRateLimiter, req, res)
+  if (res.writableEnded) return
+  await applyRateLimiter(mailRateLimiter, req, res)
   if (res.writableEnded) return
 
-  try {
-    const { email, redirect_uri } = req.body
+  const { email, redirect_uri } = req.body ?? {}
 
-    if (!email || typeof email !== 'string') {
-      return res.status(400).json({ error: 'Email is required' })
-    }
+  if (!email || typeof email !== 'string') {
+    return res.status(400).json({ error: 'Email is required' })
+  }
 
-    const emailLower = email.trim().toLowerCase()
-
-    // Find public user
-    const user = await findPublicUserByEmail(emailLower)
-
-    // SECURITY: Always return success even if user not found
-    // WHY: Prevents email enumeration attacks
-    if (!user) {
-      logger.warn('Magic link requested for non-existent public user', {
-        event: 'public_magic_link_not_found',
-        email: emailLower,
-      })
-      return res.status(200).json({
-        success: true,
-        message: 'If an account exists with this email, you will receive a magic link shortly'
-      })
-    }
+  const works = await sendAccountMail(async () => {
+    const user = await findPublicUserByEmail(email.trim().toLowerCase())
 
     // WHAT: Block only an explicitly-unverified email; undefined counts as verified.
     // WHY: Matches the convention everywhere else (session.js, login.js, admin
-    //      public-users listing). The old `!user.emailVerified` blocked every
-    //      password-registered user forever: createPublicUser never sets the field
-    //      and no verification flow exists to set it, so those users silently got
-    //      the fake-success response and no email. Ownership is still proven —
-    //      the link only works from the recipient's inbox, and using it marks the
+    //      public-users listing): createPublicUser never sets the field. Ownership is still
+    //      proven: the link only works from the recipient's inbox, and using it marks the
     //      email verified (see magic-login.js).
-    if (user.emailVerified === false) {
-      logger.warn('Magic link requested for unverified email', {
-        event: 'public_magic_link_unverified',
-        email: emailLower,
-      })
-      return res.status(200).json({
-        success: true,
-        message: 'If an account exists with this email, you will receive a magic link shortly'
-      })
+    if (!user || user.emailVerified === false) {
+      logger.info('Magic link not sent', { event: 'public_magic_link_no_recipient' })
+      return false
     }
 
     // Generate magic link token (15 minutes TTL)
     // Include redirect_uri in token so user returns to original site after login
-    const { token, expiresAt } = await createPublicMagicToken(user.email, 900, redirect_uri || null)
-
-    // Build magic link URL
+    const redirect = typeof redirect_uri === 'string' ? redirect_uri : null
+    const { token } = await createPublicMagicToken(user.email, 900, redirect)
     const magicLink = `${getBaseUrl()}/api/public/magic-login?token=${encodeURIComponent(token)}`
+    const { subject, text } = buildMagicLinkEmail({ userType: 'public', email: user.email, magicLink })
 
-    // Send email with magic link
-    const emailContent = buildMagicLinkEmail({
-      userType: 'public',
-      email: user.email,
-      magicLink,
-    })
+    await sendEmail({ to: user.email, subject, text })
+    logger.info('Public magic link sent', { event: 'public_magic_link_sent', userId: user.id || user._id.toString() })
+    return true
+  })
+  if (!works) return res.status(503).json(MAIL_FAILED)
 
-    try {
-      await sendEmail({
-        to: user.email,
-        subject: emailContent.subject,
-        text: emailContent.text,
-      })
-
-      logger.info('Public magic link sent', {
-        event: 'public_magic_link_sent',
-        userId: user._id.toString(),
-        email: user.email,
-        expiresAt,
-      })
-    } catch (emailError) {
-      logger.error('Failed to send magic link email', {
-        event: 'public_magic_link_email_failed',
-        userId: user._id.toString(),
-        email: user.email,
-        error: emailError.message,
-        stack: emailError.stack,
-      })
-      // Continue anyway - token is in database, user can retry
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: 'If an account exists with this email, you will receive a magic link shortly'
-    })
-
-  } catch (error) {
-    logger.error('Public magic link request error', {
-      event: 'public_magic_link_error',
-      error: error.message,
-      stack: error.stack,
-    })
-
-    // Generic error to avoid information leakage
-    return res.status(200).json({
-      success: true,
-      message: 'If an account exists with this email, you will receive a magic link shortly'
-    })
-  }
+  // SECURITY: The same answer whether or not there is an account
+  return res.status(200).json({
+    success: true,
+    message: 'If an account exists with this email, you will receive a magic link shortly'
+  })
 }

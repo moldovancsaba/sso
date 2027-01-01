@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.51.0
+Version: 5.52.0
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -207,12 +207,16 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 3. `GET /api/admin/session` validates that admin access, and still supports legacy `admin-session` users
 4. Sensitive admin mutations may require recent authentication and can return `REAUTH_REQUIRED`
 5. Sensitive unified-admin mutations also reject unbound or stale legacy public sessions and force re-auth to refresh the session binding
+6. "Recent" is the time of the real sign-in (`authenticatedAt` of the session). An authorization code carries it as `auth_time`, and `POST /api/admin/complete-oauth-login` copies it. Exchanging a code is not a sign-in. To sign in again, send `prompt=login` to `/api/oauth/authorize`: it always shows the login page. After the sign-in the prompt is dropped (`lib/oauthContinuation.mjs`), so it is asked once
 
 ### Public authentication
 1. User authenticates with password, magic link, PIN, Google, or Facebook
 2. Server creates a `public-session`
 3. Raw session token is stored in the cookie, hashed token is stored in `publicSessions`
 4. Registration (`POST /api/public/register`) creates new accounts only. An e-mail that already has an account, whatever its login methods, answers one generic `409 account_exists` with no write and no session; registration never attaches a password to an existing account (security-embargo issue 1)
+5. Login code (PIN): while a code is pending, a password sign-in asks for it again, also after it has expired. It ends when a sign-in with the code is finished, or when the code could not be e-mailed. `loginCount` goes up once per finished sign-in. `POST /api/public/resend-pin` sends a new code (the password is checked again; at most 5 codes in 15 minutes) and the older code stops working
+6. Forgotten password: `POST /api/public/forgot-password` e-mails a single-use link to `/reset-password`; the old password works until the link is used. `POST /api/public/reset-password` sets the new one, ends every session and refresh token of the user and answers `{success, sessionsRevoked}`. Changing the password on the account page does the same but keeps the current session
+7. When the mail service is down, the forgotten-password and magic-link forms answer `503 email_failed`, for known and unknown addresses alike
 
 ### OAuth authorization
 1. Client starts at `/api/oauth/authorize`
@@ -222,6 +226,9 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 5. Approved users continue through consent and code issuance. Without a stored consent covering the scopes (or with `prompt=consent` / `select_account`), authorize stores the validated request in `authorizationRequests` and redirects to `/oauth/consent?request_id=<id>` (see "Consent from a stored request")
 6. Client exchanges code at `/api/oauth/token`
 7. ID token returns identity claims; app-specific authorization remains a separate permission concern
+
+8. The user sees the apps they allowed on the account page (`GET /api/public/authorizations`, from `userConsents`). `DELETE /api/public/authorizations/{clientId}` revokes the consent, ends that app's refresh tokens and drops unused codes
+9. Deleting a user (admin or an approved privacy request) removes that user's codes, refresh tokens and consents through `lib/oauth/userRecords.mjs`
 
 ## Security-Relevant Behavior
 
@@ -312,6 +319,7 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 ### Rate limiting
 - `express-rate-limit`-based limiters are applied via the shared `applyRateLimiter()` helper (`lib/apiHelpers.mjs`), which resolves once the underlying limiter has finished handling the request — including the case where the limiter itself sends a `429` response instead of calling `next()`
 - Distinct limiters exist for public login/register/forgot-password flows, magic-link and PIN endpoints (admin and public), OAuth token/authorize endpoints, and admin login/mutation/query traffic, each with its own window and request cap defined in `lib/middleware/rateLimit.mjs`
+- Public login counts wrong answers only: 5 per address and account, 30 per address over all accounts, in 15 minutes
 - Callers must check `res.writableEnded` after awaiting the limiter, since a limited request has already sent its own response
 
 ### Admin password storage
@@ -404,7 +412,7 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - Signed, single-use magic-link tokens for admin access (`lib/magic.mjs`)
 
 ### `loginPins`
-- Random PIN-verification codes issued on selected login attempts, admin and public (`lib/loginPin.mjs`)
+- PIN-verification codes issued on selected login attempts, admin and public, stored as a keyed hash (`lib/loginPin.mjs`)
 
 ### `systemSettings`
 - Runtime-configurable settings, including the PIN-verification trigger frequency (`lib/loginPin.mjs`)

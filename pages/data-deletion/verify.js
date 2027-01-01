@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import Head from 'next/head'
 import Link from 'next/link'
-import { PublicBrandFooter, PublicShell } from '@sovereignsquad/gds-core/server'
+import SiteFooter from '../../lib/SiteFooter.js'
+import { PublicShell } from '@sovereignsquad/gds-core/server'
 import {
   Anchor,
   BodyText,
@@ -21,7 +23,7 @@ export default function VerifyErasureRequestPage() {
     window.history.replaceState(null, '', window.location.pathname)
     if (!token) {
       setStatus('error')
-      setError('This verification link is incomplete or has expired. Request a new link to continue.')
+      setError('This link is not complete or has expired. Ask for a new one.')
       return () => { active = false }
     }
     fetch('/api/public/privacy/confirm-erasure-verification', {
@@ -38,7 +40,7 @@ export default function VerifyErasureRequestPage() {
     }).catch(() => {
       if (!active) return
       setStatus('error')
-      setError('This verification link is invalid, expired, or already used. You can request a new link.')
+      setError('This link has expired or was already used. Ask for a new one.')
     })
     return () => { active = false }
   }, [])
@@ -46,34 +48,40 @@ export default function VerifyErasureRequestPage() {
   const stage = {
     id: 'verify-erasure-request',
     title: status === 'complete' ? 'Request confirmed' : 'Confirm your deletion request',
-    description: 'Confirm control of your email inbox to record the request.',
+    description: 'We check the link from your e-mail.',
     status: status === 'loading' ? 'loading' : status === 'error' ? 'error' : 'complete',
     body: status === 'complete' ? (
       <Stack gap="md">
         <InlineAlert
           title="Email verified"
-          message="Your request is recorded and awaiting review. No images or account records have been deleted yet."
+          message="We have your request. A person will check it. Nothing has been deleted yet."
           severity="success"
         />
         <BodyText>Confirmation code: <strong>{confirmationCode}</strong></BodyText>
-        <BodyText>Save this code to check the request status. Deletion is complete only after every required system and backup receipt is verified.</BodyText>
+        <Button component={Link} href={`/data-deletion?confirmation_code=${confirmationCode}`} size="md" variant="default">See how far it is</Button>
+        <BodyText>Keep this code. With it you can see how far your request is.</BodyText>
       </Stack>
     ) : status === 'error' ? (
       <Stack gap="md">
-        <InlineAlert title="Unable to verify" message={error} severity="error" />
-        <Button component={Link} href="/data-deletion" size="md">Request a new verification link</Button>
+        <InlineAlert title="The link did not work" message={error} severity="error" />
+        <Button component={Link} href="/data-deletion" size="md">Ask for a new link</Button>
       </Stack>
     ) : <BodyText>Verifying the link…</BodyText>,
   }
 
   return (
+    <>
+    <Head>
+      <title>Confirm your deletion request - DoneIsBetter SSO</title>
+    </Head>
     <PublicShell
       brand={<Anchor component={Link} href="/" fw="var(--gds-weight-bold)" td="none">DoneIsBetter SSO</Anchor>}
       compact
-      footer={<PublicBrandFooter brandTitle="DoneIsBetter" compact description="Universal SSO service for shared identity, OAuth, and centralized account access." />}
+      footer={<SiteFooter />}
       maxContentWidth="md"
     >
       <PublicFlowShell eyebrow="Privacy" stage={stage} />
     </PublicShell>
+    </>
   )
 }

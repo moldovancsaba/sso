@@ -7,6 +7,7 @@
 
 import { requireUnifiedAdmin } from '../../../../lib/auth.mjs'
 import { getDb } from '../../../../lib/db.mjs'
+import { getUserLoginMethods } from '../../../../lib/accountLinking.mjs'
 import logger from '../../../../lib/logger.mjs'
 
 export default async function handler(req, res) {
@@ -27,7 +28,8 @@ export default async function handler(req, res) {
     // Build query
     const query = {}
     if (filter === 'active') {
-      query.status = 'active'
+      // Older accounts have no stored status and count as active (lib/userStatus.mjs).
+      query.status = { $ne: 'disabled' }
     } else if (filter === 'disabled') {
       query.status = 'disabled'
     }
@@ -41,9 +43,10 @@ export default async function handler(req, res) {
     const sort = {}
     sort[sortField] = sortOrder === 'asc' ? 1 : -1
 
-    // Fetch users (excluding password hashes)
+    // WHAT: The password hash is read here only to name the login methods; the answer below lists
+    //       its fields one by one and never carries the hash.
     const users = await db.collection('publicUsers')
-      .find(query, { projection: { passwordHash: 0 } })
+      .find(query)
       .sort(sort)
       .toArray()
 
@@ -57,19 +60,6 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       users: users.map(user => {
-        // WHAT: Determine login methods for this user
-        // WHY: Show admins how each user authenticated (email, Facebook, etc.)
-        const loginMethods = []
-        if (user.password || user.passwordHash) {
-          loginMethods.push('email')
-        }
-        if (user.socialProviders?.facebook) {
-          loginMethods.push('facebook')
-        }
-        if (user.socialProviders?.google) {
-          loginMethods.push('google')
-        }
-        
         return {
           id: user.id,
           email: user.email,
@@ -80,7 +70,8 @@ export default async function handler(req, res) {
           updatedAt: user.updatedAt,
           lastLoginAt: user.lastLoginAt,
           loginCount: user.loginCount || 0,
-          loginMethods, // NEW: Show which login methods this user has
+          // The same names the link and unlink endpoints use: password, facebook, google.
+          loginMethods: getUserLoginMethods(user),
           hasFacebook: !!user.socialProviders?.facebook, // NEW: Quick Facebook check
         }
       })

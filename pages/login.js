@@ -3,7 +3,8 @@
  * 
  * WHY: Provides a login interface for public users to access their accounts
  * WHAT: Beautiful form with email and password fields, link to registration
- * HOW: Calls POST /api/public/login, handles authentication, sets session cookie, redirects
+ * HOW: Calls POST /api/public/login, handles authentication, sets session cookie, redirects.
+ *      The app a person came from (oauth_request or redirect) goes with every way on from here.
  */
 
 import { useState, useEffect, useRef } from 'react'
@@ -31,6 +32,9 @@ import { GdsOneTimeCodeInput } from '@sovereignsquad/gds-core/client'
 import { loginErrorMessage } from '../lib/loginErrors.mjs'
 import { ACCOUNT_DISABLED_MESSAGE } from '../lib/userStatus.mjs'
 import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
+import { authorizeUrlFrom, withContinuation } from '../lib/oauthContinuation.mjs'
+
+const UNEXPECTED = 'Something went wrong. Please try again.'
 
 // WHAT: Make page server-rendered to ensure query params are available immediately
 // WHY: useRouter().query can be empty on first render, causing OAuth params to be lost
@@ -78,7 +82,7 @@ export default function LoginPage({
   const [pin, setPin] = useState('')
   const [pinLoading, setPinLoading] = useState(false)
   const [pinError, setPinError] = useState('')
-  const [pinEmailSent, setPinEmailSent] = useState(false)
+  const [pinNotice, setPinNotice] = useState('')
   const [resendingPin, setResendingPin] = useState(false)
   const [loginSuccess, setLoginSuccess] = useState(false)
 
@@ -90,16 +94,7 @@ export default function LoginPage({
     }
   })() : 'Sign in to your account'
   
-  // WHAT: Log OAuth-related params when the page loads
-  // WHY: Helpful when tracing public login continuation into OAuth authorization
-  useEffect(() => {
-    if (oauth_request) {
-      console.log('[Login] Page loaded with oauth_request:', oauth_request)
-    }
-    if (redirect) {
-      console.log('[Login] Page loaded with redirect:', redirect)
-    }
-  }, [oauth_request, redirect])
+  const continuation = { oauthRequest: oauth_request, redirect }
 
   // WHAT: Move focus to a newly shown error so screen readers announce it and keyboard
   //       users land on it (for example the disabled-account message).
@@ -109,9 +104,28 @@ export default function LoginPage({
     }
   }, [serverError])
 
-  // REMOVED: Automatic session check was interfering with form submission
-  // Users who are already logged in can just manually go to /demo
+  // WHAT: Where a finished sign-in goes: back to the app, or to the account page.
+  const continueAfterSignIn = async () => {
+    const authorizeUrl = authorizeUrlFrom(oauth_request)
+    if (authorizeUrl) {
+      window.location.href = authorizeUrl
+      return
+    }
+    setLoginSuccess(true)
+    if (redirect) {
+      // The server decides where the redirect parameter may lead (lib/clientRedirect.js).
+      await navigateToCheckedRedirect(String(redirect), { surface: 'login' })
+      return
+    }
+    window.location.href = '/account'
+  }
 
+  const closePin = () => {
+    setPinRequired(false)
+    setPin('')
+    setPinError('')
+    setPinNotice('')
+  }
 
   // Handle input changes
   const handleChange = (e) => {
@@ -166,7 +180,9 @@ export default function LoginPage({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: formData.email.toLowerCase().trim()
+          email: formData.email.toLowerCase().trim(),
+          // The link opens in the mail program, so it has to carry the app the person came from.
+          redirect_uri: authorizeUrlFrom(oauth_request) || redirect || undefined,
         })
       })
 
@@ -176,24 +192,24 @@ export default function LoginPage({
         setMagicLinkSent(true)
         setFormData({ email: '', password: '' })
       } else {
-        setServerError(data.message || 'Failed to send magic link. Please try again.')
+        setServerError(data.message || UNEXPECTED)
       }
     } catch (err) {
       console.error('[Login] Magic link error:', err)
-      setServerError('An unexpected error occurred. Please try again.')
+      setServerError(UNEXPECTED)
     } finally {
       setMagicLinkLoading(false)
     }
   }
 
-  // Handle PIN resend
+  // Ask for a new PIN
   const handleResendPin = async () => {
     setResendingPin(true)
     setPinError('')
+    setPinNotice('')
 
     try {
-      // Re-login to trigger new PIN
-      const res = await fetch('/api/public/login', {
+      const res = await fetch('/api/public/resend-pin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -202,18 +218,17 @@ export default function LoginPage({
           password: formData.password
         })
       })
-
       const data = await res.json()
 
-      if (res.ok && data.requiresPin) {
-        setPinEmailSent(true)
-        setTimeout(() => setPinEmailSent(false), 3000) // Hide success message after 3s
+      if (res.ok) {
+        setPin('')
+        setPinNotice('We sent you a new code. Only the newest code works.')
       } else {
-        setPinError('Failed to resend PIN. Please try again.')
+        setPinError(data.message || UNEXPECTED)
       }
     } catch (err) {
       console.error('[Login] PIN resend error:', err)
-      setPinError('Failed to resend PIN')
+      setPinError(UNEXPECTED)
     } finally {
       setResendingPin(false)
     }
@@ -221,13 +236,9 @@ export default function LoginPage({
 
   // Handle PIN verification
   const handlePinVerify = async () => {
-    if (!pin || pin.length !== 6) {
-      setPinError('Please enter a 6-digit PIN')
-      return
-    }
-
     setPinLoading(true)
     setPinError('')
+    setPinNotice('')
 
     try {
       const res = await fetch('/api/public/verify-pin', {
@@ -239,131 +250,36 @@ export default function LoginPage({
           pin: pin.trim(),
         })
       })
-
       const data = await res.json()
 
       if (res.ok && data.success) {
-        // PIN verified successfully
-        console.log('[Login] PIN verified successfully')
-        console.log('[Login] Session should now be active')
-        
-        // Close the PIN modal
-        setPinRequired(false)
-        setPin('')
-        setPinError('')
-        setPinLoading(false)
-        
-        // WHAT: Check if OAuth flow - redirect IMMEDIATELY without delay or success message
-        // WHY: OAuth users need seamless flow back to LaunchMass
-        if (oauth_request) {
-          console.log('[Login] OAuth flow detected after PIN, redirecting immediately')
-          console.log('[Login] oauth_request:', oauth_request)
-          try {
-            const base64 = oauth_request.replace(/-/g, '+').replace(/_/g, '/')
-            const decoded = JSON.parse(decodeURIComponent(escape(atob(base64))))
-            console.log('[Login] Decoded OAuth request after PIN:', decoded)
-            
-            const params = new URLSearchParams({
-              response_type: decoded.response_type,
-              client_id: decoded.client_id,
-              redirect_uri: decoded.redirect_uri,
-              scope: decoded.scope,
-              state: decoded.state,
-            })
-
-            if (decoded.nonce) {
-              params.set('nonce', decoded.nonce)
-            }
-            
-            // WHAT: Only add code_challenge if it exists
-            // WHY: LaunchMass might send code_challenge_method without code_challenge
-            if (decoded.code_challenge) {
-              params.set('code_challenge', decoded.code_challenge)
-              params.set('code_challenge_method', decoded.code_challenge_method || 'S256')
-            }
-
-            // WHAT: Never forward prompt=login back into this retry call.
-            // WHY: authorize.js treats prompt=login as "always show the login
-            //     form," unconditionally, before it even checks whether the
-            //     user is now authenticated -- forwarding it here after PIN
-            //     completion sends the user straight back to the login form
-            //     again, forever. Re-authentication just happened; that job
-            //     is done. Other prompt values (consent, select_account)
-            //     still have meaning post-login and are preserved.
-            if (decoded.prompt && decoded.prompt !== 'login') {
-              params.set('prompt', decoded.prompt)
-            }
-            if (decoded.provider) {
-              params.set('provider', decoded.provider)
-            }
-            if (decoded.login_hint) {
-              params.set('login_hint', decoded.login_hint)
-            }
-
-            const authorizeUrl = `/api/oauth/authorize?${params.toString()}`
-            console.log('[Login] After PIN, redirecting to:', authorizeUrl)
-            
-            // Immediate redirect for OAuth flow
-            window.location.href = authorizeUrl
-            return
-          } catch (err) {
-            console.error('[Login] Failed to decode oauth_request after PIN:', err)
-            console.error('[Login] Error details:', err.message, err.stack)
-            // Fall through to normal flow
-          }
-        }
-        
-        // For non-OAuth flows, show success message briefly
-        setLoginSuccess(true)
-        
-        // Redirect after showing success (only for non-OAuth flows)
-        setTimeout(() => {
-          // WHAT: The server decides where the redirect parameter may lead (lib/clientRedirect.js).
-          if (redirect) {
-            navigateToCheckedRedirect(String(redirect), { surface: 'login' })
-            return
-          }
-          
-          // WHAT: Redirect to account page after PIN verification
-          // WHY: Users want to see their account dashboard after login
-          console.log('[Login] PIN verified, going to account page')
-          window.location.href = '/account'
-        }, 800) // Give user time to see success message
+        closePin()
+        setLoading(true)
+        await continueAfterSignIn()
       } else if (data.error === 'account_disabled') {
         setPinError(ACCOUNT_DISABLED_MESSAGE)
       } else {
-        setPinError(data.error || 'Invalid PIN')
+        setPin('')
+        setPinError(data.message || UNEXPECTED)
       }
     } catch (err) {
       console.error('[Login] PIN verification error:', err)
-      setPinError('An unexpected error occurred')
+      setPinError(UNEXPECTED)
     } finally {
       setPinLoading(false)
     }
   }
 
-  // Handle form submission - CHANGED: Now works as button click handler, not form submit
-  const handleSubmit = async (e) => {
-    // e.preventDefault() not needed for button type="button"
-    console.log('[Login] Button clicked')
-    
-    if (!validate()) {
-      console.log('[Login] Validation failed')
-      return
-    }
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    if (!validate()) return
 
     setLoading(true)
     setServerError('')
-    
-    console.log('[Login] Starting fetch to /api/public/login')
-    console.log('[Login] Email:', formData.email)
+    setMagicLinkSent(false)
 
     try {
-      // WHAT: Use absolute URL to see if relative URL is the issue
-      const url = `${window.location.origin}/api/public/login`
-      console.log('[Login] Full URL:', url)
-      
-      const res = await fetch(url, {
+      const res = await fetch('/api/public/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -372,157 +288,38 @@ export default function LoginPage({
           password: formData.password
         })
       })
-      
-      console.log('[Login] Fetch completed, status:', res.status)
-
       const data = await res.json()
 
-      if (res.ok) {
-        // Check if PIN is required
-        if (data.requiresPin) {
-          console.log('[Login] PIN required')
-          setPinRequired(true)
-          setPinEmailSent(true) // Show confirmation that email was sent
-          setServerError('')
-          setLoading(false)
-          // Hide email sent confirmation after 5 seconds
-          setTimeout(() => setPinEmailSent(false), 5000)
-          return
-        }
-
-        // WHAT: Check if this is an OAuth flow login - REDIRECT IMMEDIATELY
-        // WHY: OAuth clients need seamless flow back to LaunchMass, no delays or account page visits
-        // HOW: Decode oauth_request and redirect instantly to authorization endpoint
-        if (oauth_request) {
-          console.log('[Login] OAuth flow detected, continuing authorization immediately')
-          console.log('[Login] oauth_request:', oauth_request)
-          try {
-            // WHAT: Decode base64url in browser (Buffer doesn't exist in browser)
-            // WHY: Node.js Buffer API is not available in client-side JavaScript
-            // HOW: Convert base64url to base64, then use atob() to decode
-            const base64 = oauth_request.replace(/-/g, '+').replace(/_/g, '/')
-            const decoded = JSON.parse(decodeURIComponent(escape(atob(base64))))
-            console.log('[Login] Decoded OAuth request:', decoded)
-            
-            // Reconstruct the authorize URL with original parameters
-            const params = new URLSearchParams({
-              response_type: decoded.response_type,
-              client_id: decoded.client_id,
-              redirect_uri: decoded.redirect_uri,
-              scope: decoded.scope,
-              state: decoded.state,
-            })
-
-            if (decoded.nonce) {
-              params.set('nonce', decoded.nonce)
-            }
-            
-            // WHAT: Only add code_challenge if it exists
-            // WHY: LaunchMass might send code_challenge_method without code_challenge
-            if (decoded.code_challenge) {
-              params.set('code_challenge', decoded.code_challenge)
-              params.set('code_challenge_method', decoded.code_challenge_method || 'S256')
-            }
-
-            // WHAT: Never forward prompt=login back into this retry call.
-            // WHY: authorize.js treats prompt=login as "always show the login
-            //     form," unconditionally, before it even checks whether the
-            //     user is now authenticated -- forwarding it here after a
-            //     successful login/PIN completion sends the user straight
-            //     back to the login form again, forever. Re-authentication
-            //     just happened; that job is done. Other prompt values
-            //     (consent, select_account) still have meaning post-login
-            //     and are preserved.
-            if (decoded.prompt && decoded.prompt !== 'login') {
-              params.set('prompt', decoded.prompt)
-            }
-            if (decoded.provider) {
-              params.set('provider', decoded.provider)
-            }
-            if (decoded.login_hint) {
-              params.set('login_hint', decoded.login_hint)
-            }
-
-            const authorizeUrl = `/api/oauth/authorize?${params.toString()}`
-            console.log('[Login] Redirecting to:', authorizeUrl)
-
-            // WHAT: Verify session is set before redirect
-            // WHY: Need to debug why OAuth authorize sees no session
-            // HOW: Quick check to /api/sso/validate then redirect
-            setTimeout(async () => {
-              try {
-                const validateRes = await fetch('/api/sso/validate', {
-                  credentials: 'include'
-                })
-                const validateData = await validateRes.json()
-                console.log('[Login] Session validation before OAuth redirect:', validateRes.status, validateData)
-              } catch (err) {
-                console.error('[Login] Session validation error:', err)
-              }
-              console.log('[Login] Now redirecting to OAuth authorize...')
-              window.location.href = authorizeUrl
-            }, 150)
-            return // Stop execution, don't set success state or show messages
-          } catch (err) {
-            console.error('[Login] Failed to decode oauth_request:', err)
-            console.error('[Login] Error details:', err.message, err.stack)
-            // Fall through to normal redirect logic
-          }
-        }
-
-        // Login successful for non-OAuth flows
-        console.log('[Login] Login successful, redirect param:', redirect)
-        console.log('[Login] Full query:', router.query)
-        console.log('[Login] Session cookie should now be set')
-        
-        // Show success message briefly
-        setLoginSuccess(true)
+      if (res.ok && data.requiresPin) {
+        setPinRequired(true)
         setLoading(false)
-        
-        // Redirect after showing success (only for non-OAuth flows)
-        setTimeout(() => {
-          if (redirect) {
-            navigateToCheckedRedirect(String(redirect), { surface: 'login' })
-            return
-          }
-          // WHAT: Redirect to account page after successful login
-          // WHY: Users want to see their account dashboard, not homepage  
-          console.log('[Login] No valid redirect, going to account page')
-          window.location.href = '/account'
-        }, 800) // Give user time to see success message
+      } else if (res.ok) {
+        // The button keeps turning until the next page is there.
+        await continueAfterSignIn()
       } else {
-        // Handle server errors
-        if (res.status === 401) {
-          setServerError('Invalid email or password')
-        } else if (data.error === 'account_disabled') {
-          setServerError(ACCOUNT_DISABLED_MESSAGE)
-        } else if (res.status === 403) {
-          setServerError(data.message || data.error || 'Sign-in is not possible for this account.')
-        } else {
-          setServerError(data.message || 'Login failed. Please try again.')
-        }
+        setServerError(
+          data.error === 'account_disabled'
+            ? ACCOUNT_DISABLED_MESSAGE
+            : data.message || (res.status === 401 ? 'Wrong e-mail address or password.' : data.error) || UNEXPECTED
+        )
+        setLoading(false)
       }
     } catch (err) {
       console.error('[Login] Login error:', err)
-      setServerError('An unexpected error occurred. Please try again.')
-    } finally {
+      setServerError(UNEXPECTED)
       setLoading(false)
     }
   }
 
   const handleSocialLogin = (provider) => {
     const basePath = provider === 'facebook' ? '/api/auth/facebook/login' : '/api/auth/google/login'
-    const url = oauth_request
-      ? `${basePath}?oauth_request=${encodeURIComponent(oauth_request)}`
-      : basePath
-
-    window.location.href = url
+    window.location.href = withContinuation(basePath, { oauthRequest: oauth_request })
   }
 
   return (
     <>
       <Head>
-        <title>Login - SSO Service</title>
+        <title>Sign in - DoneIsBetter SSO</title>
         <meta name="description" content="Sign in to your SSO account" />
       </Head>
 
@@ -549,34 +346,38 @@ export default function LoginPage({
         )}
 
         <Stack gap="md">
-          <TextInput
-            label="Email address"
-            name="email"
-            type="email"
-            value={formData.email}
-            onChange={handleChange}
-            placeholder="Enter your email"
-            disabled={loading}
-            autoComplete="email"
-            error={errors.email || null}
-            size="md"
-          />
+          <form onSubmit={handleSubmit} noValidate>
+            <Stack gap="md">
+              <TextInput
+                label="Email address"
+                name="email"
+                type="email"
+                value={formData.email}
+                onChange={handleChange}
+                placeholder="Enter your email"
+                disabled={loading}
+                autoComplete="email"
+                error={errors.email || null}
+                size="md"
+              />
 
-          <PasswordInput
-            label="Password"
-            name="password"
-            value={formData.password}
-            onChange={handleChange}
-            placeholder="Enter your password"
-            disabled={loading}
-            autoComplete="current-password"
-            error={errors.password || null}
-            size="md"
-          />
+              <PasswordInput
+                label="Password"
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                placeholder="Enter your password"
+                disabled={loading}
+                autoComplete="current-password"
+                error={errors.password || null}
+                size="md"
+              />
 
-          <Button fullWidth size="md" onClick={handleSubmit} loading={loading}>
-            Sign In
-          </Button>
+              <Button fullWidth size="md" type="submit" loading={loading}>
+                Sign In
+              </Button>
+            </Stack>
+          </form>
 
           <BodyText ta="center">or</BodyText>
 
@@ -607,14 +408,14 @@ export default function LoginPage({
             ].filter(Boolean)}
           />
 
-          <Button component={Link} href="/forgot-password" size="md" variant="subtle">
+          <Button component={Link} href={withContinuation('/forgot-password', continuation)} size="md" variant="subtle">
             Forgot password?
           </Button>
         </Stack>
 
         <BodyText ta="center">
           Don&apos;t have an account?{' '}
-          <Anchor component={Link} href={redirect ? `/register?redirect=${encodeURIComponent(redirect)}` : '/register'}>
+          <Anchor component={Link} href={withContinuation('/register', continuation)}>
             Create one
           </Anchor>
         </BodyText>
@@ -626,14 +427,8 @@ export default function LoginPage({
 
       <Modal
         opened={pinRequired}
-        onClose={() => {
-          if (pinLoading) return
-          setPinRequired(false)
-          setPin('')
-          setPinError('')
-          setPinEmailSent(false)
-        }}
-        title="Verify Your Identity"
+        onClose={closePin}
+        title="Enter your code"
         centered
         closeOnEscape={!pinLoading}
         closeOnClickOutside={!pinLoading}
@@ -642,7 +437,7 @@ export default function LoginPage({
       >
         <Stack gap="md">
           <BodyText>
-            For additional security, we sent a 6-digit PIN to:
+            To make sure it is you, we sent a 6-digit code to:
           </BodyText>
 
           <SectionPanel>
@@ -650,11 +445,11 @@ export default function LoginPage({
           </SectionPanel>
 
           <BodyText>
-            Enter the code below. The PIN expires in 5 minutes.
+            The code works for 5 minutes.
           </BodyText>
 
-          {pinEmailSent && (
-            <InlineAlert severity="success" title="PIN sent to your email." />
+          {pinNotice && (
+            <InlineAlert severity="success" title={pinNotice} />
           )}
 
           {pinError && (
@@ -663,7 +458,7 @@ export default function LoginPage({
 
           <form onSubmit={(event) => { event.preventDefault(); if (pin.length === 6) handlePinVerify() }}>
             <GdsOneTimeCodeInput
-              label="Enter PIN"
+              label="Code"
               value={pin}
               onChange={(value) => { setPin(value); setPinError('') }}
               disabled={pinLoading}
@@ -673,19 +468,14 @@ export default function LoginPage({
           </form>
 
           <Button fullWidth onClick={handlePinVerify} loading={pinLoading} disabled={pin.length !== 6} size="md">
-            Verify PIN
+            Sign In
           </Button>
 
           <Button
             fullWidth
             size="md"
             variant="default"
-            onClick={() => {
-              setPinRequired(false)
-              setPin('')
-              setPinError('')
-              setPinEmailSent(false)
-            }}
+            onClick={closePin}
             disabled={pinLoading}
           >
             Cancel
@@ -699,7 +489,7 @@ export default function LoginPage({
               loading={resendingPin}
               disabled={pinLoading}
             >
-              Didn&apos;t receive the PIN? Resend it
+              Send a new code
             </Button>
           </Group>
         </Stack>

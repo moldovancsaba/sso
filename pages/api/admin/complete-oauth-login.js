@@ -67,7 +67,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Invalid or expired authorization code' })
     }
 
-    const { user_id, scope } = codeData
+    const { user_id, scope, auth_time } = codeData
 
     // WHAT: Get user details from database
     // WHY: Need email for session creation and logging
@@ -106,6 +106,9 @@ export default async function handler(req, res) {
     const sessionToken = await createPublicSession(user_id, {
       ip: req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown',
       userAgent: req.headers['user-agent'] || 'unknown',
+      // WHAT: The time of the real sign-in, carried by the code; unknown counts as long ago.
+      // WHY: Exchanging a code is not a sign-in. Sensitive admin actions ask for a recent one.
+      authenticatedAt: auth_time || new Date(0).toISOString(),
     })
     setPublicSessionCookie(res, sessionToken)
 
