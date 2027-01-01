@@ -339,7 +339,8 @@ Important:
 
 - this endpoint sets a `public-session` cookie
 - it does not return OAuth tokens directly
-- some logins may trigger PIN verification before session completion
+- some logins ask for a code sent by e-mail: the answer is `200 {"success":false,"requiresPin":true}` and no session exists until `verify-pin` succeeds
+- only wrong passwords count towards the limit; `429` carries `message` and `retryAfter` (seconds)
 
 ### Magic-link request
 
@@ -353,7 +354,7 @@ Content-Type: application/json
 }
 ```
 
-This endpoint always returns a generic success response to avoid email enumeration.
+This endpoint answers the same for known and unknown addresses. It answers `503 {"error":"email_failed"}` for every address while the mail service is down.
 
 ### PIN verification
 
@@ -366,6 +367,8 @@ Content-Type: application/json
   "pin": "123456"
 }
 ```
+
+A wrong code answers `401` with `message` and `attemptsLeft`. `POST /api/public/resend-pin` with `email` and `password` sends a new code; the older one stops working.
 
 ## Method 4: Machine-to-Machine (agents and background services)
 

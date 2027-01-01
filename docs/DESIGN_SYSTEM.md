@@ -75,17 +75,16 @@ To upgrade GDS: set the new version on every `@sovereignsquad/gds-*` entry in
   - [pages/login.js](../pages/login.js) via `ProviderIdentityButtonGroup` (Google + Facebook; replaced the hand-rolled provider buttons as of the 6.0.0 upgrade — `pages/register.js` never actually implemented its own provider buttons, despite previously being listed in the OAuth exception's scope)
   - [pages/admin/users.js](../pages/admin/users.js) and [pages/admin/activity.js](../pages/admin/activity.js) via direct `DataToolbar`
   - every page under [pages/docs](../pages/docs) via direct `PublicShell` + `DocsPageShell`, composed from [lib/docs-shell-config.js](../lib/docs-shell-config.js)
-  - [pages/index.js](../pages/index.js) via `PublicShell`, `EditorialHero`, `FeatureBand`, `ConsumerSection`, `ConsumerDashboardGrid`, `EditorialCard`, `AccentPanel`, and `CtaButtonGroup`
-  - [pages/privacy.js](../pages/privacy.js), [pages/terms.js](../pages/terms.js), [pages/data-deletion.js](../pages/data-deletion.js), and [pages/test-fetch.js](../pages/test-fetch.js) via direct `PublicShell`, `PublicBrandFooter`, and `ArticleShell`
+  - [pages/index.js](../pages/index.js) via `PublicShell`, `EditorialHero`, `FeatureBand`, and `AccentPanel`
+  - [pages/privacy.js](../pages/privacy.js), [pages/terms.js](../pages/terms.js) and [pages/data-deletion.js](../pages/data-deletion.js) via direct `PublicShell`, `PublicBrandFooter`, and `ArticleShell`
   - editorial callouts on core docs pages via `AccentPanel`
   - [pages/admin/dashboard.js](../pages/admin/dashboard.js) via `MetricCard` (user and client counts)
-  - [pages/demo.js](../pages/demo.js) via `DetailFactsTable` (account facts, custom schema)
 - `@sovereignsquad/gds-admin/client`
   - [pages/admin/users.js](../pages/admin/users.js)
   - [pages/admin/oauth-clients.js](../pages/admin/oauth-clients.js)
 - `@sovereignsquad/gds-admin/server`
   - [lib/AdminPageHeader.js](../lib/AdminPageHeader.js), shared by the five admin pages, via `PageHeader`
-  - [pages/account.js](../pages/account.js) and [pages/demo.js](../pages/demo.js) via direct `PageHeader`
+  - [pages/account.js](../pages/account.js) via direct `PageHeader`
 
 ## Remaining Gaps
 
@@ -156,7 +155,8 @@ Current repo usage proves the public/editorial family is viable on this runtime 
 
 - Import UI parts and icons from `@sovereignsquad/*` only; `__tests__/gds-ui-imports.test.mjs` fails on `@mantine/core` and `@tabler/icons-react`.
 - Admin pages take their header and navigation from [lib/AdminPageHeader.js](../lib/AdminPageHeader.js).
-- Give buttons and fields `size="md"` (44px).
+- Give buttons and fields `size="md"`. On a touch screen [pages/_document.js](../pages/_document.js) makes them, text links and the eye button at least 44px.
+- Public pages take their footer from [lib/SiteFooter.js](../lib/SiteFooter.js).
 - Do not add new old-placeholder package references.
 - Prefer direct `@sovereignsquad/*` imports when a stable package contract already exists.
 - Do not create a second local token or provider authority.
