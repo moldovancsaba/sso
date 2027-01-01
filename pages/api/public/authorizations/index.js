@@ -5,7 +5,7 @@
  */
 
 import { getPublicUserFromRequest } from '../../../../lib/publicSessions.mjs'
-import { getDb } from '../../../../lib/db.mjs'
+import { listAuthorizedClients } from '../../../../lib/oauth/userRecords.mjs'
 import logger from '../../../../lib/logger.mjs'
 
 export default async function handler(req, res) {
@@ -22,46 +22,8 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: 'Authentication required' })
     }
 
-    const db = await getDb()
-    
-    // WHAT: Fetch all authorization codes and access tokens for this user
-    // WHY: Show user which services they've authorized
-    const authCodes = await db.collection('authorizationCodes')
-      .find({ userId: user.id })
-      .toArray()
-    
-    // Get unique client IDs from authorization codes
-    const clientIds = [...new Set(authCodes.map(code => code.clientId))]
-    
-    // Fetch client details
-    const clients = await db.collection('oauthClients')
-      .find({ clientId: { $in: clientIds } })
-      .toArray()
-    
-    // Build client lookup map
-    const clientMap = {}
-    clients.forEach(client => {
-      clientMap[client.clientId] = client
-    })
-    
-    // Group authorizations by client
-    const authorizationsByClient = {}
-    authCodes.forEach(code => {
-      if (!authorizationsByClient[code.clientId]) {
-        const client = clientMap[code.clientId] || {}
-        authorizationsByClient[code.clientId] = {
-          _id: code._id.toString(),
-          clientId: code.clientId,
-          clientName: client.name || code.clientId,
-          scope: code.scope,
-          createdAt: code.createdAt || code.issuedAt,
-          lastUsed: code.issuedAt
-        }
-      }
-    })
-    
-    const authorizations = Object.values(authorizationsByClient)
-    
+    const authorizations = await listAuthorizedClients(user.id)
+
     logger.info('User authorizations listed', {
       event: 'list_authorizations',
       userId: user.id,

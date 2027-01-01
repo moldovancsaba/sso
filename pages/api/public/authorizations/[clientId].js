@@ -1,14 +1,14 @@
 /**
- * pages/api/public/authorizations/[id].js - Revoke OAuth authorization
- * WHAT: Removes user's authorization for a specific service
+ * pages/api/public/authorizations/[clientId].js - Revoke OAuth authorization
+ * WHAT: Ends the user's consent and refresh tokens for one app. Access tokens the app already
+ *       holds run out by themselves.
  * WHY: Users need to revoke access for services they no longer want connected
  */
 
 import { getPublicUserFromRequest } from '../../../../lib/publicSessions.mjs'
-import { getDb } from '../../../../lib/db.mjs'
+import { revokeClientForUser } from '../../../../lib/oauth/userRecords.mjs'
 import logger from '../../../../lib/logger.mjs'
 import { validateRequestOrigin } from '../../../../lib/middleware/csrf.mjs'
-import { ObjectId } from 'mongodb'
 
 export default async function handler(req, res) {
   if (req.method !== 'DELETE') {
@@ -29,49 +29,16 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: 'Authentication required' })
     }
 
-    const { id } = req.query
-    
-    if (!id) {
-      return res.status(400).json({ error: 'Authorization ID is required' })
+    const { clientId } = req.query
+    if (typeof clientId !== 'string' || !clientId || clientId.includes('$')) {
+      return res.status(400).json({ error: 'A client id is required' })
     }
 
-    const db = await getDb()
-    
-    // Find the authorization code to get the client ID
-    let authCode
-    try {
-      authCode = await db.collection('authorizationCodes').findOne({
-        _id: new ObjectId(id),
-        userId: user.id
-      })
-    } catch (err) {
-      // Invalid ObjectId format
-      return res.status(404).json({ error: 'Authorization not found' })
-    }
-    
-    if (!authCode) {
+    const { consentRevoked, refreshTokens } = await revokeClientForUser(user.id, clientId)
+    if (!consentRevoked) {
       return res.status(404).json({ error: 'Authorization not found' })
     }
 
-    const clientId = authCode.clientId
-    
-    // WHAT: Delete all authorization codes and access tokens for this user + client
-    // WHY: Completely revoke access for this service
-    await db.collection('authorizationCodes').deleteMany({
-      userId: user.id,
-      clientId
-    })
-    
-    await db.collection('accessTokens').deleteMany({
-      userId: user.id,
-      clientId
-    })
-    
-    await db.collection('refreshTokens').deleteMany({
-      userId: user.id,
-      clientId
-    })
-    
     logger.info('User revoked authorization', {
       event: 'revoke_authorization',
       userId: user.id,
@@ -80,7 +47,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       success: true,
-      message: 'Authorization revoked successfully'
+      refreshTokensRevoked: refreshTokens
     })
 
   } catch (error) {
