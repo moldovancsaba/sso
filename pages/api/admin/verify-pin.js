@@ -6,7 +6,7 @@
 
 import { verifyPin } from '../../../lib/loginPin.mjs'
 import { createSession } from '../../../lib/sessions.mjs'
-import { findUserByEmail } from '../../../lib/users.mjs'
+import { findUserByEmail, recordFinishedAdminSignIn } from '../../../lib/users.mjs'
 import { setAdminSessionCookie } from '../../../lib/auth.mjs'
 import logger from '../../../lib/logger.mjs'
 import { strictRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
@@ -92,6 +92,7 @@ export default async function handler(req, res) {
     }
     const signedToken = Buffer.from(JSON.stringify(tokenData)).toString('base64')
     setAdminSessionCookie(res, signedToken, 7 * 24 * 60 * 60)
+    await recordFinishedAdminSignIn(user.id)
 
     logger.info('Admin PIN login successful', {
       event: 'admin_pin_login_success',
