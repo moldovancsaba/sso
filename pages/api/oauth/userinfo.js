@@ -92,7 +92,7 @@ export default async function handler(req, res) {
     // Email scope - email, email_verified
     if (scopes.includes('email')) {
       userInfo.email = user.email;
-      userInfo.email_verified = user.emailVerified || false;
+      userInfo.email_verified = user.emailVerified === true;
     }
 
     // Return user info

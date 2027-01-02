@@ -19,8 +19,10 @@ function createNonce() {
   return btoa(binary)
 }
 
-export function isRedirectPolicyEnforced(env = process.env) {
-  return String(env.SSO_REDIRECT_POLICY || '').trim().toLowerCase() === 'enforce'
+// WHAT: SSO_CSP_POLICY (`log` | `enforce`) switches the nonce CSP on its own. Without it the CSP
+//       follows SSO_REDIRECT_POLICY.
+export function isNonceCspEnforced(env = process.env) {
+  return String(env.SSO_CSP_POLICY || env.SSO_REDIRECT_POLICY || '').trim().toLowerCase() === 'enforce'
 }
 
 /**
@@ -46,9 +48,9 @@ export function middleware(request) {
   const securityHeaders = getSecurityHeaders()
 
   // WHAT: Log mode: the existing policy stays enforced and the nonce policy is Report-Only.
-  //       Enforce mode: the nonce policy replaces it. One flag, SSO_REDIRECT_POLICY.
+  //       Enforce mode: the nonce policy replaces it.
   const nonceCsp = getNonceContentSecurityPolicy(nonce)
-  if (isRedirectPolicyEnforced()) {
+  if (isNonceCspEnforced()) {
     securityHeaders['Content-Security-Policy'] = nonceCsp
   } else {
     securityHeaders['Content-Security-Policy-Report-Only'] = nonceCsp

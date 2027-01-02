@@ -7,7 +7,7 @@ Successfully implemented SSO Bearer token authentication for Amanoba's admin API
 ## What Was Accomplished
 
 ### 1. **SSO Token Generation** ✅
-- Created `sso/scripts/create-amanoba-admin-token.mjs` to generate admin tokens
+- An admin access token came from a script that has since been removed: access tokens are now valid for one hour. New automation uses a machine client (`client_credentials`)
 - Token includes required scopes: `openid profile email admin manage_permissions`
 - Token is valid for 1 year (expires 2027-01-29)
 - User: `quiz-automation@amanoba.com` with admin role in SSO system
@@ -49,7 +49,6 @@ Successfully implemented SSO Bearer token authentication for Amanoba's admin API
 ### Key Files Modified
 - `amanoba/app/lib/rbac.ts` - Enhanced SSO token validation
 - `amanoba/app/api/admin/questions/route.ts` - Async admin actor support
-- `sso/scripts/create-amanoba-admin-token.mjs` - Token generation
 - `amanoba/scripts/setup-sso-admin-user.mjs` - User management
 
 ### Environment Variables
@@ -115,7 +114,7 @@ curl -H "Authorization: Bearer $QUIZ_ITEM_ADMIN_TOKEN" \
 
 ### If Token Expires
 - **Symptom**: 401 Unauthorized responses
-- **Solution**: Regenerate token with `sso/scripts/create-amanoba-admin-token.mjs`
+- **Solution**: Request a new access token
 - **Update**: Set new token in environment variables
 
 ---

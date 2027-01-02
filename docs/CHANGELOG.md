@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.56.0] - 2027-01-02
+
+### Added
+- `/magic-link`, `/link-account/check-inbox` and `POST /api/public/resend-verification`; `lib/emailOwnership.mjs` (one meaning of `emailVerified`) and `lib/socialSignIn.mjs` (one linking decision for both providers).
+- `lib/oauth/pkce.mjs`, refresh token families, `revokedAccessTokens` (emptied by MongoDB), and optional `SSO_CSP_POLICY`, `SSO_CSRF_POLICY`, `SSO_CSRF_EXTRA_ORIGINS`.
+- `scripts/revoke-orphaned-oauth-records.mjs` (dry run by default).
+
+### Changed
+- Registration answers 202 for every address and sign-in has one 401 answer.
+- PKCE S256 is required for public clients and the admin app. Refresh exchange is atomic and always returns a new refresh token.
+- Introspection and revocation answer only for the calling client; a revocation that could not be stored answers 503.
+- Routes that use the session cookie accept this service's own pages; admin and consent routes require an origin.
+
+### Removed
+- `scripts/create-amanoba-admin-token.mjs`; access tokens have the configured lifetime at most.
+
 ## [5.55.0] - 2027-01-02
 
 ### Changed

@@ -79,6 +79,9 @@ deleting ----------------------> retained_exception
 - An approved response-time extension is recorded once, with a controlled reason and a
   notice timestamp inside the original response period. It moves the response deadline to
   three calendar months after receipt.
+- The SSO account target removes the account (`publicUsers`) and its `publicSessions`,
+  `authorizationCodes`, `refreshTokens`, `userConsents`, `passwordResetTokens`, `loginPins` and
+  `appPermissions`, and the `publicMagicTokens` of its confirmed e-mail address.
 - No API deletes SSO user accounts as a substitute for recording a cross-product case.
   The existing account deletion route remains a separate SSO-account operation until the
   coordinator issue wires it into this ledger.

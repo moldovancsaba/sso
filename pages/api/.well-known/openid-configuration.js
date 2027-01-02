@@ -101,8 +101,7 @@ export default async function handler(req, res) {
 
     // PKCE support
     code_challenge_methods_supported: [
-      'S256', // SHA-256 (recommended)
-      'plain', // Plain text (not recommended but supported)
+      'S256',
     ],
 
     // Response modes supported

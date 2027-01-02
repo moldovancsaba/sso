@@ -4,6 +4,7 @@
  * WHY: Production-ready authentication with brute force protection and session revocation.
  */
 import { findUserByEmail, ensureUserUuid, verifyAdminPassword, updateUserPassword, recordFinishedAdminSignIn } from '../../../lib/users.mjs'
+import { passwordMatches } from '../../../lib/publicUsers.mjs'
 import { setAdminSessionCookie, clearAdminSessionCookie, readAdminSessionCookie } from '../../../lib/auth.mjs'
 import { createSession, revokeSession } from '../../../lib/sessions.mjs'
 import { logLoginSuccess, logLoginFailure, logLogout } from '../../../lib/logger.mjs'
@@ -63,7 +64,7 @@ export default async function handler(req, res) {
       // rehashed to bcrypt below.
       const verification = user
         ? await verifyAdminPassword(user.password, password)
-        : { valid: false, needsRehash: false }
+        : { valid: await passwordMatches(null, password), needsRehash: false } // false, after the same work
 
       if (!verification.valid) {
         // Log failed login attempt

@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { jest } from '@jest/globals'
 import { FakeDb, createResponse } from './helpers/fakeDb.mjs'
 
@@ -86,4 +87,12 @@ test('a code not used yet does not survive the revocation', async () => {
   const code = await signInToApp('u1', 'app-one')
   await call(revoke, 'DELETE', { clientId: 'app-one' })
   expect(await validateAndConsumeCode({ code, client_id: 'app-one', redirect_uri: 'https://a.test/cb' })).toBeNull()
+})
+
+test('no code asks these collections for a user by the field name of the others', () => {
+  const root = new URL('..', import.meta.url).pathname
+  const wrong = ['lib', 'pages'].flatMap((dir) => readdirSync(`${root}${dir}`, { recursive: true }).map((name) => `${dir}/${name}`))
+    .filter((file) => /\.m?js$/.test(file))
+    .filter((file) => /collection\('(?:authorizationCodes|refreshTokens|userConsents)'\)\s*\.\w+\(\{\s*(?:userId|clientId)\b/.test(readFileSync(`${root}${file}`, 'utf8')))
+  expect(wrong).toEqual([])
 })

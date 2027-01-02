@@ -16,6 +16,7 @@
 
 import { getDb } from '../../../lib/db.mjs'
 import { validateAndConsumeCode } from '../../../lib/oauth/codes.mjs'
+import { isCodeVerifier } from '../../../lib/oauth/pkce.mjs'
 import { createPublicSession, setPublicSessionCookie } from '../../../lib/publicSessions.mjs'
 import { isAccountDisabledError, accountDisabledBody } from '../../../lib/userStatus.mjs'
 import logger from '../../../lib/logger.mjs'
@@ -35,7 +36,7 @@ export default async function handler(req, res) {
     hasCode: !!req.body.code,
   })
 
-  const { code, redirect_uri } = req.body
+  const { code, redirect_uri, code_verifier } = req.body
 
   if (!code) {
     return res.status(400).json({ error: 'Authorization code is required' })
@@ -53,11 +54,12 @@ export default async function handler(req, res) {
     //      validateAndConsumeCode rejects any value that doesn't exactly match
     //      the one bound to the code, so guessing it from NODE_ENV — which broke
     //      on preview deployments and non-default dev ports — is unnecessary.
-    const codeData = await validateAndConsumeCode({
+    const codeData = isCodeVerifier(code_verifier) && await validateAndConsumeCode({
       code,
       client_id: 'sso-admin-dashboard',
       redirect_uri,
-      code_verifier: undefined, // Admin client doesn't use PKCE
+      code_verifier,
+      requirePkce: true,
     })
 
     if (!codeData) {
@@ -95,7 +97,6 @@ export default async function handler(req, res) {
       logger.warn('Complete OAuth login: no admin permission found', {
         event: 'admin_oauth_no_permission',
         userId: user_id,
-        email: user.email,
       })
       return res.status(403).json({ error: 'Admin access not granted' })
     }
@@ -115,7 +116,6 @@ export default async function handler(req, res) {
     logger.info('Admin OAuth login completed', {
       event: 'admin_oauth_login_success',
       userId: user_id,
-      email: user.email,
       role: permission.role,
       scope,
     })

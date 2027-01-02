@@ -60,7 +60,7 @@ Content-Type: application/json
             <p>Returns OIDC claims for the current access token.</p>
 
             <h3>POST /api/oauth/revoke</h3>
-            <p>Revokes a token owned by the requesting client.</p>
+            <p>Revokes an access or refresh token of the requesting client. A public client sends no client_secret.</p>
 
             <h3>GET /.well-known/openid-configuration</h3>
             <p>Returns discovery metadata for OIDC clients.</p>
@@ -75,7 +75,7 @@ Content-Type: application/json
             <h2>Public Authentication</h2>
 
             <h3>POST /api/public/register</h3>
-            <p>Creates a new public user, or adds a password to an existing social-only account with the same email.</p>
+            <p>Starts a new account. The answer is <code>202</code> with <code>status: check_email</code> for every address, and no session exists yet: the link in the e-mail confirms the address and signs the person in. An existing account is never changed.</p>
           </GdsProse>
           <DocsCodeBlock code={`POST /api/public/register
 Content-Type: application/json
@@ -88,7 +88,7 @@ Content-Type: application/json
 
           <GdsProse>
             <h3>POST /api/public/login</h3>
-            <p>Authenticates a user with email and password, then sets the session cookie of the SSO service.</p>
+            <p>Authenticates a user with email and password, then sets the session cookie of the SSO service. A new account first has to confirm its address; <code>POST /api/public/resend-verification</code> with <code>email</code> sends the link again.</p>
           </GdsProse>
           <DocsCodeBlock code={`POST /api/public/login
 Content-Type: application/json
@@ -101,7 +101,7 @@ Content-Type: application/json
             <p>This endpoint is cookie-session based. It does not return OAuth tokens.</p>
 
             <h3>POST /api/public/request-magic-link</h3>
-            <p>Requests a passwordless magic link for a verified public user account.</p>
+            <p>Requests a passwordless magic link. The link opens a page with a button, and the button signs the person in.</p>
           </GdsProse>
           <DocsCodeBlock code={`POST /api/public/request-magic-link
 Content-Type: application/json

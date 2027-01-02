@@ -169,8 +169,8 @@ function ClientForm({ ariaLabel, error, formData, loading, onChange, onSubmit, s
         />
       )}
       <Checkbox
-        checked={formData.require_pkce}
-        description="Enable this for public clients such as SPAs or mobile apps."
+        checked={publicClient || formData.require_pkce}
+        description={publicClient ? 'Always on for a public client.' : 'The app must use PKCE with S256.'}
         disabled={publicClient}
         label="Require PKCE"
         name="require_pkce"

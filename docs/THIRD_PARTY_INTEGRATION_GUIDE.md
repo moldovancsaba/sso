@@ -1,6 +1,6 @@
 # Third-Party Integration Guide — SSO Service
 
-**Version**: 5.55.0
+**Version**: 5.56.0
 
 For SovereignCode Desktop select **Public native or browser client**, **Authorization Code**, and scopes `openid profile`. Register `https://sso.doneisbetter.com/sovereigncode-callback.html`. This callback forwards the one-time authorization response to the fixed listener on the initiating Mac. The app exchanges its code using S256 PKCE and its public client ID.
 
@@ -137,7 +137,9 @@ Success response:
 
 - Use the `id_token` for identity claims.
 - Use the `access_token` for SSO API calls.
-- Refresh expired access tokens with `grant_type=refresh_token`.
+- Refresh expired access tokens with `grant_type=refresh_token`. Every answer carries a new `refresh_token`: store it and use it next time. The old one is accepted for 30 more seconds, for requests that run at the same time; using it later ends the whole sign-in and the user has to sign in again.
+- `POST /api/oauth/revoke` ends an access or refresh token of your own client. Send `token` and `client_id`, and `client_secret` unless the client is public. `503 temporarily_unavailable` means: try again.
+- `POST /api/oauth/introspect` tells a client with a secret about tokens issued to it or meant for it. Any other token is `{"active": false}`.
 - Do not infer per-app access or per-app admin role from the ID token alone. Use the permission APIs when app authorization matters.
 
 ## App-Level Permissions
@@ -318,8 +320,9 @@ Content-Type: application/json
 
 This endpoint:
 
-- creates a new public user and signs them in (`201`)
-- answers `409 {"error":"account_exists"}` for any e-mail that already has an account, whatever its login methods; it never changes an existing account (since 5.44.2)
+- answers `202 {"status":"check_email"}` for every address and sets no cookie
+- sends a new user a link that confirms the address and signs them in
+- never changes an existing account; its owner gets an e-mail that says the account exists
 
 ### Public password login
 
@@ -336,6 +339,8 @@ Content-Type: application/json
 Important:
 
 - this endpoint sets a `public-session` cookie
+- every sign-in that does not work answers `401 {"error":"invalid_credentials"}`, whatever the cause
+- a new account whose address is not confirmed yet answers `403 {"error":"email_not_verified"}`; `POST /api/public/resend-verification` with `email` sends the link again
 - it does not return OAuth tokens directly
 - some logins ask for a code sent by e-mail: the answer is `200 {"success":false,"requiresPin":true}` and no session exists until `verify-pin` succeeds
 - only wrong passwords count towards the limit; `429` carries `message` and `retryAfter` (seconds)
@@ -353,6 +358,14 @@ Content-Type: application/json
 ```
 
 This endpoint answers the same for known and unknown addresses. It answers `503 {"error":"email_failed"}` for every address while the mail service is down.
+
+The link opens a page of the SSO service, and its button signs the person in.
+
+### Who is who: `sub` and `email_verified`
+
+- Store the `sub` of the ID token as the key of your user. It never changes.
+- `email_verified` can be `false`. It is `true` only when the person proved that the inbox is theirs. Match a person by e-mail address, or show data because of it, only when it is `true`.
+- Do not refuse a sign-in because of `false`, unless your app needs a confirmed address; then ask the person to confirm it at `/account` of the SSO service.
 
 ### PIN verification
 

@@ -26,7 +26,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'method_not_allowed' })
   }
 
-  const originCheck = validateRequestOrigin(req)
+  const originCheck = validateRequestOrigin(req, { requireHeader: true })
   if (!originCheck.valid) {
     return res.status(403).json({ error: 'origin_not_allowed' })
   }

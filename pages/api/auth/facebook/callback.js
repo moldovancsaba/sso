@@ -19,7 +19,7 @@ import { createPublicSession, setPublicSessionCookie } from '../../../../lib/pub
 import { isAccountDisabledError, accountDisabledLoginPath } from '../../../../lib/userStatus.mjs'
 import logger from '../../../../lib/logger.mjs'
 import { clearCsrfCookie, validateStateCsrfToken } from '../../../../lib/middleware/csrf.mjs'
-import { authorizeUrlFrom } from '../../../../lib/oauthContinuation.mjs'
+import { authorizeUrlFrom, withContinuation } from '../../../../lib/oauthContinuation.mjs'
 import { loginErrorPath } from '../../../../lib/loginErrors.mjs'
 import { parseOAuthCallbackState } from '../../../../lib/oauth/callbackState.mjs'
 import { getSocialCallbackRedirectUri } from '../../../../lib/oauth/socialRedirectUri.mjs'
@@ -89,7 +89,12 @@ export default async function handler(req, res) {
 
     // WHAT: Link Facebook account to existing user or create new user
     // WHY: Maintain single user identity across login methods
-    const { user, isNewUser } = await linkOrCreateUser(facebookProfile)
+    const { user, isNewUser, confirmByEmail } = await linkOrCreateUser(facebookProfile, {
+      redirectUri: authorizeUrlFrom(oauthRequest),
+    })
+    if (confirmByEmail) {
+      return res.redirect(302, withContinuation('/link-account/check-inbox?provider=facebook', { oauthRequest }))
+    }
 
     // WHAT: Create public user session in MongoDB
     // WHY: Track logged-in users with server-side session management
@@ -99,14 +104,7 @@ export default async function handler(req, res) {
       loginMethod: 'facebook',
     }
 
-    let sessionToken
-    try {
-      sessionToken = await createPublicSession(user.id, metadata)
-    } catch (sessionError) {
-      // WHAT: A disabled account is sent to the login page with the plain message.
-      if (isAccountDisabledError(sessionError)) return res.redirect(302, accountDisabledLoginPath(oauthRequest))
-      throw sessionError
-    }
+    const sessionToken = await createPublicSession(user.id, metadata)
 
     // WHAT: Set session cookie with Domain attribute for subdomain sharing
     // WHY: Enable SSO across *.doneisbetter.com
@@ -136,6 +134,9 @@ export default async function handler(req, res) {
     return res.redirect(302, redirectUrl)
 
   } catch (error) {
+    // WHAT: A disabled account is sent to the login page with the plain message.
+    if (isAccountDisabledError(error)) return res.redirect(302, accountDisabledLoginPath(oauthRequest))
+
     logger.error('Facebook callback error', {
       error: error.message,
       stack: error.stack,

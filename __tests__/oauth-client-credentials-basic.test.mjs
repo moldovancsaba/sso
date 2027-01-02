@@ -8,7 +8,7 @@ const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest
 jest.unstable_mockModule('../lib/oauth/userLookup.mjs', () => ({ findUserByUUID: jest.fn() }))
 jest.unstable_mockModule('../lib/oauth/codes.mjs', () => ({ validateAndConsumeCode: jest.fn() }))
 jest.unstable_mockModule('../lib/oauth/tokens.mjs', () => ({
-  generateAccessToken, generateIdToken: jest.fn(), generateRefreshToken: jest.fn(), verifyRefreshToken: jest.fn(), rotateRefreshToken: jest.fn(),
+  generateAccessToken, generateIdToken: jest.fn(), generateRefreshToken: jest.fn(), verifyRefreshToken: jest.fn(), rotateRefreshToken: jest.fn(), revokeRefreshToken: jest.fn(),
 }))
 jest.unstable_mockModule('../lib/oauth/clients.mjs', () => ({
   getClient: async (id) => (id === 'editor-1' ? { client_id: id, status: 'active', grant_types: ['client_credentials'], allowed_scopes: ['classscout:content.edit'] } : null),

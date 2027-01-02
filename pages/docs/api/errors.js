@@ -39,20 +39,17 @@ export default function ApiErrors() {
           <GdsProse>
             <h2>Public Authentication Errors</h2>
 
-            <h3><code>401 Invalid email or password</code></h3>
-            <p>Standard password-login failure.</p>
+            <h3><code>401 invalid_credentials</code></h3>
+            <p>The password sign-in did not work. The answer is the same for every cause.</p>
 
-            <h3><code>401 Password not set</code></h3>
-            <p>The account exists but only has social login methods linked. The user signs in with that provider, or uses Forgot password to set a password; registration never adds a password to an existing account.</p>
+            <h3><code>403 email_not_verified</code></h3>
+            <p>The password is right, but the address of this new account is not confirmed yet. <code>POST /api/public/resend-verification</code> sends the link again.</p>
 
-            <h3><code>409 account_exists</code></h3>
-            <p>Returned by <code>POST /api/public/register</code> for any e-mail that already has an account, whatever its login methods. No session is created and the account is not changed.</p>
-
-            <h3><code>403 Please verify your email address before logging in</code></h3>
-            <p>The public user exists but email verification is not complete.</p>
+            <h3><code>410 already_used</code>, <code>410 expired</code>, <code>400 invalid_token</code></h3>
+            <p>An e-mailed link that cannot be used. The person asks for a new one.</p>
 
             <h3><code>403 account_disabled</code></h3>
-            <p>The account is disabled by an administrator. Password and PIN sign-in answer this only after the password matched; Google, Facebook and magic-link sign-in redirect to <code>/login?error=account_disabled</code>. A disabled user&apos;s existing session counts as no session.</p>
+            <p>The account is disabled by an administrator. Password and PIN sign-in answer this only after the password matched; Google and Facebook sign-in redirect to <code>/login?error=account_disabled</code>. A disabled user&apos;s existing session counts as no session.</p>
 
             <h3><code>401 No active session found</code></h3>
             <p>Returned by <code>GET /api/public/session</code> when the cookie is missing or invalid.</p>

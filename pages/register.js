@@ -3,7 +3,8 @@
  *
  * WHY: Provides a self-service registration interface for public users to create accounts
  * WHAT: Mantine-based registration form for email, password, confirm password, and name
- * HOW: Calls POST /api/public/register, handles validation, sets session cookie, redirects
+ * HOW: Calls POST /api/public/register. The person goes on with the link that is e-mailed, which
+ *      also brings them back to the app they came from.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -16,15 +17,13 @@ import {
   BodyText,
   Button,
   GdsIcon,
-  Group,
   InlineAlert,
   PasswordInput,
   Stack,
   TextInput,
   ThemeIcon,
 } from '@sovereignsquad/gds-core/server'
-import { navigateToCheckedRedirect } from '../lib/clientRedirect.js'
-import { authorizeUrlFrom, withContinuation } from '../lib/oauthContinuation.mjs'
+import { withContinuation } from '../lib/oauthContinuation.mjs'
 
 export async function getServerSideProps(context) {
   const { redirect, oauth_request } = context.query
@@ -50,17 +49,12 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [serverError, setServerError] = useState('')
-  // WHAT: The generic "account already exists" answer (409) from the register API.
-  // WHY: Registration never changes an existing account; the user signs in, or sets a
-  //      password through the e-mailed reset link (security-embargo issue 1).
-  const [accountExists, setAccountExists] = useState(false)
-  const accountExistsRef = useRef(null)
+  const [sent, setSent] = useState(false)
+  const sentRef = useRef(null)
 
   useEffect(() => {
-    if (accountExists && accountExistsRef.current) {
-      accountExistsRef.current.focus()
-    }
-  }, [accountExists])
+    if (sent) sentRef.current?.focus()
+  }, [sent])
 
   const handleChange = (field) => (event) => {
     const value = event.currentTarget.value
@@ -69,7 +63,6 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
       setErrors((prev) => ({ ...prev, [field]: '' }))
     }
     setServerError('')
-    setAccountExists(false)
   }
 
   const validate = () => {
@@ -112,36 +105,25 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
 
     setLoading(true)
     setServerError('')
-    setAccountExists(false)
 
     try {
       const res = await fetch('/api/public/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({
           email: formData.email.toLowerCase().trim(),
           password: formData.password,
           name: formData.name.trim(),
+          // The link opens in the mail program, so it has to carry the app the person came from.
+          oauth_request: oauthRequest || undefined,
+          redirect: redirect || undefined,
         }),
       })
 
       const data = await res.json()
 
       if (res.ok) {
-        const authorizeUrl = authorizeUrlFrom(oauthRequest)
-        if (authorizeUrl) {
-          window.location.href = authorizeUrl
-          return
-        }
-
-        if (redirect) {
-          await navigateToCheckedRedirect(String(redirect), { surface: 'register' })
-        } else {
-          window.location.href = '/account'
-        }
-      } else if (res.status === 409) {
-        setAccountExists(true)
+        setSent(true)
       } else {
         setServerError(data.message || 'Registration failed. Please try again.')
       }
@@ -175,26 +157,25 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
       >
       <Stack gap="lg">
         {serverError ? (
-          <InlineAlert message={serverError} severity="error" title="Registration failed" />
+          <InlineAlert message={serverError} severity="error" title="Your account was not created" />
         ) : null}
 
-        {accountExists ? (
-          <InlineAlert
-            action={(
-              <Group gap="inline-gap">
-                <Button component={Link} href={loginHref} size="md">Sign in</Button>
-                <Button component={Link} href={withContinuation('/forgot-password', continuation)} size="md" variant="default">Forgot password</Button>
-              </Group>
-            )}
-            focusable
-            message="An account with this e-mail already exists. Sign in, or use Forgot password to set a password."
-            ref={accountExistsRef}
-            severity="error"
-            title="This account already exists"
-          />
-        ) : null}
-
-        <form onSubmit={handleSubmit}>
+        {sent ? (
+          <>
+            <InlineAlert
+              focusable
+              message={`We sent an e-mail to ${formData.email.trim()}. Open the link in it to go on.`}
+              ref={sentRef}
+              severity="success"
+              title="Check your e-mail"
+            />
+            <BodyText>Nothing there after a few minutes? Look in the spam folder, or try again.</BodyText>
+            <Button fullWidth onClick={() => setSent(false)} size="md" variant="default">
+              Use another address or try again
+            </Button>
+          </>
+        ) : (
+        <form method="post" onSubmit={handleSubmit}>
           <Stack gap="md">
             <TextInput
               autoComplete="name"
@@ -244,6 +225,7 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
             </Button>
           </Stack>
         </form>
+        )}
 
         <Stack align="center" gap="var(--gds-space-2xs)">
           <BodyText>

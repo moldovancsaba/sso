@@ -1,6 +1,14 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.55.0-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.56.0-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.56.0] - 2027-01-02
+
+- **Creating an account:** the person confirms the address with the link we e-mail, and is signed in by it. Accounts from before sign in as always; the account page offers to confirm the address.
+- **E-mailed links:** a link opens a page with a button. Opening it uses nothing up, so mail programs that check links do no harm.
+- **Google and Facebook:** whoever is already connected opens the same account. A new Facebook connection to an existing account is confirmed by e-mail.
+- **Apps:** PKCE with S256 is required for public clients. A refresh always returns a new refresh token; a parallel refresh within 30 seconds is accepted. Access tokens can be revoked.
+- **Admin:** the admin sign-in uses PKCE.
 
 ## [v5.55.0] - 2027-01-02
 

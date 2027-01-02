@@ -49,6 +49,10 @@ export default function ApiResponses() {
 }`} />
           <GdsProse>
             <p>
+              Use <code>sub</code> as the key of your user. <code>email_verified</code> is <code>true</code> only
+              when the person proved that the inbox is theirs, so it can be <code>false</code>.
+            </p>
+            <p>
               App-level permission state is not the same thing as public-user authentication state.
               If your app depends on per-app access or per-app role, also read the permission APIs.
             </p>

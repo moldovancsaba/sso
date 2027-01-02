@@ -8,12 +8,13 @@ const generateAccessToken = jest.fn(async () => ({ token: 'access', jti: 'j1' })
 const generateIdToken = jest.fn(async () => ({ token: 'id' }))
 const generateRefreshToken = jest.fn(async () => ({ token: 'refresh' }))
 const rotateRefreshToken = jest.fn(async () => ({ token: 'refresh2' }))
+const revokeRefreshToken = jest.fn()
 const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }
 
 jest.unstable_mockModule('../lib/oauth/userLookup.mjs', () => ({ findUserByUUID }))
 jest.unstable_mockModule('../lib/oauth/codes.mjs', () => ({ validateAndConsumeCode }))
 jest.unstable_mockModule('../lib/oauth/tokens.mjs', () => ({
-  generateAccessToken, generateIdToken, generateRefreshToken, verifyRefreshToken, rotateRefreshToken,
+  generateAccessToken, generateIdToken, generateRefreshToken, verifyRefreshToken, rotateRefreshToken, revokeRefreshToken,
 }))
 jest.unstable_mockModule('../lib/oauth/clients.mjs', () => ({
   getClient: async () => ({ client_id: 'c1', status: 'active', token_endpoint_auth_method: 'client_secret_post' }),
@@ -50,6 +51,7 @@ describe('token endpoint refuses unusable subjects', () => {
     expect(generateAccessToken).not.toHaveBeenCalled()
     expect(rotateRefreshToken).not.toHaveBeenCalled()
     expect(logger.warn).toHaveBeenCalledWith('grant refused', expect.objectContaining({ event: 'sso_grant_refused_user_state', grantType: 'refresh_token', reason: 'disabled' }))
+    expect(revokeRefreshToken).toHaveBeenCalledWith('r1', { clientId: 'c1', reason: 'account_unavailable' })
   })
 
   test('authorization_code grant answers invalid_grant for a disabled user', async () => {

@@ -14,13 +14,15 @@ This guide explains when to use PKCE and how to configure it for your OAuth clie
 - **Public Clients** (mobile apps, single-page applications)
   - These clients cannot securely store `client_secret`
   - Examples: React apps, Vue apps, mobile apps (iOS/Android)
-  - Set `require_pkce: true`
+  - Always on for `token_endpoint_auth_method: "none"`; `require_pkce` cannot be switched off for them
 
 ### ⚙️ PKCE is **OPTIONAL** for:
 - **Confidential Clients** (server-side applications)
   - These clients can securely store `client_secret`
   - Examples: Node.js servers, PHP backends, Python services
   - Can set `require_pkce: false`
+
+The method is `S256`. The challenge is the base64url form of the SHA-256 of the verifier, 43 characters without padding. Discovery offers only `S256`.
 
 ---
 
@@ -38,7 +40,7 @@ This guide explains when to use PKCE and how to configure it for your OAuth clie
 3. Client requests authorization with `code_challenge` and `code_challenge_method: S256`
 4. User authenticates and grants consent
 5. SSO returns `authorization_code` (bound to `code_challenge`)
-6. Client exchanges code for tokens using both `client_secret` AND `code_verifier`
+6. Client exchanges code for tokens with `code_verifier`, and with `client_secret` when it has one
 
 ---
 
@@ -62,7 +64,7 @@ When creating a client via API or admin UI, set `require_pkce`:
   "name": "My Mobile App",
   "redirect_uris": ["myapp://callback"],
   "allowed_scopes": ["openid", "profile"],
-  "require_pkce": true  // ← PKCE required for security
+  "token_endpoint_auth_method": "none"  // ← public client: no secret, PKCE always required
 }
 ```
 
@@ -204,7 +206,7 @@ curl https://sso.doneisbetter.com/api/oauth/clients/CLIENT_ID \
 
 ### Q: Can I disable PKCE for an existing client?
 
-**A:** Yes! Update the client via API:
+**A:** Only for a client with a secret. Update the client via API:
 
 ```javascript
 PATCH /api/admin/oauth-clients/{client_id}
@@ -215,7 +217,7 @@ PATCH /api/admin/oauth-clients/{client_id}
 
 ### Q: What happens if I send code_verifier for a client with `require_pkce: false`?
 
-**A:** The SSO server will ignore the PKCE parameters. They're optional, so including them won't cause errors.
+**A:** PKCE is checked whenever the authorization request carried a `code_challenge`: the right `code_verifier` is then required. Without a challenge the verifier is ignored.
 
 ### Q: Is it less secure to disable PKCE?
 

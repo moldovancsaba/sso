@@ -138,7 +138,7 @@ FACEBOOK_REDIRECT_URI=http://localhost:5500/api/auth/facebook/callback
 5. SSO exchanges code for access token
 6. SSO fetches user profile from Facebook Graph API
 7. SSO checks if user exists by email:
-   - **Existing user**: Links Facebook account to existing user
+   - **Existing user**: Connects Facebook by the rule in `docs/ACCOUNT_LINKING.md`
    - **New user**: Creates new user with Facebook profile data
 8. SSO creates session and redirects to home page or OAuth flow
 
@@ -150,7 +150,7 @@ User document with Facebook social provider data:
   id: "uuid-here",
   email: "user@email.com",
   name: "John Doe",
-  emailVerified: true,
+  emailVerified: false, // until the person uses the link that is e-mailed
   socialProviders: {
     facebook: {
       id: "facebook-user-id",
@@ -172,7 +172,7 @@ User document with Facebook social provider data:
 - **CSRF Protection**: State parameter with random token
 - **OAuth Flow Context**: Preserves OAuth authorization flow when user logs in via Facebook during client app authorization
 - **Email Verification**: Facebook-verified emails are marked as verified
-- **Account Linking**: Automatically links Facebook account to existing user with same email
+- **Account Linking**: See `docs/ACCOUNT_LINKING.md` for when Facebook is connected to an account with the same email
 - **Session Security**: HttpOnly cookies with Domain attribute for subdomain SSO
 - **App Secret Security**: Never expose App Secret in client-side code
 

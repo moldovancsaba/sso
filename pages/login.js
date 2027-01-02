@@ -44,9 +44,8 @@ export async function getServerSideProps(context) {
   
   return {
     props: {
-      // WHAT: Social and magic-link sign-in redirect a disabled account here with
-      //       ?error=account_disabled (the same plain message as the API 403), and an
-      //       unusable magic link with ?error=magic_link_invalid.
+      // WHAT: Social sign-in redirects a disabled account here with ?error=account_disabled
+      //       (the same plain message as the API 403).
       initialError: loginErrorMessage(error),
       // Signing in again for the admin pages is a normal step, not a fault.
       initialErrorSeverity: error === 'admin_sign_in_again' ? 'info' : 'error',
@@ -80,6 +79,9 @@ export default function LoginPage({
   const [serverError, setServerError] = useState(initialError || '')
   const serverErrorRef = useRef(null)
   const [magicLinkSent, setMagicLinkSent] = useState(false)
+  // The person gave the right password, but the address is not confirmed yet.
+  const [unconfirmed, setUnconfirmed] = useState(false)
+  const [confirmationSent, setConfirmationSent] = useState(false)
   const [magicLinkLoading, setMagicLinkLoading] = useState(false)
   const [pinRequired, setPinRequired] = useState(false)
   const [pin, setPin] = useState('')
@@ -139,6 +141,7 @@ export default function LoginPage({
       setErrors(prev => ({ ...prev, [name]: '' }))
     }
     setServerError('')
+    setUnconfirmed(false)
   }
 
   // Client-side validation
@@ -199,6 +202,34 @@ export default function LoginPage({
       }
     } catch (err) {
       console.error('[Login] Magic link error:', err)
+      setServerError(UNEXPECTED)
+    } finally {
+      setMagicLinkLoading(false)
+    }
+  }
+
+  // Ask for a new link that confirms the e-mail address
+  const handleSendConfirmation = async () => {
+    setMagicLinkLoading(true)
+    try {
+      const res = await fetch('/api/public/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: formData.email.toLowerCase().trim(),
+          oauth_request: oauth_request || undefined,
+          redirect: redirect || undefined,
+        }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        setServerError('')
+        setUnconfirmed(false)
+        setConfirmationSent(true)
+      } else {
+        setServerError(data.message || UNEXPECTED)
+      }
+    } catch {
       setServerError(UNEXPECTED)
     } finally {
       setMagicLinkLoading(false)
@@ -279,7 +310,9 @@ export default function LoginPage({
 
     setLoading(true)
     setServerError('')
+    setUnconfirmed(false)
     setMagicLinkSent(false)
+    setConfirmationSent(false)
 
     try {
       const res = await fetch('/api/public/login', {
@@ -303,8 +336,9 @@ export default function LoginPage({
         setServerError(
           data.error === 'account_disabled'
             ? ACCOUNT_DISABLED_MESSAGE
-            : data.message || (res.status === 401 ? 'Wrong e-mail address or password.' : data.error) || UNEXPECTED
+            : data.message || data.error || UNEXPECTED
         )
+        setUnconfirmed(data.error === 'email_not_verified')
         setLoading(false)
       }
     } catch (err) {
@@ -344,12 +378,24 @@ export default function LoginPage({
           <InlineAlert severity="success" title="Magic link sent. Check your email and follow the sign-in link." />
         )}
 
+        {confirmationSent && (
+          <InlineAlert message="Open the link in it to confirm your address and sign in." severity="success" title="Check your e-mail" />
+        )}
+
         {serverError && (
-          <InlineAlert focusable ref={serverErrorRef} severity={serverError === initialError ? initialErrorSeverity : 'error'} title={serverError} />
+          <InlineAlert
+            action={unconfirmed ? (
+              <Button loading={magicLinkLoading} onClick={handleSendConfirmation} size="md">Send a new link</Button>
+            ) : undefined}
+            focusable
+            ref={serverErrorRef}
+            severity={serverError === initialError ? initialErrorSeverity : 'error'}
+            title={serverError}
+          />
         )}
 
         <Stack gap="md">
-          <form onSubmit={handleSubmit} noValidate>
+          <form method="post" onSubmit={handleSubmit} noValidate>
             <Stack gap="md">
               <TextInput
                 label="Email address"

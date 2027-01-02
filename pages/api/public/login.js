@@ -2,16 +2,14 @@
  * pages/api/public/login.js - Public user authentication
  * WHAT: Authenticates public users with email + password and optional PIN verification
  * WHY: Secure login for public users with random PIN verification for additional security
- * Enhanced: Provides helpful guidance for social-only accounts
  */
 
-import { ensurePublicUserId, recordFinishedSignIn } from '../../../lib/publicUsers.mjs'
+import { ensurePublicUserId, INVALID_CREDENTIALS, passwordMatches, recordFinishedSignIn } from '../../../lib/publicUsers.mjs'
 import { createPublicSession, setPublicSessionCookie } from '../../../lib/publicSessions.mjs'
 import { shouldTriggerPin, findPendingPin, sendLoginPin } from '../../../lib/loginPin.mjs'
 import { getDb } from '../../../lib/db.mjs'
 import logger from '../../../lib/logger.mjs'
-import bcrypt from 'bcryptjs'
-import { getUserLoginMethods, canLoginWithPassword } from '../../../lib/accountLinking.mjs'
+import { getUserLoginMethods } from '../../../lib/accountLinking.mjs'
 import { loginRateLimiter, loginAddressRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
 import { isUserDisabled, isAccountDisabledError, accountDisabledBody } from '../../../lib/userStatus.mjs'
@@ -28,7 +26,7 @@ export default async function handler(req, res) {
   if (res.writableEnded) return
 
   try {
-    const { email, password } = req.body
+    const { email, password } = req.body ?? {}
 
     // Validate input
     if (!email || typeof email !== 'string') {
@@ -41,66 +39,23 @@ export default async function handler(req, res) {
 
     const emailLower = email.trim().toLowerCase()
 
-    // Find user WITH password hash for verification
     const db = await getDb()
     const user = await db.collection('publicUsers').findOne({ email: emailLower })
 
-    if (!user) {
-      logger.warn('Public login: user not found', {
-        event: 'public_login_failed',
-      })
-      // Generic error to prevent email enumeration
-      return res.status(401).json({ error: 'Invalid email or password' })
+    // One answer, after the same work, for an unknown address, a wrong password and an account
+    // without a password.
+    if (!(await passwordMatches(user, password))) {
+      logger.warn('Public login: not accepted', { event: 'public_login_failed', userId: user?.id || null })
+      return res.status(401).json(INVALID_CREDENTIALS)
     }
 
-    // WHAT: Check if user can login with password
-    // WHY: User might have social-only account - provide helpful guidance
-    const hasPassword = canLoginWithPassword(user)
-    
-    if (!hasPassword) {
-      // WHAT: User has social login only - guide them to correct login method
-      // WHY: Better UX than generic "wrong password" error
-      const loginMethods = getUserLoginMethods(user)
-      
-      logger.warn('Login attempted with password for social-only account', {
-        event: 'public_login_social_only',
-        userId: user.id || user._id.toString(),
-        availableMethods: loginMethods,
-      })
-      
-      // WHAT: Build helpful error message listing available login methods
-      let loginMethodsText = []
-      if (loginMethods.includes('facebook')) loginMethodsText.push('Facebook')
-      if (loginMethods.includes('google')) loginMethodsText.push('Google')
-      
-      const methodsList = loginMethodsText.join(' or ')
-      
-      return res.status(401).json({
-        error: 'Password not set',
-        message: `This account was created with ${methodsList}. Please login with ${methodsList}, or use Forgot password to set a password.`,
-        availableLoginMethods: loginMethods,
-      })
-    }
-
-    // Verify password (bcrypt)
-    const isValidPassword = await bcrypt.compare(password, user.passwordHash)
-
-    if (!isValidPassword) {
-      logger.warn('Public login: invalid password', {
-        event: 'public_login_failed',
-        userId: user._id.toString(),
-      })
-      return res.status(401).json({ error: 'Invalid email or password' })
-    }
-
-    // Check if email is verified (treat undefined as verified for backward compatibility)
+    // A new account waits until its address is confirmed. Accounts from before that rule have no
+    // value here and sign in as always.
     if (user.emailVerified === false) {
-      logger.warn('Public login: email not verified', {
-        event: 'public_login_unverified',
-        userId: user._id.toString(),
-      })
-      return res.status(403).json({ 
-        error: 'Please verify your email address before logging in'
+      logger.warn('Public login: email not confirmed', { event: 'public_login_unverified', userId: user.id || null })
+      return res.status(403).json({
+        error: 'email_not_verified',
+        message: 'Please confirm your e-mail address first. Open the link we sent you, or ask for a new one.',
       })
     }
 

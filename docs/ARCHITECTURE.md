@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.55.0
+Version: 5.56.0
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -41,6 +41,7 @@ Last updated: 2026-10-23T15:36:00.000Z
 ### OAuth clients
 - Collection: `oauthClients`
 - Statuses: `active`, `suspended`
+- PKCE with S256 is required for public clients, for clients with `require_pkce` and for the admin sign-in (`lib/oauth/pkce.mjs`). The admin pages keep the verifier in the browser tab (`lib/adminAuthFlow.js`); a callback without it starts the sign-in again at `/admin`
 - Supported grants in the current codebase are authorization code, refresh token, and client credentials
 - `client_credentials` issues a token with no user context: no `sub` claim, no refresh token, no ID token. `validateAccessToken()` resolves such a token to `userId: null`, so it can never satisfy a user-identity comparison
 - Machine clients should be registered one per automated caller, with no redirect URIs, since revocation and audit are per-client
@@ -213,10 +214,14 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 1. User authenticates with password, magic link, PIN, Google, or Facebook
 2. Server creates a `public-session`
 3. Raw session token is stored in the cookie, hashed token is stored in `publicSessions`
-4. Registration (`POST /api/public/register`) creates new accounts only. An e-mail that already has an account, whatever its login methods, answers one generic `409 account_exists` with no write and no session; registration never attaches a password to an existing account (security-embargo issue 1)
+4. Registration (`POST /api/public/register`) answers `202 {status:"check_email"}` for every address and signs nobody in. A new account gets `emailVerified: false` and an e-mailed link that confirms the address and signs in; an address that has an account gets an e-mail that says so, and the account does not change. `POST /api/public/resend-verification` sends the link again, with the same answer for every address. The link works for `SSO_EMAIL_VERIFICATION_TOKEN_TTL` seconds (default 24 hours)
 5. Login code (PIN): while a code is pending, a password sign-in asks for it again, also after it has expired. It ends when a sign-in with the code is finished, or when the code could not be e-mailed. `loginCount` goes up once per finished sign-in. `POST /api/public/resend-pin` sends a new code (the password is checked again; at most 5 codes in 15 minutes) and the older code stops working
 6. Forgotten password: `POST /api/public/forgot-password` e-mails a single-use link to `/reset-password`; the old password works until the link is used. `POST /api/public/reset-password` sets the new one, ends every session and refresh token of the user and answers `{success, sessionsRevoked}`. Changing the password on the account page does the same but keeps the current session
-7. When the mail service is down, the forgotten-password and magic-link forms answer `503 email_failed`, for known and unknown addresses alike
+7. Password sign-in has one refusal, `401 invalid_credentials`, for an unknown address, a wrong password and an account without a password, after the same work. With the right password an account with `emailVerified: false` answers `403 email_not_verified`
+8. `emailVerified: true` means that a person proved the inbox: with an e-mailed link, a code, a password reset or a Google account whose address Google checked. Accounts from before this rule have no value; they sign in as always, and `email_verified` is `false` in the ID token and userinfo until the person uses one of these ways (`lib/emailOwnership.mjs`)
+9. E-mailed links open the page `/magic-link` (`kind=public|admin|admin-script`). Opening it uses nothing up; its button sends `POST /api/public/magic-login`, `/api/admin/magic-login` or `/api/admin/magic-link`, which uses the link up in one step (`lib/magic.mjs`). The answer is `200 {ok, redirect}`, `410 already_used` or `expired`, or `400 invalid_token`. The earlier GET addresses redirect to the page
+10. Google and Facebook (`lib/socialSignIn.mjs`): a provider account that is connected opens the same account. Otherwise Google connects by e-mail address when Google checked the address; an account whose own address was not confirmed then loses its password and its other sessions, and the person gets an e-mail. Facebook connects only through a link sent to the address of the account (30 minutes). An ordinary sign-in link on an account with `emailVerified: false` removes its password in the same way
+11. When the mail service is down, the registration, forgotten-password and magic-link forms answer `503 email_failed`, for known and unknown addresses alike
 
 ### OAuth authorization
 1. Client starts at `/api/oauth/authorize`
@@ -273,7 +278,7 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - OIDC logout: exact match against the named active client's `post_logout_redirect_uris` (new optional client field, HTTPS in production); missing or unknown client, or any mismatch, goes to `/`; the error path never follows the parameter. In log mode a target on one of that client's registered origins (or, without a known client, any active client's) is still followed and logged.
 - A refused page redirect lands on `/account` (or `/` after logout) with `?redirect_notice=1` and a GDS notice (`role="status"`, focused).
 - Logs carry origins only, never paths, query strings, tokens or e-mails: `sso_redirect_blocked`, `sso_redirect_would_block`, `sso_redirect_policy_error`.
-- Content-Security-Policy: `middleware.js` creates a 128-bit nonce per request and passes it to `pages/_document.js` (`x-nonce`), which puts it on every Next.js and Mantine script. In log mode the existing policy stays enforced and the nonce policy (no `'unsafe-inline'` for scripts, `'strict-dynamic'`) is sent as `Content-Security-Policy-Report-Only` with reports to `POST /api/csp-report` (`sso_csp_report` {directive, blocked_origin}, body capped at 8 KB). In enforce mode the nonce policy is enforced. Every page is rendered per request (`App.getInitialProps` in `pages/_app.js`), because a page built at build time has no request and so no nonce; do not add `getStaticProps` to a page.
+- Content-Security-Policy: `middleware.js` creates a 128-bit nonce per request and passes it to `pages/_document.js` (`x-nonce`), which puts it on every Next.js and Mantine script. In log mode the existing policy stays enforced and the nonce policy (no `'unsafe-inline'` for scripts, `'strict-dynamic'`) is sent as `Content-Security-Policy-Report-Only` with reports to `POST /api/csp-report` (`sso_csp_report` {directive, blocked_origin}, body capped at 8 KB). In enforce mode the nonce policy is enforced. `SSO_CSP_POLICY` (`log` or `enforce`) sets this mode on its own; without it the CSP follows `SSO_REDIRECT_POLICY`. Every page is rendered per request (`App.getInitialProps` in `pages/_app.js`), because a page built at build time has no request and so no nonce; do not add `getStaticProps` to a page.
 
 ### Consent from a stored request
 - `/api/oauth/authorize` stores the validated request (`lib/oauth/authorizationRequests.mjs`): `{id, user_id, client_id, redirect_uri, scope, state, nonce, code_challenge, code_challenge_method, created_at, expires_at, consumed_at, decision}`. `id` is 32 random bytes in base64url; the record is bound to the signed-in user (`user.id`, admin or public), lives 10 minutes and holds no e-mail. `redirect_uri` is the exact-matched (and, for `preserve_initiating_origin` clients, re-pointed) value; `scope` is the final scope. The browser gets only `/oauth/consent?request_id=<id>`.
@@ -306,8 +311,9 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 **Origin/Referer allowlist** — the primary mechanism for cookie-authenticated admin and public-session routes:
 - `validateRequestOrigin(req)` runs inside `requireAdmin()` and `requireUnifiedAdmin()` (`lib/auth.mjs`), which gate the admin API routes, and is also called directly by cookie-authenticated public-session routes (e.g. `pages/api/public/account.js`, `pages/api/public/change-password.js`, `pages/api/public/logout.js`, `pages/api/public/profile.js`, `pages/api/oauth/consent.js`, `pages/api/oauth/authorization-requests/[id]/decision.js`, `pages/api/resource-passwords/index.js`)
 - Safe methods (`GET`, `HEAD`, `OPTIONS`) always pass; other methods must present an `Origin` (or, failing that, `Referer`) header that matches a trusted-origin allowlist, or the request is rejected before session/auth logic runs
-- Requests with no `Origin`/`Referer` header at all are allowed through this check, since browsers always attach one of these headers on cross-origin state-changing requests; a request missing both has no ambient browser authority to forge
-- Trusted origins come from `getTrustedOrigins()`, seeded from the service's own canonical origin plus any explicitly configured additional origins
+- Trusted origins are this service itself (`getBaseUrl()`) and `SSO_CSRF_EXTRA_ORIGINS`. The CORS list is not used for this
+- Admin routes and the consent routes refuse a request that names no origin. On the other routes it is accepted and logged (`csrf_origin_missing`) until `SSO_CSRF_POLICY=enforce`
+- Sign-out (`/api/public/logout`) and `/api/resource-passwords` also accept an app of `SSO_ALLOWED_ORIGINS`, logged as `csrf_cors_origin_accepted`, until `SSO_CSRF_POLICY=enforce`
 - Rejections return `403` with a `FORBIDDEN` error code and are recorded via `logSecurityEvent('csrf_origin_rejected', ...)`
 - This is a distinct mechanism from CORS (`lib/cors.mjs`): CORS controls whether a browser lets client-side JavaScript read a cross-origin response; this Origin check controls whether the server accepts a state-changing request at all, independent of CORS headers
 - Pre-session endpoints (`pages/api/admin/login.js` and equivalents) don't call this check: there is no session cookie yet for a forged cross-site request to ride on, so ambient-cookie CSRF doesn't apply to the login submission itself
@@ -395,7 +401,12 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - OAuth bearer access token records issued at `/api/oauth/token` (`lib/oauth/tokens.mjs`)
 
 ### `refreshTokens`
-- OAuth refresh token records, rotated and revoked alongside access tokens (`lib/oauth/tokens.mjs`)
+- OAuth refresh token records (`lib/oauth/tokens.mjs`), stored as a hash. `family_id` is the same for every token that came from one sign-in, `parent_token` is the token it replaced
+- A refresh exchanges the token in one atomic step and always returns a new one. The exchanged token is still accepted for 30 seconds, so parallel requests and a lost answer do not sign the user out; a later second use ends the family (`reuse_detected`, log event `oauth_refresh_token_reuse`)
+- Ending a token ends its family and the access tokens that came with it
+
+### `revokedAccessTokens`
+- `jti` of access tokens ended through `POST /api/oauth/revoke` (`lib/oauth/tokens.mjs`): `{jti:1}` unique, deleted by a TTL index on `expires_at` when the token would have expired. When the database cannot answer, an access token is not accepted
 
 ### `authorizationCodes`
 - Short-lived OAuth authorization codes pending exchange at `/api/oauth/token` (`lib/oauth/codes.mjs`)
@@ -411,7 +422,7 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - Legacy admin session records (see Canonical Runtime Model, "Legacy session storage") (`lib/sessions.mjs`)
 
 ### `publicMagicTokens`
-- Magic-link login tokens for public users (`pages/api/public/magic-login.js`)
+- E-mailed links for users (`lib/magic.mjs`): `typ` is `public-magic` (sign-in), `email_verification` or `social_link`, whose provider profile is in `data`. `{jti:1}` unique; deleted when `exp` has passed
 
 ### `adminMagicTokens`
 - Signed, single-use magic-link tokens for admin access (`lib/magic.mjs`)

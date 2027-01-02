@@ -80,7 +80,7 @@ export default function ResetPassword({ token, oauthRequest, redirect }) {
     >
     <Stack gap="lg">
       {state === 'form' ? (
-        <form onSubmit={handleSubmit}>
+        <form method="post" onSubmit={handleSubmit}>
           <Stack gap="md">
             <PasswordInput
               autoComplete="new-password"

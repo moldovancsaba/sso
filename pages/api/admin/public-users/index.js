@@ -65,7 +65,7 @@ export default async function handler(req, res) {
           email: user.email,
           name: user.name,
           status: user.status || 'active',
-          emailVerified: user.emailVerified !== false,
+          emailVerified: user.emailVerified === true,
           createdAt: user.createdAt,
           updatedAt: user.updatedAt,
           lastLoginAt: user.lastLoginAt,

@@ -22,7 +22,7 @@ import { createSession } from '../../../../lib/sessions.mjs'
 import { setAdminSessionCookie } from '../../../../lib/auth.mjs'
 import logger from '../../../../lib/logger.mjs'
 import { clearCsrfCookie, validateStateCsrfToken } from '../../../../lib/middleware/csrf.mjs'
-import { authorizeUrlFrom } from '../../../../lib/oauthContinuation.mjs'
+import { authorizeUrlFrom, withContinuation } from '../../../../lib/oauthContinuation.mjs'
 import { loginErrorPath } from '../../../../lib/loginErrors.mjs'
 import { parseOAuthCallbackState } from '../../../../lib/oauth/callbackState.mjs'
 import { getSocialCallbackRedirectUri } from '../../../../lib/oauth/socialRedirectUri.mjs'
@@ -100,7 +100,7 @@ export default async function handler(req, res) {
     // WHY: Allow admin users to login with Google OAuth
     if (isAdminLogin) {
       // Check if the Google email matches an admin user
-      const adminUser = await findUserByEmail(googleProfile.email)
+      const adminUser = googleProfile.verified_email === true ? await findUserByEmail(googleProfile.email) : null
       
       if (!adminUser) {
         logger.warn('Admin login attempt with non-admin Google account', {
@@ -150,7 +150,12 @@ export default async function handler(req, res) {
     // Regular public user login
     // WHAT: Link Google account to existing user or create new user
     // WHY: Maintain single user identity across login methods
-    const { user, isNewUser } = await linkOrCreateUser(googleProfile)
+    const { user, isNewUser, confirmByEmail } = await linkOrCreateUser(googleProfile, {
+      redirectUri: authorizeUrlFrom(oauthRequest),
+    })
+    if (confirmByEmail) {
+      return res.redirect(302, withContinuation('/link-account/check-inbox?provider=google', { oauthRequest }))
+    }
 
     // WHAT: Create public user session in MongoDB
     // WHY: Track logged-in users with server-side session management
@@ -160,14 +165,7 @@ export default async function handler(req, res) {
       loginMethod: 'google',
     }
 
-    let sessionToken
-    try {
-      sessionToken = await createPublicSession(user.id, metadata)
-    } catch (sessionError) {
-      // WHAT: A disabled account is sent to the login page with the plain message.
-      if (isAccountDisabledError(sessionError)) return res.redirect(302, accountDisabledLoginPath(oauthRequest))
-      throw sessionError
-    }
+    const sessionToken = await createPublicSession(user.id, metadata)
 
     // WHAT: Set session cookie with Domain attribute for subdomain sharing
     // WHY: Enable SSO across *.doneisbetter.com
@@ -197,6 +195,9 @@ export default async function handler(req, res) {
     return res.redirect(302, redirectUrl)
 
   } catch (error) {
+    // WHAT: A disabled account is sent to the login page with the plain message.
+    if (isAccountDisabledError(error)) return res.redirect(302, accountDisabledLoginPath(oauthRequest))
+
     logger.error('Google callback error', {
       error: error.message,
       stack: error.stack,
