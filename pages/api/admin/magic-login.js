@@ -1,96 +1,62 @@
 /**
- * pages/api/admin/magic-login.js - Verify magic link token and log in admin
- * WHAT: Consumes magic link token, creates admin session, redirects to admin panel
- * WHY: Completes passwordless authentication flow for admins
+ * pages/api/admin/magic-login.js - Use an e-mailed sign-in link of an admin
+ * WHAT: POST { token } uses the link up and opens an admin session. GET only leads to the page
+ *       /magic-link, so opening the link uses nothing up.
  */
 
 import { consumeMagicToken } from '../../../lib/magic.mjs'
-import { findUserByEmail } from '../../../lib/users.mjs'
+import { linkProblem, redirectToLinkPage } from '../../../lib/magicLinkStatus.mjs'
+import { findUserByEmail, ensureUserUuid } from '../../../lib/users.mjs'
 import { createSession } from '../../../lib/sessions.mjs'
 import { setAdminSessionCookie } from '../../../lib/auth.mjs'
 import { resolveSafeRedirect } from '../../../lib/redirects.mjs'
-import logger from '../../../lib/logger.mjs'
-import { magicLinkInvalidAdminPath } from '../../../lib/magicLinkStatus.mjs'
+import { validateRequestOrigin } from '../../../lib/middleware/csrf.mjs'
 import { strictRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
+import logger from '../../../lib/logger.mjs'
 
-export default async function handler(req, res) {
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', 'GET')
+const SESSION_SECONDS = 7 * 24 * 60 * 60
+
+/** @param {(email: string) => boolean} [mayUse] - a further rule for who may use the link */
+export async function openAdminLink(req, res, { kind, mayUse = () => true }) {
+  if (req.method === 'GET' || req.method === 'HEAD') return redirectToLinkPage(res, kind, req.query)
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'GET, POST')
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
   await applyRateLimiter(strictRateLimiter, req, res)
   if (res.writableEnded) return
+  if (!validateRequestOrigin(req).valid) return res.status(403).json({ error: 'Request origin not allowed' })
+
+  const refuse = (reason) => {
+    logger.warn('Admin link not accepted', { event: 'magic_login_refused', reason })
+    const problem = linkProblem(reason)
+    return res.status(problem.status).json(problem.body)
+  }
 
   try {
-    const { token, redirect_uri, return_to } = req.query
+    const { token, redirect } = req.body ?? {}
+    const link = await consumeMagicToken(token)
+    if (!link.ok) return refuse(link.error)
+    if (!mayUse(link.payload.email)) return refuse('not_allowed')
+    const found = await findUserByEmail(link.payload.email)
+    if (!found) return refuse('user_not_found')
+    const user = await ensureUserUuid(found)
 
-    if (!token) {
-      return res.status(400).json({ error: 'Token is required' })
-    }
+    const session = await createSession(user.id, user.email, user.role, SESSION_SECONDS)
+    const envelope = { token: session.token, expiresAt: session.expiresAt, userId: user.id, role: user.role }
+    setAdminSessionCookie(res, Buffer.from(JSON.stringify(envelope)).toString('base64'), SESSION_SECONDS)
 
-    // Consume the magic token (validates and marks as used)
-    const result = await consumeMagicToken(token)
-    
-    if (!result.ok) {
-      throw new Error(result.error || 'Invalid or expired magic link')
-    }
-    
-    const { email, redirectUri: tokenRedirectUri } = result.payload
-
-    // Find admin user
-    const user = await findUserByEmail(email)
-
-    if (!user) {
-      logger.error('Magic token valid but admin not found', {
-        event: 'magic_login_user_not_found',
-        email,
-      })
-      return res.status(401).json({ error: 'Invalid or expired magic link' })
-    }
-
-    // Create admin session
-    const { token: sessionToken, expiresAt } = await createSession(user.id, user.email, user.role)
-
-    // WHAT: Set the session cookie via the shared helper, using the base64-JSON envelope
-    //       format decodeSessionToken()/getAdminUser() expect.
-    // WHY: This previously set the raw session token via cookie.serialize() — decodeSessionToken
-    //      base64-decodes the cookie and JSON.parses it, which fails on a raw hex token, so
-    //      sessions created via this magic-link flow silently never authenticated afterward.
-    const tokenData = {
-      token: sessionToken,
-      expiresAt,
-      userId: user.id,
-      role: user.role,
-    }
-    const signedToken = Buffer.from(JSON.stringify(tokenData)).toString('base64')
-    setAdminSessionCookie(res, signedToken, 7 * 24 * 60 * 60)
-
-    // WHAT: Determine final redirect destination
-    // WHY: User should return to where they originally requested authentication
-    // Priority: return_to query param → redirect_uri from query → redirectUri from token → fallback
-    const finalRedirect = await resolveSafeRedirect(
-      [return_to, redirect_uri, tokenRedirectUri],
-      '/admin', { surface: 'admin_magic_login' })
-
-    logger.info('Admin magic login successful', {
-      event: 'magic_login_success',
-      userId: user.id,
-      email: user.email,
-      redirect: finalRedirect,
-    })
-
-    // Redirect to original destination
-    return res.redirect(302, finalRedirect)
-
+    const target = await resolveSafeRedirect([redirect, link.payload.redirectUri], '/admin', { surface: 'admin_magic_login' })
+    logger.info('Admin signed in with an e-mailed link', { event: 'magic_login_success', userId: user.id })
+    return res.status(200).json({ ok: true, redirect: target })
   } catch (error) {
-    logger.error('Magic login error', {
-      event: 'magic_login_error',
-      error: error.message,
-      stack: error.stack,
-    })
-
-    return res.redirect(302, magicLinkInvalidAdminPath())
+    logger.error('Magic login error', { event: 'magic_login_error', error: error.message })
+    return res.status(500).json({ error: 'server_error', message: 'Something went wrong. Please ask for a new link.' })
   }
+}
+
+export default function handler(req, res) {
+  return openAdminLink(req, res, { kind: 'admin' })
 }

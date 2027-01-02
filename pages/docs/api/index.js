@@ -56,10 +56,11 @@ export default function ApiDocs() {
 
             <h3>Public Authentication</h3>
             <ul>
-              <li><code>POST /api/public/register</code> - create account or add password to a social-only account</li>
+              <li><code>POST /api/public/register</code> - start a new account; the e-mailed link finishes it</li>
               <li><code>POST /api/public/login</code> - password login, sets <code>public-session</code></li>
               <li><code>POST /api/public/request-magic-link</code> - request email magic link</li>
-              <li><code>GET /api/public/magic-login</code> - consume magic-link token</li>
+              <li><code>POST /api/public/resend-verification</code> - send the link that confirms an address again</li>
+              <li><code>POST /api/public/magic-login</code> - use an e-mailed link; called by the page <code>/magic-link</code></li>
               <li><code>POST /api/public/verify-pin</code> - complete a PIN-gated login</li>
               <li><code>GET /api/public/session</code> - session check of the SSO pages themselves</li>
             </ul>

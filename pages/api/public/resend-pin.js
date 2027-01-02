@@ -4,8 +4,8 @@
  * WHY: Asking for a new code is not a new sign-in. The password is checked again, so nobody else
  *      can have codes sent or replace the user's code.
  */
-import bcrypt from 'bcryptjs'
 import { getDb } from '../../../lib/db.mjs'
+import { INVALID_CREDENTIALS, passwordMatches } from '../../../lib/publicUsers.mjs'
 import logger from '../../../lib/logger.mjs'
 import { findPendingPin, sendLoginPin } from '../../../lib/loginPin.mjs'
 import { loginRateLimiter, loginAddressRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
@@ -32,8 +32,8 @@ export default async function handler(req, res) {
 
     const db = await getDb()
     const user = await db.collection('publicUsers').findOne({ email: email.trim().toLowerCase() })
-    if (!user?.id || !user.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
-      return res.status(401).json({ error: 'Invalid email or password' })
+    if (!(await passwordMatches(user, password)) || !user.id) {
+      return res.status(401).json(INVALID_CREDENTIALS)
     }
     if (isUserDisabled(user)) return res.status(403).json(accountDisabledBody())
 

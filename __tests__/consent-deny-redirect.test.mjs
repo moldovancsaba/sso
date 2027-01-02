@@ -27,7 +27,7 @@ async function call(handler, req) {
   return res
 }
 
-const deny = (id) => call(decide, { method: 'POST', headers: {}, query: { id }, body: { decision: 'deny' } })
+const deny = (id) => call(decide, { method: 'POST', headers: { origin: 'http://localhost:5500' }, query: { id }, body: { decision: 'deny' } })
 
 function forge(overrides) {
   const id = generateRequestId()
@@ -85,7 +85,7 @@ describe('deny returns only the registered redirect_uri', () => {
 
   test('approve on a forged javascript: record is refused before anything is written', async () => {
     const id = forge({ redirect_uri: 'javascript:alert(1)' })
-    const res = await call(decide, { method: 'POST', headers: {}, query: { id }, body: { decision: 'approve' } })
+    const res = await call(decide, { method: 'POST', headers: { origin: 'http://localhost:5500' }, query: { id }, body: { decision: 'approve' } })
     expect(res.statusCode).toBe(400)
     expect(JSON.stringify(res.body)).not.toMatch(/javascript/i)
     expect(fakeDb.collection('authorizationCodes').docs).toHaveLength(0)

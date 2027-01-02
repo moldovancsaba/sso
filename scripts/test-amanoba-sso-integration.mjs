@@ -17,7 +17,7 @@ async function main() {
   
   if (!SSO_TOKEN) {
     console.error('❌ QUIZ_ITEM_ADMIN_TOKEN environment variable not set')
-    console.log('Run: node scripts/create-amanoba-admin-token.mjs')
+    console.log('Set it to an access token of an Amanoba admin; an access token is valid for one hour.')
     process.exit(1)
   }
   

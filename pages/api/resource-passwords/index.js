@@ -20,7 +20,7 @@ export default async function handler(req, res) {
       //      password back. PUT (below) is intentionally left open to any caller who knows
       //      the password — that's the whole point of a shareable resource password — so it
       //      isn't driven by ambient cookie authority and doesn't need this check.
-      const originCheck = validateRequestOrigin(req)
+      const originCheck = validateRequestOrigin(req, { acceptCorsOrigins: true })
       if (!originCheck.valid) {
         return res.status(403).json({ success: false, error: 'Request origin not allowed' })
       }

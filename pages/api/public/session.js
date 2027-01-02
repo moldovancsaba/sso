@@ -44,7 +44,7 @@ export default async function handler(req, res) {
         name: user.name,
         role: user.role || 'user',
         status: user.status,
-        emailVerified: user.emailVerified !== false, // Treat undefined as verified
+        emailVerified: user.emailVerified === true,
         loginMethods, // ['password', 'facebook', 'google']
       }
     })

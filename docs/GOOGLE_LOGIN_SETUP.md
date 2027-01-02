@@ -139,7 +139,7 @@ GOOGLE_REDIRECT_URI=http://localhost:5500/api/auth/google/callback
 5. SSO exchanges code for access token
 6. SSO fetches user profile from Google API
 7. SSO checks if user exists by email:
-   - **Existing user**: Links Google account to existing user
+   - **Existing user**: Connects Google by the rule in `docs/ACCOUNT_LINKING.md`
    - **New user**: Creates new user with Google profile data
 8. SSO creates session and redirects to home page or OAuth flow
 
@@ -174,7 +174,7 @@ User document with Google social provider data:
 - **CSRF Protection**: State parameter with random token
 - **OAuth Flow Context**: Preserves OAuth authorization flow when user logs in via Google during client app authorization
 - **Email Verification**: Google-verified emails are marked as verified
-- **Account Linking**: Automatically links Google account to existing user with same email
+- **Account Linking**: See `docs/ACCOUNT_LINKING.md` for when Google is connected to an account with the same email
 - **Session Security**: HttpOnly cookies with Domain attribute for subdomain SSO
 
 ## Troubleshooting

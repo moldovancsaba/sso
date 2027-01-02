@@ -631,7 +631,7 @@ export default function AdminUsersPage() {
                 <BodyText><strong>Email:</strong> {selectedUser.email}</BodyText>
                 <BodyText><strong>Name:</strong> {selectedUser.name || 'Not set'}</BodyText>
                 <BodyText><strong>Status:</strong> {selectedUser.status || 'active'}</BodyText>
-                <BodyText><strong>Email Verified:</strong> {selectedUser.emailVerified !== false ? 'Yes' : 'No'}</BodyText>
+                <BodyText><strong>Email Verified:</strong> {selectedUser.emailVerified ? 'Yes' : 'No'}</BodyText>
                 <BodyText><strong>Created:</strong> {formatDate(selectedUser.createdAt)}</BodyText>
                 <BodyText><strong>Last Login:</strong> {formatDate(selectedUser.lastLoginAt)}</BodyText>
                 <BodyText><strong>Login Count:</strong> {selectedUser.loginCount || 0}</BodyText>

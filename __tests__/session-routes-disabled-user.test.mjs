@@ -1,5 +1,4 @@
 import { jest } from '@jest/globals'
-import crypto from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { FakeDb, createResponse } from './helpers/fakeDb.mjs'
 
@@ -9,11 +8,12 @@ const fakeDb = new FakeDb()
 jest.unstable_mockModule('../lib/db.mjs', () => ({ getDb: async () => fakeDb }))
 jest.unstable_mockModule('../lib/apiHelpers.mjs', () => ({ applyRateLimiter: jest.fn(async () => {}) }))
 jest.unstable_mockModule('../lib/middleware/rateLimit.mjs', () => ({ loginRateLimiter: jest.fn(), loginAddressRateLimiter: jest.fn(), linkRateLimiter: jest.fn() }))
-jest.unstable_mockModule('../lib/logger.mjs', () => ({ default: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() } }))
+jest.unstable_mockModule('../lib/logger.mjs', () => ({ default: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }, logSecurityEvent: jest.fn(), logRateLimitExceeded: jest.fn() }))
 jest.unstable_mockModule('../lib/email.mjs', () => ({ sendEmail: jest.fn(async () => ({ success: true })) }))
 
 const { default: login } = await import('../pages/api/public/login.js')
 const { default: magicLogin } = await import('../pages/api/public/magic-login.js')
+const { createPublicMagicToken } = await import('../lib/magic.mjs')
 
 const PASSWORD = ['correct', 'horse', 'battery'].join('-')
 const MAGIC = 'unit-test-magic-secret'
@@ -48,15 +48,11 @@ describe('session-creating routes refuse a disabled user', () => {
     expect(JSON.stringify(res.body)).not.toContain('disabled')
   })
 
-  test('magic link: redirect to /login?error=account_disabled, no cookie', async () => {
-    const payload = Buffer.from(JSON.stringify({ typ: 'public-magic', email: 'off@example.com', jti: 'j1', exp: Math.floor(Date.now() / 1000) + 600 }))
-      .toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
-    const sig = crypto.createHmac('sha256', MAGIC).update(payload).digest('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
-    await fakeDb.collection('publicMagicTokens').insertOne({ jti: 'j1', email: 'off@example.com' })
+  test('e-mailed link: 403 account_disabled, no cookie', async () => {
+    const { token } = await createPublicMagicToken({ email: 'off@example.com' })
     const res = createResponse()
-    await magicLogin({ method: 'GET', headers: {}, query: { token: `${payload}.${sig}` } }, res)
-    expect(res.statusCode).toBe(302)
-    expect(res.redirectUrl).toBe('/login?error=account_disabled')
+    await magicLogin(post({ token }), res)
+    expect([res.statusCode, res.body.error]).toEqual([403, 'account_disabled'])
     expect(res.headers['Set-Cookie']).toBeUndefined()
   })
 })

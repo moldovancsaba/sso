@@ -11,18 +11,11 @@ import { sendEmail } from '../../../lib/email.mjs'
 import { sendAccountMail, MAIL_FAILED } from '../../../lib/accountMail.mjs'
 import { buildPasswordResetEmail } from '../../../lib/emailTemplates.mjs'
 import { getBaseUrl } from '../../../lib/baseUrl.mjs'
-import { withContinuation } from '../../../lib/oauthContinuation.mjs'
+import { continuationFromBody, withContinuation } from '../../../lib/oauthContinuation.mjs'
 import logger from '../../../lib/logger.mjs'
 import { linkRateLimiter, mailRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
 import { isUserDisabled } from '../../../lib/userStatus.mjs'
-
-// Values that only travel with the link, so the person can go on to the app they came from.
-// Both are checked again where they are used (/login, /api/oauth/authorize).
-const continuationOf = (body) => {
-  const text = (value) => (typeof value === 'string' && value.length <= 4000 ? value : undefined)
-  return { oauthRequest: text(body.oauth_request), redirect: text(body.redirect) }
-}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -50,7 +43,7 @@ export default async function handler(req, res) {
     if (!found || isUserDisabled(found)) return false
     const user = await ensurePublicUserId(found)
     const { token } = await issue({ userType: 'public', userId: user.id, email: user.email })
-    const link = withContinuation(`${getBaseUrl()}/reset-password?token=${encodeURIComponent(token)}`, continuationOf(req.body))
+    const link = withContinuation(`${getBaseUrl()}/reset-password?token=${encodeURIComponent(token)}`, continuationFromBody(req.body))
     await sendEmail({ to: user.email, ...buildPasswordResetEmail({ email: user.email, link }), category: 'password_reset' })
     return true
   })

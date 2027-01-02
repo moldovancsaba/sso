@@ -79,11 +79,13 @@ test('admin access ends 12 hours after the sign-in, ordinary use goes on', async
 })
 
 test('the admin sign-in asks again after 12 hours, and only then', async () => {
-  const query = { response_type: 'code', client_id: 'sso-admin-dashboard', redirect_uri: 'https://sso.example.test/admin/callback', scope: 'openid', state: 's' }
+  const query = { response_type: 'code', client_id: 'sso-admin-dashboard', redirect_uri: 'https://sso.example.test/admin/callback', scope: 'openid', state: 's', code_challenge: 'c'.repeat(43) }
   signedIn(13 * HOUR)
   expect((await call(authorize, current(), query)).redirectUrl).toMatch(/^\/login\?oauth_request=.*&error=admin_sign_in_again$/)
   signedIn(HOUR)
   expect((await call(authorize, current(), query)).redirectUrl).toMatch(/^https:\/\/sso\.example\.test\/admin\/callback\?code=/)
+  // A request without a challenge starts again on /admin, which adds one.
+  expect((await call(authorize, current(), { ...query, code_challenge: undefined })).redirectUrl).toBe('/admin?redirect=%2Fadmin%2Fdashboard')
 })
 
 test('the older admin session also ends after 12 hours', async () => {

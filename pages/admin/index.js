@@ -1,9 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { AuthShell, Button, GdsIcon, InlineAlert, Stack, StateBlock, ThemeIcon } from '@sovereignsquad/gds-core/server'
 import { loginErrorMessage } from '../../lib/loginErrors.mjs'
-import { ADMIN_CLIENT_ID, encodeAdminLoginState, sanitizeAdminRedirectPath } from '../../lib/adminAuthFlow.js'
+import { ADMIN_CLIENT_ID, encodeAdminLoginState, sanitizeAdminRedirectPath, startAdminPkce } from '../../lib/adminAuthFlow.js'
 
 /**
  * Admin Login Page - OAuth Flow
@@ -18,6 +18,10 @@ export default function AdminLoginPage() {
   const reauthRequired = router.query.reauth === '1'
   // WHAT: A failed admin magic link stops here with its message; the button starts the sign-in.
   const linkError = loginErrorMessage(router.query.error)
+  const [startFailed, setStartFailed] = useState(false)
+  const problem = linkError || (startFailed
+    ? 'This browser does not let us keep the sign-in. Allow site data for this page, or use another browser, then try again.'
+    : null)
 
   useEffect(() => {
     if (!router.isReady || linkError) {
@@ -43,7 +47,16 @@ export default function AdminLoginPage() {
     
     // WHAT: Redirect to OAuth authorize endpoint
     // WHY: This will check if user is logged in, has permission, and redirect back
-    window.location.href = `/api/oauth/authorize?${params.toString()}`
+    let cancelled = false
+    startAdminPkce().then((challenge) => {
+      if (cancelled) return
+      params.set('code_challenge', challenge)
+      params.set('code_challenge_method', 'S256')
+      window.location.href = `/api/oauth/authorize?${params.toString()}`
+    }).catch(() => {
+      if (!cancelled) setStartFailed(true)
+    })
+    return () => { cancelled = true }
   }, [router.isReady, router.query.redirect, linkError, reauthRequired])
 
   // WHAT: Show loading while redirecting to OAuth
@@ -59,7 +72,7 @@ export default function AdminLoginPage() {
         </ThemeIcon>
       }
       description={
-        linkError
+        problem
           ? 'Sign in to continue to the admin dashboard.'
           : reauthRequired
           ? 'Please sign in again. You will then come back to the same page.'
@@ -67,11 +80,11 @@ export default function AdminLoginPage() {
       }
       title="SSO Admin"
     >
-    {linkError ? (
+    {problem ? (
       <Stack gap="md">
-        <InlineAlert severity="error" title={linkError} />
+        <InlineAlert severity="error" title={problem} />
         <Button component="a" fullWidth href="/admin" size="md">
-          Continue to admin sign-in
+          {linkError ? 'Continue to admin sign-in' : 'Try again'}
         </Button>
       </Stack>
     ) : (

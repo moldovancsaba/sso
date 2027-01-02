@@ -16,7 +16,7 @@
  * - redirect_uri: Must match the one used in /authorize
  * - client_id: OAuth client ID
  * - client_secret: OAuth client secret
- * - code_verifier: PKCE code verifier (required only if PKCE was used during authorization)
+ * - code_verifier: PKCE code verifier (required for public clients and whenever PKCE was used during authorization)
  * 
  * Request Body (refresh_token):
  * - grant_type: "refresh_token"
@@ -34,6 +34,7 @@
  * - scope: Granted scopes
  */
 
+import { randomBytes } from 'node:crypto'
 import { verifyClient } from '../../../lib/oauth/clients.mjs'
 import { readClientCredentials } from '../../../lib/oauth/clientCredentials.mjs'
 import { resolveMachineAudience } from '../../../lib/oauth/scopes.mjs'
@@ -44,7 +45,9 @@ import {
   generateRefreshToken,
   verifyRefreshToken,
   rotateRefreshToken,
+  revokeRefreshToken,
 } from '../../../lib/oauth/tokens.mjs'
+import { isPkceRequired } from '../../../lib/oauth/pkce.mjs'
 import { requiresRefreshToken, hasScope, filterScopes } from '../../../lib/oauth/scopes.mjs'
 import logger from '../../../lib/logger.mjs'
 import { findUserByUUID } from '../../../lib/oauth/userLookup.mjs'
@@ -103,7 +106,7 @@ export default async function handler(req, res) {
 
     return res.status(500).json({
       error: 'server_error',
-      error_description: error.message || 'An internal error occurred',
+      error_description: 'The request could not be completed. Try again.',
     })
   }
 }
@@ -207,12 +210,13 @@ async function handleAuthorizationCodeGrant(req, res) {
     client_id,
     redirect_uri,
     code_verifier,
+    requirePkce: isPkceRequired(client),
   })
 
   if (!codeData) {
     logger.warn('Token request: invalid or expired authorization code', {
       client_id,
-      code_prefix: code.substring(0, 8) + '...',
+      code_prefix: String(code).substring(0, 8) + '...',
     })
     return res.status(400).json({
       error: 'invalid_grant',
@@ -362,7 +366,7 @@ async function handleRefreshTokenGrant(req, res) {
   }
 
   // Verify refresh token
-  const tokenData = await verifyRefreshToken(refresh_token)
+  const tokenData = await verifyRefreshToken(refresh_token, { clientId: client_id, forRotation: true })
   if (!tokenData) {
     logger.warn('Refresh token request: invalid or expired refresh token', {
       client_id,
@@ -373,19 +377,10 @@ async function handleRefreshTokenGrant(req, res) {
     })
   }
 
-  // Verify client_id matches
-  if (tokenData.client_id !== client_id) {
-    logger.warn('Refresh token request: client_id mismatch', {
-      expected: tokenData.client_id,
-      received: client_id,
-    })
-    return res.status(400).json({
-      error: 'invalid_grant',
-      error_description: 'Refresh token does not belong to this client',
-    })
+  if (await refuseUnusableSubject(res, { userId: tokenData.user_id, clientId: client_id, grantType: 'refresh_token' })) {
+    await revokeRefreshToken(refresh_token, { clientId: client_id, reason: 'account_unavailable' })
+    return
   }
-
-  if (await refuseUnusableSubject(res, { userId: tokenData.user_id, clientId: client_id, grantType: 'refresh_token' })) return
 
   // Determine final scope
   // If client requests specific scopes, they must be a subset of original scopes
@@ -400,17 +395,31 @@ async function handleRefreshTokenGrant(req, res) {
     }
   }
 
+  // WHAT: Exchange the refresh token first; access and ID tokens are made only after that.
+  // WHY: A request that cannot exchange its token gets no tokens at all. The answer always
+  //      carries the new refresh token, with the scope of the original grant.
+  const accessTokenJti = randomBytes(16).toString('hex')
+  const newRefreshToken = await rotateRefreshToken(refresh_token, { clientId: client_id, accessTokenJti })
+  if (!newRefreshToken) {
+    return res.status(400).json({
+      error: 'invalid_grant',
+      error_description: 'Invalid or expired refresh token',
+    })
+  }
+
   // Generate new access token
   const accessToken = await generateAccessToken({
     userId: tokenData.user_id,
     clientId: client_id,
     scope: finalScope,
+    jti: accessTokenJti,
   })
 
   const response = {
     access_token: accessToken.token,
     token_type: 'Bearer',
     expires_in: 3600,
+    refresh_token: newRefreshToken.token,
     scope: finalScope,
   }
 
@@ -425,20 +434,10 @@ async function handleRefreshTokenGrant(req, res) {
     response.id_token = idToken.token
   }
 
-  // Rotate refresh token (best practice for security)
-  if (requiresRefreshToken(finalScope)) {
-    const newRefreshToken = await rotateRefreshToken(refresh_token, accessToken.jti)
-
-    if (newRefreshToken) {
-      response.refresh_token = newRefreshToken.token
-    }
-  }
-
   logger.info('Tokens refreshed', {
     client_id,
     user_id: tokenData.user_id,
     scope: finalScope,
-    rotated_refresh_token: !!response.refresh_token,
   })
 
   return res.status(200).json(response)

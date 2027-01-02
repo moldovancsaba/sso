@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals'
 import {
   buildAdminLoginUrl,
+  codeChallengeOf,
   decodeAdminLoginState,
   encodeAdminLoginState,
   fetchAdminJson,
@@ -40,6 +41,10 @@ describe('admin auth flow helpers', () => {
       nonce: 'nonce-123',
       redirectPath: '/admin/oauth-clients?create=true',
     })
+  })
+
+  test('makes the S256 challenge of RFC 7636 appendix B', async () => {
+    expect(await codeChallengeOf('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk')).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM')
   })
 
   test('builds reauth login url with redirect target', () => {

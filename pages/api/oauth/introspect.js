@@ -5,6 +5,7 @@
  * 
  * This endpoint allows resource servers to validate access tokens
  * and get information about them (user, scopes, expiration, etc.).
+ * A client learns only about tokens issued to it or meant for it; any other token is inactive.
  * 
  * Request Body:
  * - token: The token to introspect (access_token or refresh_token)
@@ -80,7 +81,7 @@ export default async function handler(req, res) {
     if (token_type_hint === 'access_token' || !token_type_hint) {
       const accessTokenData = await verifyAccessToken(token)
       
-      if (accessTokenData) {
+      if (accessTokenData && [accessTokenData.client_id, accessTokenData.aud].includes(client_id)) {
         // Token is valid
         logger.info('Token introspection: valid access token', {
           client_id,
@@ -105,7 +106,7 @@ export default async function handler(req, res) {
 
     // Try as refresh token
     if (token_type_hint === 'refresh_token' || !token_type_hint) {
-      const refreshTokenData = await verifyRefreshToken(token)
+      const refreshTokenData = await verifyRefreshToken(token, { clientId: client_id })
       
       if (refreshTokenData) {
         // Token is valid

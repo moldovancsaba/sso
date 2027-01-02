@@ -4,10 +4,10 @@
  * WHY: Confirms user identity and email ownership
  */
 
-import { verifyPin } from '../../../lib/loginPin.mjs'
+import { PIN_EXPIRED, verifyPin } from '../../../lib/loginPin.mjs'
 import { createPublicSession, setPublicSessionCookie } from '../../../lib/publicSessions.mjs'
 import { isAccountDisabledError, accountDisabledBody } from '../../../lib/userStatus.mjs'
-import { ensurePublicUserId, findPublicUserByEmail, recordFinishedSignIn } from '../../../lib/publicUsers.mjs'
+import { ensurePublicUserId, findPublicUserByEmail, recordFinishedSignIn, setEmailVerified } from '../../../lib/publicUsers.mjs'
 import logger from '../../../lib/logger.mjs'
 import { pinRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
@@ -37,7 +37,7 @@ export default async function handler(req, res) {
 
     if (!found) {
       logger.warn('PIN verification: public user not found', { event: 'pin_verify_user_not_found' })
-      return res.status(401).json({ error: 'Invalid credentials', message: 'The code has expired. Send a new code.' })
+      return res.status(401).json(PIN_EXPIRED)
     }
 
     // The PIN is stored under the UUID (see pages/api/public/login.js), so make sure there is one.
@@ -69,6 +69,8 @@ export default async function handler(req, res) {
     })
     setPublicSessionCookie(res, sessionToken)
     await recordFinishedSignIn(user.id)
+    // The code was e-mailed, so the address is the person's own.
+    if (user.emailVerified !== true) await setEmailVerified({ userId: user.id })
 
     logger.info('Public user PIN login successful', {
       event: 'public_pin_login_success',

@@ -12,7 +12,7 @@ jest.unstable_mockModule('../lib/unifiedAuth.mjs', () => ({ getAuthenticatedUser
 const { default: handler } = await import('../pages/api/oauth/consent.js')
 
 function post(body) {
-  return { method: 'POST', headers: {}, body }
+  return { method: 'POST', headers: { origin: 'http://localhost:5500' }, body }
 }
 
 beforeEach(() => {

@@ -21,6 +21,7 @@ jest.unstable_mockModule('../lib/oauth/tokens.mjs', () => ({
   generateRefreshToken: jest.fn(async () => ({ token: 'refresh' })),
   verifyRefreshToken: jest.fn(),
   rotateRefreshToken: jest.fn(),
+  revokeRefreshToken: jest.fn(),
 }))
 
 const { default: authorize } = await import('../pages/api/oauth/authorize.js')
@@ -59,7 +60,7 @@ async function call(handler, req) {
 }
 
 const view = (id) => call(getRequest, { method: 'GET', headers: {}, query: { id } })
-const decision = (id, d) => call(decide, { method: 'POST', headers: {}, query: { id }, body: { decision: d } })
+const decision = (id, d) => call(decide, { method: 'POST', headers: { origin: 'http://localhost:5500' }, query: { id }, body: { decision: d } })
 
 beforeEach(() => {
   jest.clearAllMocks()

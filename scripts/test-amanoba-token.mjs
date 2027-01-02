@@ -16,7 +16,7 @@ async function main() {
   
   if (!ADMIN_TOKEN) {
     console.error('❌ QUIZ_ITEM_ADMIN_TOKEN environment variable not set')
-    console.log('Run: node scripts/create-amanoba-admin-token.mjs')
+    console.log('Set it to an access token of an Amanoba admin; an access token is valid for one hour.')
     process.exit(1)
   }
   
@@ -86,7 +86,7 @@ async function main() {
   console.log()
   console.log('Next Steps:')
   console.log('1. If token works: Run your quiz automation')
-  console.log('2. If token fails: Regenerate with create-amanoba-admin-token.mjs')
+  console.log('2. If token fails: use a new access token (valid for one hour)')
   console.log('3. Add token to Vercel environment variables')
   console.log()
   

@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { AuthShell, Button, GdsIcon, InlineAlert, Stack, StateBlock, ThemeIcon } from '@sovereignsquad/gds-core/server'
-import { decodeAdminLoginState, logoutAdmin, sanitizeAdminRedirectPath } from '../../lib/adminAuthFlow.js'
+import {
+  buildAdminLoginUrl, decodeAdminLoginState, logoutAdmin, sanitizeAdminRedirectPath, takeAdminCodeVerifier,
+} from '../../lib/adminAuthFlow.js'
 import { adminSignInProblem } from '../../lib/adminSignInErrors.mjs'
 
 /**
@@ -21,6 +23,7 @@ export default function AdminCallbackPage() {
   const router = useRouter()
   const [problem, setProblem] = useState(null)
   const [signingOut, setSigningOut] = useState(false)
+  const started = useRef(false)
 
   useEffect(() => {
     const { code, error: oauthError, error_description, state } = router.query
@@ -36,13 +39,25 @@ export default function AdminCallbackPage() {
       return
     }
 
+    // WHAT: A code and its verifier work once, and this effect can run again.
+    if (started.current) return
+    started.current = true
+
+    const decodedState = decodeAdminLoginState(Array.isArray(state) ? state[0] : state)
+    const redirectPath = sanitizeAdminRedirectPath(decodedState?.redirectPath)
+    const codeVerifier = takeAdminCodeVerifier()
+    if (!codeVerifier) {
+      // WHAT: The sign-in began in another tab (an e-mailed link), or this page was reloaded.
+      // WHY: Beginning again here finishes by itself, because the person is signed in by now.
+      window.location.replace(buildAdminLoginUrl(redirectPath))
+      return
+    }
+
     // WHAT: Exchange authorization code for session
     // WHY: Need to create public session cookie for homepage integration
     // HOW: Call our backend endpoint that handles token exchange + session creation
     async function completeLogin() {
       try {
-        console.log('[Admin Callback] Starting login completion with code:', code.substring(0, 8) + '...')
-        
         const response = await fetch('/api/admin/complete-oauth-login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -52,11 +67,10 @@ export default function AdminCallbackPage() {
             // WHY: The server validates it against the value bound to the code instead of
             //      guessing the deployment's own origin.
             redirect_uri: `${window.location.origin}/admin/callback`,
+            code_verifier: codeVerifier,
           }),
           credentials: 'include', // Important: include cookies
         })
-
-        console.log('[Admin Callback] Response status:', response.status)
 
         if (!response.ok) {
           const data = await response.json().catch(() => ({ error: 'Unknown error' }))
@@ -65,13 +79,6 @@ export default function AdminCallbackPage() {
           return
         }
 
-        const data = await response.json()
-        console.log('[Admin Callback] Success:', data)
-
-        const decodedState = decodeAdminLoginState(Array.isArray(state) ? state[0] : state)
-        const redirectPath = sanitizeAdminRedirectPath(decodedState?.redirectPath)
-
-        console.log('[Admin Callback] Redirecting to:', redirectPath)
         router.push(redirectPath)
       } catch (err) {
         console.error('[Admin Callback] Exception:', err)

@@ -1,6 +1,6 @@
 # Tasklist
 
-Version: 5.55.0
+Version: 5.56.0
 
 Last updated: 2026-10-23T15:36:00.000Z
 

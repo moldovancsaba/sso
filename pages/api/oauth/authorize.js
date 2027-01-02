@@ -23,7 +23,7 @@ import { validateAuthorizationRequest, checkInternalClientAccess } from '../../.
 import { getInitiatingOrigin, resolveRedirectUriForOrigin } from '../../../lib/oauth/redirectOrigin.mjs'
 import { createAuthorizationCode } from '../../../lib/oauth/codes.mjs'
 import { getAuthTime, isWithinAdminSession } from '../../../lib/publicSessions.mjs'
-import { ADMIN_CLIENT_ID } from '../../../lib/adminAuthFlow.js'
+import { ADMIN_CLIENT_ID, buildAdminLoginUrl, decodeAdminLoginState } from '../../../lib/adminAuthFlow.js'
 import { createAuthorizationRequest } from '../../../lib/oauth/authorizationRequests.mjs'
 import { getDb } from '../../../lib/db.mjs'
 import logger from '../../../lib/logger.mjs'
@@ -95,6 +95,12 @@ export default async function handler(req, res) {
 
     if (!state) {
       return respondWithError(res, redirect_uri, state, 'invalid_request', 'state is required for CSRF protection')
+    }
+
+    // WHAT: The admin pages start their sign-in on /admin, which adds the PKCE challenge.
+    // WHY: A request without one (an old tab or link) begins again there instead of ending in an error.
+    if (client_id === ADMIN_CLIENT_ID && !code_challenge) {
+      return res.redirect(buildAdminLoginUrl(decodeAdminLoginState(state)?.redirectPath))
     }
 
     // WHAT: Validate client exists/active, PKCE requirement, redirect_uri registration, and scopes

@@ -12,6 +12,7 @@ function run() {
 describe('nonce CSP', () => {
   test('log mode: nonce policy is Report-Only, the existing policy stays enforced', () => {
     delete process.env.SSO_REDIRECT_POLICY
+    delete process.env.SSO_CSP_POLICY
     const res = run()
     const ro = res.headers.get('content-security-policy-report-only')
     expect(ro).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]{24}' 'strict-dynamic'/)
@@ -24,6 +25,15 @@ describe('nonce CSP', () => {
     const res = run()
     expect(res.headers.get('content-security-policy')).toMatch(/'nonce-/)
     expect(res.headers.get('content-security-policy-report-only')).toBeNull()
+  })
+
+  test('the CSP has its own switch, which wins over the redirect policy', () => {
+    process.env.SSO_REDIRECT_POLICY = 'enforce'
+    process.env.SSO_CSP_POLICY = 'log'
+    expect(run().headers.get('content-security-policy-report-only')).toMatch(/'nonce-/)
+    process.env.SSO_REDIRECT_POLICY = 'log'
+    process.env.SSO_CSP_POLICY = 'enforce'
+    expect(run().headers.get('content-security-policy')).toMatch(/'nonce-/)
   })
 
   test('nonce differs per request', () => {

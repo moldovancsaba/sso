@@ -1,26 +1,23 @@
-// WHAT: Public user registration API endpoint
-// WHY: Enable users to create accounts on the SSO service
-// Strategic: This is the entry point for new users to join the SSO system
-//
-// Security (security-embargo issue 1): registration creates NEW accounts only. It used to
-// attach a password to any existing account that had none (Google, Facebook or magic-link
-// accounts) and then sign the caller in, which let anyone who knew such a user's e-mail
-// become that user in every client app. An existing e-mail now gets one generic 409,
-// whatever login methods the account has, with no write and no session.
-
-import { createPublicUser } from '../../../lib/publicUsers.mjs'
-import { createPublicSession, setPublicSessionCookie, getSessionRequestMetadata } from '../../../lib/publicSessions.mjs'
-import { runCors } from '../../../lib/cors.mjs'
-import logger from '../../../lib/logger.mjs'
+/**
+ * pages/api/public/register.js - Create an account
+ * WHAT: Creates the account and e-mails the link that confirms the address. An address that has an
+ *       account already gets an e-mail that says so, and the account does not change.
+ * WHY: Only the owner of the inbox learns whether there is an account, so the answer is the same.
+ *      The person is signed in by the link.
+ */
+import { createPublicUser, passwordMatches } from '../../../lib/publicUsers.mjs'
 import { findUserByEmail } from '../../../lib/accountLinking.mjs'
-import { registerRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
+import { sendConfirmationLink } from '../../../lib/emailOwnership.mjs'
+import { sendEmail } from '../../../lib/email.mjs'
+import { sendAccountMail, MAIL_FAILED } from '../../../lib/accountMail.mjs'
+import { buildAccountExistsEmail } from '../../../lib/emailTemplates.mjs'
+import { getBaseUrl } from '../../../lib/baseUrl.mjs'
+import { afterSignIn, continuationFromBody, withContinuation } from '../../../lib/oauthContinuation.mjs'
+import { isUserDisabled } from '../../../lib/userStatus.mjs'
+import { runCors } from '../../../lib/cors.mjs'
+import { registerRateLimiter, mailRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
 import { applyRateLimiter } from '../../../lib/apiHelpers.mjs'
-import { isAccountDisabledError, accountDisabledBody } from '../../../lib/userStatus.mjs'
-
-export const ACCOUNT_EXISTS = Object.freeze({
-  error: 'account_exists',
-  message: 'An account with this e-mail already exists. Sign in, or use Forgot password to set a password.',
-})
+import logger from '../../../lib/logger.mjs'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -49,6 +46,32 @@ function validateRegistration({ email, password, name }) {
   return null
 }
 
+/** @returns {Promise<boolean>} false when there is no one to write to */
+async function registerOrExplain(existing, { email, password, name }, continuation) {
+  if (!existing) {
+    const user = await createPublicUser({ email, password, name })
+    logger.info('register created', { event: 'sso_register_created', userId: user.id })
+    await sendConfirmationLink(user, afterSignIn(continuation))
+    return true
+  }
+
+  // Creating an account hashes a password once; so does this.
+  const samePassword = await passwordMatches(existing, password)
+  logger.info('register existing email', { event: 'sso_register_existing_email', userId: existing.id || null })
+  if (isUserDisabled(existing)) return false
+  if (samePassword && existing.emailVerified === false) {
+    await sendConfirmationLink(existing, afterSignIn(continuation))
+    return true
+  }
+  const page = (path) => withContinuation(`${getBaseUrl()}${path}`, continuation)
+  await sendEmail({
+    to: existing.email,
+    ...buildAccountExistsEmail({ email: existing.email, loginLink: page('/login'), resetLink: page('/forgot-password') }),
+    category: 'account_exists',
+  })
+  return true
+}
+
 export default async function handler(req, res) {
   // WHAT: Enable CORS for cross-domain requests
   if (runCors(req, res)) return
@@ -61,58 +84,24 @@ export default async function handler(req, res) {
   await applyRateLimiter(registerRateLimiter, req, res)
   if (res.writableEnded) return
 
+  const { email, password, name } = req.body ?? {}
+  const invalid = validateRegistration({ email, password, name })
+  if (invalid) return res.status(400).json(invalid)
+
+  await applyRateLimiter(mailRateLimiter, req, res)
+  if (res.writableEnded) return
+
+  let existing
   try {
-    const { email, password, name } = req.body ?? {}
-
-    const invalid = validateRegistration({ email, password, name })
-    if (invalid) return res.status(400).json(invalid)
-
-    const normalizedEmail = email.trim().toLowerCase()
-
-    // WHAT: An existing e-mail never changes the existing account.
-    // WHY: Proof of ownership is never asked here, so this route may only create.
-    const existing = await findUserByEmail(normalizedEmail)
-    if (existing) {
-      logger.info('register existing email', { event: 'sso_register_existing_email', userId: existing.id || null })
-      return res.status(409).json(ACCOUNT_EXISTS)
-    }
-
-    let user
-    try {
-      user = await createPublicUser({ email: normalizedEmail, password, name })
-    } catch (err) {
-      // WHAT: Race: another request created the same e-mail between lookup and insert.
-      if (/already exists/i.test(err?.message || '')) {
-        logger.info('register existing email', { event: 'sso_register_existing_email', userId: null, race: true })
-        return res.status(409).json(ACCOUNT_EXISTS)
-      }
-      throw err
-    }
-
-    const token = await createPublicSession(user.id, getSessionRequestMetadata(req))
-    setPublicSessionCookie(res, token)
-
-    logger.info('register created', { event: 'sso_register_created', userId: user.id })
-
-    return res.status(201).json({
-      success: true,
-      message: 'Registration successful',
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-        createdAt: user.createdAt,
-      },
-    })
-  } catch (err) {
-    if (isAccountDisabledError(err)) {
-      return res.status(403).json(accountDisabledBody())
-    }
-    logger.error('register error', { event: 'sso_register_error', errorName: err?.name || 'Error' })
-    return res.status(500).json({
-      error: 'Registration failed',
-      message: 'An error occurred during registration. Please try again.',
-    })
+    existing = await findUserByEmail(email)
+  } catch (error) {
+    logger.error('register error', { event: 'sso_register_error', errorName: error?.name || 'Error' })
+    return res.status(500).json({ error: 'Registration failed', message: 'Something went wrong. Please try again.' })
   }
+
+  const works = await sendAccountMail(() =>
+    registerOrExplain(existing, { email: email.trim().toLowerCase(), password, name }, continuationFromBody(req.body)))
+  if (!works) return res.status(503).json(MAIL_FAILED)
+
+  return res.status(202).json({ status: 'check_email', message: 'Check your e-mail to continue.' })
 }

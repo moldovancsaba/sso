@@ -50,7 +50,7 @@ export async function getServerSideProps(context) {
           name: user.name || '',
           role: user.role || 'user',
           status: user.status,
-          emailVerified: user.emailVerified !== false,
+          emailVerified: user.emailVerified === true,
           loginMethods,
         },
       },
@@ -91,6 +91,7 @@ export default function AccountPage({ initialUser }) {
   const [unlinkingProvider, setUnlinkingProvider] = useState(null)
   const [unlinkLoading, setUnlinkLoading] = useState(false)
   const [user, setUser] = useState(initialUser)
+  const [confirmation, setConfirmation] = useState({ state: 'idle' })
 
   useEffect(() => {
     if (initialUser) {
@@ -215,6 +216,21 @@ export default function AccountPage({ initialUser }) {
     }
   }
 
+  const handleSendConfirmation = async () => {
+    setConfirmation({ state: 'sending' })
+    try {
+      const res = await fetch('/api/public/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: user.email }),
+      })
+      const data = await res.json()
+      setConfirmation(res.ok ? { state: 'sent' } : { state: 'failed', message: data.message })
+    } catch {
+      setConfirmation({ state: 'failed' })
+    }
+  }
+
   const handleRevokeService = async (clientId, clientName) => {
     const confirmed = await confirmDestructive({
       title: 'Revoke access',
@@ -323,6 +339,23 @@ export default function AccountPage({ initialUser }) {
               }
             />
           </SectionPanel>
+
+        {!user.emailVerified && (confirmation.state === 'sent' ? (
+          <InlineAlert message={`Open the link we sent to ${user.email}.`} severity="success" title="Check your e-mail" />
+        ) : (
+          <InlineAlert
+            action={
+              <Button loading={confirmation.state === 'sending'} onClick={handleSendConfirmation} size="md" variant="default">
+                Send a link
+              </Button>
+            }
+            message={confirmation.state === 'failed'
+              ? confirmation.message || 'Something went wrong. Please try again.'
+              : 'Some apps need this. We send you a link, and you open it.'}
+            severity={confirmation.state === 'failed' ? 'error' : 'info'}
+            title="Your e-mail address is not confirmed yet"
+          />
+        ))}
 
         <SectionPanel
           description="You can use any linked method to access your account."
