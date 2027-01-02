@@ -25,7 +25,7 @@ export default async function handler(req, res) {
 
   try {
     // Get logged-in user
-    const current = await getPublicSessionFromRequest(req)
+    const current = await getPublicSessionFromRequest(req, res)
     
     if (!current) {
       return res.status(401).json({ error: 'Authentication required' })

@@ -2,13 +2,13 @@ import Head from 'next/head'
 import Link from 'next/link'
 import SiteFooter from '../lib/SiteFooter.js'
 import {
-  Anchor,
   ArticleShell,
   Box,
   GdsProse,
   PublicShell,
   Stack,
 } from '@sovereignsquad/gds-core/server'
+import StandaloneLink from '../lib/StandaloneLink.js'
 
 export default function PrivacyPage() {
   return (
@@ -18,9 +18,9 @@ export default function PrivacyPage() {
     </Head>
     <PublicShell
       brand={
-        <Anchor component={Link} href="/" fw="var(--gds-weight-bold)" td="none">
+        <StandaloneLink component={Link} href="/" fw="var(--gds-weight-bold)" td="none">
           DoneIsBetter SSO
-        </Anchor>
+        </StandaloneLink>
       }
       compact
       footer={<SiteFooter />}
@@ -175,8 +175,8 @@ export default function PrivacyPage() {
             <h2>Cookies and Tracking</h2>
             <p>We use cookies for the following purposes:</p>
             <ul>
-              <li><strong>Authentication Cookies</strong> - HttpOnly cookies with domain <code>.doneisbetter.com</code></li>
-              <li><strong>Session Management</strong> - To maintain your logged-in state across integrated applications</li>
+              <li><strong>Authentication Cookies</strong> - HttpOnly cookies for <code>sso.doneisbetter.com</code> only. You stay signed in for up to 30 days</li>
+              <li><strong>Session Management</strong> - To sign you in to the applications that use this service</li>
               <li><strong>Security</strong> - To prevent CSRF attacks</li>
             </ul>
             <p>

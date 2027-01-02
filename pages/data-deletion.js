@@ -14,6 +14,7 @@ import {
   Stack,
   TextInput,
 } from '@sovereignsquad/gds-core/client'
+import StandaloneLink from '../lib/StandaloneLink.js'
 
 const STATE_TEXT = {
   received: 'We have your request. A person will check it.',
@@ -206,10 +207,10 @@ export default function DataDeletionPage() {
         </form>
         {statusNotice ? <InlineAlert title={statusNotice.title} message={statusNotice.message} severity={statusNotice.severity} /> : null}
         {certificateAvailable && confirmationCode ? (
-          <Anchor
+          <StandaloneLink
             download
             href={`/api/public/privacy/deletion-certificate?confirmation_code=${encodeURIComponent(confirmationCode.replaceAll('-', ''))}`}
-          >Download the deletion record (PDF)</Anchor>
+          >Download the deletion record (PDF)</StandaloneLink>
         ) : null}
         <BodyText>
           Need help? <Anchor href="mailto:support@doneisbetter.com">Contact support</Anchor>. <Anchor component={Link} href="/privacy">Read the privacy policy</Anchor>.
@@ -224,7 +225,7 @@ export default function DataDeletionPage() {
       <title>Delete my data - DoneIsBetter SSO</title>
     </Head>
     <PublicShell
-      brand={<Anchor component={Link} href="/" fw="var(--gds-weight-bold)" td="none">DoneIsBetter SSO</Anchor>}
+      brand={<StandaloneLink component={Link} href="/" fw="var(--gds-weight-bold)" td="none">DoneIsBetter SSO</StandaloneLink>}
       compact
       footer={<SiteFooter />}
       maxContentWidth="md"

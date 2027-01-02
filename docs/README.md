@@ -1,6 +1,6 @@
 # SSO Service
 
-Version: 5.54.0
+Version: 5.55.0
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -79,7 +79,8 @@ Legacy compatibility inputs are normalized in runtime:
 - Public user sessions use the `public-session` cookie
 - The current admin UI signs in through OAuth and is authorized through a public session plus admin app permission checks
 - Public session tokens are hashed at rest in the `publicSessions` collection
-- Production public sessions use `SameSite=None`, `Secure`, and the configured shared cookie domain when cross-subdomain SSO is enabled
+- Over HTTPS the session cookies carry the `__Host-` prefix, `Secure` and `SameSite=Lax`, and are sent to the SSO host only
+- A session ends 30 days after the sign-in; admin access ends 12 hours after it
 - High-risk admin mutations require recent authentication and can return `REAUTH_REQUIRED` after the freshness window expires
 - High-risk unified-admin mutations also require the session fingerprint to still match the current request; stale legacy public sessions are forced back through re-auth before mutation
 - Admin UI routes preserve the current `/admin/*` path during that forced re-login and return to the same screen after OAuth completes
@@ -148,9 +149,7 @@ SSO_BASE_URL=https://sso.doneisbetter.com
 
 SSO_ALLOWED_ORIGINS=https://sso.doneisbetter.com,https://doneisbetter.com
 
-# Cross-subdomain SSO cookie domain. CAUTION: leave unset on Vercel
-# previews/forks — lib/publicSessions.mjs otherwise forces .doneisbetter.com,
-# the browser drops the cookie, and login silently fails.
+# Domain of the session cookies of releases up to 5.54.0; read only to delete them.
 SSO_COOKIE_DOMAIN=.doneisbetter.com
 
 SSO_JWT_SECRET=...           # HS256 fallback + public magic links (SSO_PUBLIC_MAGIC_SECRET overrides)

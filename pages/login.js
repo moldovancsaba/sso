@@ -48,6 +48,8 @@ export async function getServerSideProps(context) {
       //       ?error=account_disabled (the same plain message as the API 403), and an
       //       unusable magic link with ?error=magic_link_invalid.
       initialError: loginErrorMessage(error),
+      // Signing in again for the admin pages is a normal step, not a fault.
+      initialErrorSeverity: error === 'admin_sign_in_again' ? 'info' : 'error',
       initialRedirect: redirect || null,
       initialOAuthRequest: oauth_request || null,
       googleEnabled: Boolean((process.env.SSO_GOOGLE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID) && (process.env.SSO_GOOGLE_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET)),
@@ -58,6 +60,7 @@ export async function getServerSideProps(context) {
 
 export default function LoginPage({
   initialError,
+  initialErrorSeverity,
   initialRedirect,
   initialOAuthRequest,
   googleEnabled,
@@ -342,7 +345,7 @@ export default function LoginPage({
         )}
 
         {serverError && (
-          <InlineAlert focusable ref={serverErrorRef} severity="error" title={serverError} />
+          <InlineAlert focusable ref={serverErrorRef} severity={serverError === initialError ? initialErrorSeverity : 'error'} title={serverError} />
         )}
 
         <Stack gap="md">

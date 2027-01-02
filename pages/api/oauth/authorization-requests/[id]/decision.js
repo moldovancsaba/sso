@@ -37,7 +37,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
 
   try {
-    const auth = await getAuthenticatedUser(req)
+    const auth = await getAuthenticatedUser(req, res)
     if (!auth?.user?.id) return res.status(401).json({ error: 'login_required' })
 
     const id = Array.isArray(req.query?.id) ? req.query.id[0] : req.query?.id

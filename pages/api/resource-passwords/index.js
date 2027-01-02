@@ -25,7 +25,7 @@ export default async function handler(req, res) {
         return res.status(403).json({ success: false, error: 'Request origin not allowed' })
       }
 
-      const admin = await resolveAdminIdentity(req)
+      const admin = await resolveAdminIdentity(req, res)
       if (!admin) {
         return res.status(401).json({ success: false, error: 'Admin authentication required' })
       }
@@ -80,7 +80,7 @@ export default async function handler(req, res) {
       }
 
       // Admin bypass: if request has a valid admin session, accept immediately
-      const admin = await resolveAdminIdentity(req)
+      const admin = await resolveAdminIdentity(req, res)
       if (admin) {
         return res.status(200).json({
           success: true,

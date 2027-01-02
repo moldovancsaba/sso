@@ -18,7 +18,7 @@
  * - Always clears session even if redirect validation fails
  */
 
-import { getPublicUserFromRequest, revokePublicSession, clearPublicSessionCookie } from '../../../lib/publicSessions.mjs'
+import { getPublicSessionFromRequest, revokePublicSession, clearPublicSessionCookie } from '../../../lib/publicSessions.mjs'
 import { evaluateLogoutRedirect } from '../../../lib/redirectPolicy.mjs'
 import logger from '../../../lib/logger.mjs'
 import { runCors } from '../../../lib/cors.mjs'
@@ -39,29 +39,15 @@ export default async function handler(req, res) {
 
   try {
     // WHAT: Get current user session before destroying it
-    const user = await getPublicUserFromRequest(req)
+    const current = await getPublicSessionFromRequest(req)
     
     // WHAT: Revoke session in database
     // WHY: Prevent the session token from being used again
-    if (user) {
-      // Parse token from cookie
-      const cookieHeader = req.headers.cookie || ''
-      const cookies = Object.fromEntries(
-        cookieHeader.split(';').map(c => {
-          const [key, ...val] = c.trim().split('=')
-          return [key, val.join('=')]
-        })
-      )
-      
-      const sessionCookieName = (process.env.SSO_PUBLIC_SESSION_COOKIE ?? process.env.PUBLIC_SESSION_COOKIE) || 'public-session'
-      const token = cookies[sessionCookieName]
-      
-      if (token) {
-        await revokePublicSession(token)
-      }
+    if (current) {
+      await revokePublicSession(current.token)
       
       logger.info('OAuth logout', {
-        userId: user.id,
+        userId: current.user.id,
         client_id,
       })
     }

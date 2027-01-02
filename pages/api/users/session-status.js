@@ -7,6 +7,7 @@
  * FIXED: Was checking req.session (undefined) instead of cookie-based session
  * BUG: Caused premature "session expired" alerts (every 60 seconds)
  */
+import { readSessionCookie } from '../../../lib/sessionCookies.mjs'
 import { SESSION_COOKIE_NAME, getPublicUserFromRequest } from '../../../lib/publicSessions.mjs'
 import logger from '../../../lib/logger.mjs'
 
@@ -18,15 +19,15 @@ export default async function handler(req, res) {
   try {
     // WHAT: Validate public user session using cookie
     // WHY: This SSO uses cookie-based sessions (public-session cookie), not express-session
-    const user = await getPublicUserFromRequest(req)
+    const user = await getPublicUserFromRequest(req, res)
 
     if (!user) {
       // No valid session found
-      const hasCookie = Boolean(req.cookies?.[SESSION_COOKIE_NAME])
+      const hasCookie = Boolean(readSessionCookie(req, SESSION_COOKIE_NAME).value)
       return res.status(200).json({ status: hasCookie ? 'expired' : 'none' })
     }
 
-    // Valid session exists and has been extended (sliding window)
+    // Valid session exists
     return res.status(200).json({ 
       status: 'active',
       userId: user.id,

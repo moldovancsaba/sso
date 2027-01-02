@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   try {
     await applyRateLimiter(strictRateLimiter, req, res)
     if (res.writableEnded) return
-    const user = await getPublicUserFromRequest(req)
+    const user = await getPublicUserFromRequest(req, res)
     if (!user || typeof user.id !== 'string' || !user.id.trim()) return res.status(401).json({ error: 'authentication_required' })
     const result = await createErasureCase({
       body: { source: 'participant', subjectRef: { kind: 'sso_user', id: user.id } },

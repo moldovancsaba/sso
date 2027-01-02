@@ -27,7 +27,7 @@ export async function getServerSideProps(context) {
   const { getDb } = await import('../lib/db.mjs')
 
   try {
-    const user = await getPublicUserFromRequest(context.req)
+    const user = await getPublicUserFromRequest(context.req, context.res)
 
     if (!user) {
       return {

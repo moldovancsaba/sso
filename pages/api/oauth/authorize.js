@@ -22,7 +22,8 @@ import { getAuthenticatedUser } from '../../../lib/unifiedAuth.mjs'
 import { validateAuthorizationRequest, checkInternalClientAccess } from '../../../lib/oauth/authorizationValidation.mjs'
 import { getInitiatingOrigin, resolveRedirectUriForOrigin } from '../../../lib/oauth/redirectOrigin.mjs'
 import { createAuthorizationCode } from '../../../lib/oauth/codes.mjs'
-import { getAuthTime } from '../../../lib/publicSessions.mjs'
+import { getAuthTime, isWithinAdminSession } from '../../../lib/publicSessions.mjs'
+import { ADMIN_CLIENT_ID } from '../../../lib/adminAuthFlow.js'
 import { createAuthorizationRequest } from '../../../lib/oauth/authorizationRequests.mjs'
 import { getDb } from '../../../lib/db.mjs'
 import logger from '../../../lib/logger.mjs'
@@ -140,18 +141,23 @@ export default async function handler(req, res) {
       redirect_uri = originPreservedRedirectUri
     }
 
-    // WHAT: Check if user is authenticated (admin OR public session)
-    // WHY: Admin users need to access sso-admin-dashboard via OAuth too
-    // HOW: Use unified auth to check both admin and public sessions
-    // FIX: This prevents infinite redirect loop for admin dashboard access
-    const auth = await getAuthenticatedUser(req)
-    const user = auth ? auth.user : null
+    // WHAT: Check if user is authenticated (admin OR public session). The admin pages themselves
+    //       sign in with a public session only, because that is the session they then work with.
+    const user = client_id === ADMIN_CLIENT_ID
+      ? await getPublicUserFromRequest(req, res)
+      : (await getAuthenticatedUser(req, res))?.user ?? null
+
+    // WHAT: The admin pages need a sign-in of the last 12 hours, so an older session signs in again.
+    // WHY: Otherwise the old session answers for itself, the admin pages refuse it, and the person
+    //      goes round in a circle.
+    const adminSignInEnded = client_id === ADMIN_CLIENT_ID && Boolean(user) &&
+      !isWithinAdminSession({ authenticatedAt: await getAuthTime(req, user.id) })
     
     // WHAT: Handle prompt=login - force re-authentication even if user has session
     // WHY: When user logs out from 3rd party app, they should be asked to login again
     // HOW: If prompt=login, redirect to login page regardless of existing session
-    if (prompt === 'login') {
-      logger.info('Authorization request: prompt=login, forcing re-authentication', {
+    if (prompt === 'login' || adminSignInEnded) {
+      logger.info('Authorization request: forcing re-authentication', {
         client_id,
         client_name: client.name,
         has_existing_session: !!user,
@@ -193,7 +199,7 @@ export default async function handler(req, res) {
       }
 
       // Add force_login flag to tell login page to show credentials form
-      const loginUrl = `/login?oauth_request=${encodedRequest}&force_login=true`
+      const loginUrl = `/login?oauth_request=${encodedRequest}&force_login=true${adminSignInEnded ? '&error=admin_sign_in_again' : ''}`
 
       return res.redirect(302, loginUrl)
     }

@@ -195,11 +195,11 @@ if (decoded.exp * 1000 < Date.now()) {
             <GdsProse>
               <h3>3. CORS Errors</h3>
               <p><strong>Error:</strong> Browser console shows CORS error</p>
-              <p><strong>Solution:</strong> Register your origin with SSO admin</p>
+              <p><strong>Solution:</strong> Call the SSO from your server, or ask the SSO operator to add your origin</p>
             </GdsProse>
-            <DocsCodeBlock code={`// Always include credentials in requests
-fetch('https://sso.doneisbetter.com/api/public/session', {
-  credentials: 'include' // Required for cookies
+            <DocsCodeBlock code={`// On your server: no CORS, and the access token says who the user is
+await fetch('https://sso.doneisbetter.com/api/oauth/userinfo', {
+  headers: { Authorization: \`Bearer \${accessToken}\` }
 });`} />
 
             <GdsProse>

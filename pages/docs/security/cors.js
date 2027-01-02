@@ -46,7 +46,7 @@ export default function SecurityCORS() {
               <p>The SSO service implements the following CORS policy:</p>
               <ul>
                 <li>✅ <strong>Allowed Origins:</strong> Only origins listed verbatim in the server&apos;s <code>SSO_ALLOWED_ORIGINS</code> configuration. There is no wildcard: a <code>*</code> entry matches nothing, because a reflected origin alongside <code>Access-Control-Allow-Credentials</code> would let any site read authenticated responses</li>
-                <li>✅ <strong>Credentials:</strong> Cookies are allowed (<code>Access-Control-Allow-Credentials: true</code>)</li>
+                <li>✅ <strong>Credentials:</strong> The header <code>Access-Control-Allow-Credentials: true</code> is sent, but the SSO session cookie belongs to the SSO service alone. Your app identifies its user with OAuth tokens, not with this cookie</li>
                 <li>✅ <strong>Methods:</strong> GET, POST, PUT, DELETE, OPTIONS</li>
                 <li>✅ <strong>Headers:</strong> Content-Type, Authorization</li>
               </ul>
@@ -94,42 +94,17 @@ Vary: Origin`} />
 
           <Stack gap="stack-gap">
             <GdsProse>
-              <h2>Client-Side CORS Configuration</h2>
-              <h3>Fetch API (Recommended)</h3>
+              <h2>Who Is Signed In?</h2>
+              <p>
+                Do not call <code>/api/public/session</code> from another site: that endpoint serves the SSO pages themselves. Sign the user in with the <Link href="/docs/quickstart">OAuth flow</Link>, keep your own session, and read the user with the access token on your server:
+              </p>
             </GdsProse>
-            <DocsCodeBlock code={`// WHY: Include credentials (cookies) in cross-origin requests
-
-const response = await fetch('https://sso.doneisbetter.com/api/public/session', {
-  method: 'GET',
-  credentials: 'include', // REQUIRED: Sends HTTP-only cookies
-  headers: {
-    'Content-Type': 'application/json'
-  }
+            <DocsCodeBlock code={`// On your server
+const response = await fetch('https://sso.doneisbetter.com/api/oauth/userinfo', {
+  headers: { Authorization: \`Bearer \${accessToken}\` }
 });
 
-const data = await response.json();`} />
-
-            <GdsProse>
-              <h3>Axios</h3>
-            </GdsProse>
-            <DocsCodeBlock code={`import axios from 'axios';
-
-// Global configuration
-axios.defaults.withCredentials = true;
-
-// Per-request configuration
-const response = await axios.get(
-  'https://sso.doneisbetter.com/api/public/session',
-  { withCredentials: true }
-);`} />
-
-            <GdsProse>
-              <h3>XMLHttpRequest (Legacy)</h3>
-            </GdsProse>
-            <DocsCodeBlock code={`const xhr = new XMLHttpRequest();
-xhr.withCredentials = true; // REQUIRED for cookies
-xhr.open('GET', 'https://sso.doneisbetter.com/api/public/session');
-xhr.send();`} />
+const user = await response.json();`} />
           </Stack>
 
           <Stack gap="stack-gap">
@@ -172,9 +147,9 @@ export default function handler(req, res) {
               <p><strong>Cause:</strong> Your origin is not in the SSO deployment&apos;s <code>SSO_ALLOWED_ORIGINS</code> configuration, so the response comes back without a matching <code>Access-Control-Allow-Origin</code> header and the browser withholds it from your JavaScript.</p>
               <p><strong>Solution:</strong> Ask the operator of your SSO deployment to add your origin to <code>SSO_ALLOWED_ORIGINS</code>.</p>
 
-              <h3>Error: &quot;Credentials flag not set&quot;</h3>
-              <p><strong>Cause:</strong> You&apos;re not sending <code>credentials: &apos;include&apos;</code> in requests.</p>
-              <p><strong>Solution:</strong> Add <code>credentials: &apos;include&apos;</code> to fetch calls or <code>withCredentials: true</code> to Axios.</p>
+              <h3>Error: <code>401</code> from <code>/api/public/session</code></h3>
+              <p><strong>Cause:</strong> The session cookie of the SSO service is not sent to or from other sites.</p>
+              <p><strong>Solution:</strong> Use the OAuth flow and <code>GET /api/oauth/userinfo</code> with the access token.</p>
 
               <h3>Error: &quot;Preflight request failed&quot;</h3>
               <p><strong>Cause:</strong> OPTIONS preflight request is being blocked.</p>
@@ -188,8 +163,7 @@ export default function handler(req, res) {
             </GdsProse>
             <DocsCodeBlock code={`// Test if your origin is allowed
 fetch('https://sso.doneisbetter.com/api/health', {
-  method: 'GET',
-  credentials: 'include'
+  method: 'GET'
 })
   .then(response => {
     console.log('CORS OK:', response.ok);
@@ -205,7 +179,7 @@ fetch('https://sso.doneisbetter.com/api/health', {
               <h2>Summary</h2>
               <ul>
                 <li>☑️ Ask your SSO deployment&apos;s operator to add your origin to <code>SSO_ALLOWED_ORIGINS</code></li>
-                <li>☑️ Always use <code>credentials: &apos;include&apos;</code> for API requests</li>
+                <li>☑️ Identify your user with OAuth tokens, never with the SSO session cookie</li>
                 <li>☑️ Use HTTPS in production (HTTP only for localhost development)</li>
                 <li>☑️ Test CORS configuration before going live</li>
               </ul>

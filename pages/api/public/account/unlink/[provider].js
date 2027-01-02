@@ -29,7 +29,7 @@ export default async function handler(req, res) {
   try {
     // WHAT: Verify user authentication
     // WHY: Only account owner can unlink their own login methods
-    const user = await getPublicUserFromRequest(req)
+    const user = await getPublicUserFromRequest(req, res)
     if (!user) {
       return res.status(401).json({ error: 'Authentication required' })
     }

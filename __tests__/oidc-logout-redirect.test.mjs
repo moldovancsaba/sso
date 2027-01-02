@@ -2,10 +2,10 @@ import { jest } from '@jest/globals'
 import { createResponse } from './helpers/fakeDb.mjs'
 
 const evaluateLogoutRedirect = jest.fn()
-const getPublicUserFromRequest = jest.fn(async () => null)
+const getPublicSessionFromRequest = jest.fn(async () => null)
 jest.unstable_mockModule('../lib/redirectPolicy.mjs', () => ({ evaluateLogoutRedirect }))
 jest.unstable_mockModule('../lib/publicSessions.mjs', () => ({
-  getPublicUserFromRequest,
+  getPublicSessionFromRequest,
   revokePublicSession: jest.fn(),
   clearPublicSessionCookie: (res) => res.setHeader('Set-Cookie', 'public-session=; Max-Age=0'),
 }))
@@ -40,7 +40,7 @@ describe('GET /api/oauth/logout', () => {
   })
 
   test('a thrown error never redirects to the parameter', async () => {
-    getPublicUserFromRequest.mockRejectedValueOnce(new Error('db down'))
+    getPublicSessionFromRequest.mockRejectedValueOnce(new Error('db down'))
     const res = createResponse()
     await handler(get({ post_logout_redirect_uri: 'https://evil.example', client_id: 'cam' }), res)
     expect(res.redirectUrl).toBe('/')

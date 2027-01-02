@@ -6,11 +6,13 @@ import { jest } from '@jest/globals'
 //      gate redirected every current admin to /admin, which re-authorized them and sent them
 //      back — an endless loop. This test fails if the two models ever diverge again.
 
-const state = { publicSession: null, adminPermission: null, adminUser: null }
+const state = { withinAdminSession: true, publicSession: null, adminPermission: null, adminUser: null }
 
 jest.unstable_mockModule('../lib/publicSessions.mjs', () => ({
   getPublicSessionFromRequest: async () => state.publicSession,
   isPublicSessionBoundToRequest: () => true,
+  isWithinAdminSession: () => state.withinAdminSession,
+  ADMIN_SESSION_MAX_AGE_MS: 1,
 }))
 
 jest.unstable_mockModule('../lib/db.mjs', () => ({
@@ -40,6 +42,7 @@ const req = { headers: {} }
 
 describe('resolveAdminIdentity', () => {
   beforeEach(() => {
+    state.withinAdminSession = true
     state.publicSession = null
     state.adminPermission = null
     state.adminUser = null
@@ -62,6 +65,14 @@ describe('resolveAdminIdentity', () => {
   test('rejects a public session whose app permission is not admin', async () => {
     state.publicSession = { user: { id: 'user-2', email: 'user@example.com' }, session: {} }
     state.adminPermission = { role: 'user' }
+
+    expect(await resolveAdminIdentity(req)).toBeNull()
+  })
+
+  test('rejects an admin whose admin time is over', async () => {
+    state.withinAdminSession = false
+    state.publicSession = { user: { id: 'user-1', email: 'admin@example.com' }, session: {} }
+    state.adminPermission = { role: 'admin' }
 
     expect(await resolveAdminIdentity(req)).toBeNull()
   })

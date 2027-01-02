@@ -13,7 +13,7 @@ export default function DocsPage() {
     <PublicShell {...getDocsShellProps('/docs')}>
       <DocsPageShell
         eyebrow="Getting Started"
-        lead="Current runtime guide for OAuth, hosted auth, and shared-domain session validation."
+        lead="Current runtime guide for OAuth, hosted auth, and app permissions."
         meta={createDocsVersionMeta('API Version')}
         sideRail={getDocsSideRail('/docs')}
         title="DoneIsBetter SSO Documentation"
@@ -37,7 +37,6 @@ export default function DocsPage() {
               <li>OAuth 2.0 / OpenID Connect authorization server</li>
               <li>Hosted public-user authentication with password, magic link, PIN, Google, and Facebook</li>
               <li>Centralized per-app authorization through <code>appPermissions</code></li>
-              <li>Cookie-based SSO for shared subdomain deployments</li>
             </ul>
           </GdsProse>
         </Stack>
@@ -48,8 +47,7 @@ export default function DocsPage() {
             <ul>
               <li>App-permission roles: <code>none</code>, <code>user</code>, <code>admin</code></li>
               <li>App-permission statuses: <code>pending</code>, <code>approved</code>, <code>revoked</code></li>
-              <li>Admin cookie: <code>admin-session</code></li>
-              <li>Public cookie: <code>public-session</code></li>
+              <li>The session cookies belong to the SSO service only; apps use OAuth</li>
               <li>Apple Sign In, passkeys, SAML, and SCIM are not implemented today</li>
             </ul>
           </GdsProse>
@@ -76,15 +74,6 @@ export default function DocsPage() {
               </li>
 
               <li>
-                <h3>Cookie-Based SSO</h3>
-                <p>Use this only when your app shares the configured cookie domain with the SSO service.</p>
-                <pre><code>
-                {`GET /api/public/session
-Cookie: public-session=...`}
-                </code></pre>
-              </li>
-
-              <li>
                 <h3>Permission-Aware Integrations</h3>
                 <p>App access is not based on authentication alone. Check or manage the user’s permission record per client.</p>
                 <pre><code>
@@ -103,7 +92,6 @@ Authorization: Bearer ACCESS_TOKEN`}
               <li><code>GET /api/oauth/authorize</code></li>
               <li><code>POST /api/oauth/token</code></li>
               <li><code>GET /api/oauth/userinfo</code></li>
-              <li><code>GET /api/public/session</code></li>
               <li><code>POST /api/public/login</code></li>
               <li><code>POST /api/public/request-magic-link</code></li>
               <li><code>POST /api/users/[userId]/apps/[clientId]/request-access</code></li>

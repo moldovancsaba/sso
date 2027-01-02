@@ -1,6 +1,6 @@
 # Third-Party Integration Guide — SSO Service
 
-**Version**: 5.54.0
+**Version**: 5.55.0
 
 For SovereignCode Desktop select **Public native or browser client**, **Authorization Code**, and scopes `openid profile`. Register `https://sso.doneisbetter.com/sovereigncode-callback.html`. This callback forwards the one-time authorization response to the fixed listener on the initiating Mac. The app exchanges its code using S256 PKCE and its public client ID.
 
@@ -16,7 +16,6 @@ The SSO service provides:
 - OAuth 2.0 / OIDC login and token issuance
 - centralized app-approval and role management
 - hosted public-user authentication
-- cookie-based SSO for shared subdomain deployments
 
 ## Design / UI / UX SSOT
 
@@ -46,7 +45,6 @@ Planned but not currently implemented:
 | Method | Best For | Domain Requirement | Notes |
 | --- | --- | --- | --- |
 | OAuth2 / OIDC | External domains, mobile apps, SPAs, server apps | Any domain | Recommended default |
-| Cookie-Based SSO | Shared subdomain apps | Shared cookie domain | Simple session-validation flow |
 | Social Login via hosted SSO | Lower-friction end-user auth | Any domain | End users authenticate on the hosted SSO login page |
 | Client Credentials (M2M) | Agents, daemons, scheduled jobs, service-to-service | Any domain | No user context; no browser; see Method 4 |
 
@@ -247,9 +245,9 @@ Security requirements:
 - token subject must match `userId`
 - token client must match `clientId`
 
-## Method 2: Cookie-Based SSO
+## Method 2: Session Endpoints (SSO pages only)
 
-Use this only when the integrated app shares the configured cookie domain.
+These endpoints serve the SSO pages themselves. The session cookie is sent to the SSO host only, so an app on another host cannot use them; use OAuth (Method 1) and `GET /api/oauth/userinfo` instead.
 
 ### Public session validation
 
@@ -275,14 +273,14 @@ Success response:
 }
 ```
 
-### Shared-domain validation helper
+### Compatibility validation helper
 
 ```http
 GET /api/sso/validate
 Cookie: public-session=... or admin-session=...
 ```
 
-Use this only if your integration specifically depends on that compatibility endpoint. For new work, prefer `GET /api/public/session` for public-user session checks.
+Kept for the SSO's own pages.
 
 ### Admin session validation
 

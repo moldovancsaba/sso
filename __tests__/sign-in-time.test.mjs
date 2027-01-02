@@ -29,7 +29,7 @@ async function exchange(auth_time) {
 }
 
 test('exchanging a code keeps the time of the real sign-in', async () => {
-  const signedInAt = '2026-01-02T03:04:05.000Z'
+  const signedInAt = new Date(Date.now() - 86400000).toISOString()
   const token = await createPublicSession('u1', { authenticatedAt: signedInAt })
   const time = await getAuthTime({ headers: { cookie: `public-session=${token}` } }, 'u1')
   expect(new Date(time).toISOString()).toBe(signedInAt)

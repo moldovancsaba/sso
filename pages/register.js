@@ -170,6 +170,7 @@ export default function RegisterPage({ initialRedirect, initialOAuthRequest }) {
           </ThemeIcon>
         )}
         description="One account for every app that uses this sign-in."
+        intent="sign-up"
         title="Create Account"
       >
       <Stack gap="lg">

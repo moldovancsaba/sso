@@ -88,7 +88,7 @@ Content-Type: application/json
 
           <GdsProse>
             <h3>POST /api/public/login</h3>
-            <p>Authenticates a user with email and password, then sets the <code>public-session</code> cookie.</p>
+            <p>Authenticates a user with email and password, then sets the session cookie of the SSO service.</p>
           </GdsProse>
           <DocsCodeBlock code={`POST /api/public/login
 Content-Type: application/json
@@ -129,10 +129,10 @@ Content-Type: application/json
             <p>Removes an app the signed-in user allowed.</p>
 
             <h3>GET /api/public/session</h3>
-            <p>Validates the <code>public-session</code> cookie and returns sanitized user information.</p>
+            <p>Used by the SSO pages themselves: validates their session cookie and returns sanitized user information. Apps use <code>GET /api/oauth/userinfo</code>.</p>
 
             <h3>GET /api/sso/validate</h3>
-            <p>Compatibility endpoint for mixed admin/public shared-domain session validation.</p>
+            <p>Compatibility endpoint for the SSO pages themselves: admin or public session.</p>
           </GdsProse>
         </Stack>
 

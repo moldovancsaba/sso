@@ -22,7 +22,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const user = await getPublicUserFromRequest(req)
+    const user = await getPublicUserFromRequest(req, res)
     if (!user || typeof user.id !== 'string' || !user.id.trim()) {
       return res.status(401).json({ error: 'authentication_required' })
     }

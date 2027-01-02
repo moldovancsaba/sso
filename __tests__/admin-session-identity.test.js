@@ -54,6 +54,7 @@ describe('getAdminUser session identity binding', () => {
       tokenHash: hashToken(attackerToken),
       userId: 'attacker-id',
       revokedAt: null,
+      createdAt: new Date().toISOString(),
       expiresAt: futureIso(),
     })
     users.push({ id: 'attacker-id', email: 'attacker@example.com', role: 'user' })
@@ -84,6 +85,7 @@ describe('getAdminUser session identity binding', () => {
       tokenHash: hashToken(token),
       userId: 'real-admin-id',
       revokedAt: null,
+      createdAt: new Date().toISOString(),
       expiresAt: futureIso(),
     })
     users.push({ id: 'real-admin-id', email: 'admin@example.com', role: 'admin' })
