@@ -31,13 +31,25 @@ test('the minute job deletes sign-in logs older than 90 days and nothing else', 
   expect(left()).toEqual(['recent attempt', 'old permission change'])
 })
 
+test('the minute job deletes expired sessions of both kinds and keeps the live ones', async () => {
+  for (const name of ['publicSessions', 'adminSessions']) {
+    await fakeDb.collection(name).insertOne({ _id: 'expired', expiresAt: day(0.001) })
+    await fakeDb.collection(name).insertOne({ _id: 'live', expiresAt: day(-0.001) })
+    await fakeDb.collection(name).insertOne({ _id: 'no date' })
+  }
+  expect((await run()).statusCode).toBe(200)
+  for (const name of ['publicSessions', 'adminSessions']) {
+    expect(fakeDb.collection(name).docs.map((s) => s._id)).toEqual(['live', 'no date'])
+  }
+})
+
 test('nothing is deleted without the job secret', async () => {
   expect((await run('wrong')).statusCode).toBe(401)
   expect(left()).toHaveLength(3)
 })
 
 test('a failed clean-up does not stop the deletion requests', async () => {
-  getDb.mockRejectedValueOnce(new Error('down'))
+  getDb.mockRejectedValueOnce(new Error('down')).mockRejectedValueOnce(new Error('down'))
   expect((await run()).statusCode).toBe(200)
   expect(processOneErasureStep).toHaveBeenCalled()
 })

@@ -1,6 +1,10 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.53.0-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.54.0-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.54.0] - 2027-01-01
+
+Expired sign-in sessions are now deleted by themselves, as the privacy policy says. Nobody is signed out by this.
 
 ## [v5.53.0] - 2027-01-01
 

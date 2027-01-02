@@ -119,7 +119,7 @@ The old hand-made copies from November and December 2026 were removed on 2026-12
 4. Once downstream connectivity is restored, click **Resume coordinator** to re-dispatch pending targets.
 
 ### Incident B: Emergency Rollback
-1. To stop all deletion work, remove `CRON_SECRET` from the sso production settings and redeploy: open cases wait, nothing is lost. The same job deletes sign-in logs after 90 days, so that stops too. Never remove or replace the case keyring while a case is open: its subject could no longer be read.
+1. To stop all deletion work, remove `CRON_SECRET` from the sso production settings and redeploy: open cases wait, nothing is lost. The same job deletes sign-in logs after 90 days and expired sessions, so that stops too. Never remove or replace the case keyring while a case is open: its subject could no longer be read.
 2. **DO NOT** delete `privacyErasureCases` or clear `privacyErasureTombstones`.
 3. Existing cases remain intact in the database and retain their legal deadlines.
 4. Once the issue is remediated, resume coordinator runs safely without duplicate target processing.

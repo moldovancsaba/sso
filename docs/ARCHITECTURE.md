@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.53.0
+Version: 5.54.0
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -361,6 +361,7 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - Can contain password-backed and social-linked identities
 
 ### `publicSessions`
+- Expired sessions are deleted by the minute job (`deleteExpiredSessions` in `lib/publicSessions.mjs`)
 - Public session records
 - Contains hashed token, userId, expiry, and request metadata
 
@@ -404,6 +405,7 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - Server-stored authorization requests waiting for the user's consent decision (`lib/oauth/authorizationRequests.mjs`): user-bound, single use, `expires_at` a BSON Date with a TTL index (`expireAfterSeconds: 0`), `{id:1}` unique; no e-mail
 
 ### `adminSessions`
+- Expired sessions are deleted by the minute job (`deleteExpiredSessions` in `lib/publicSessions.mjs`)
 - Legacy admin session records (see Canonical Runtime Model, "Legacy session storage") (`lib/sessions.mjs`)
 
 ### `publicMagicTokens`

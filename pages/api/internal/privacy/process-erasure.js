@@ -3,6 +3,7 @@ import { processOneErasureStep } from '../../../../lib/privacy/erasureCoordinato
 import { getDb } from '../../../../lib/db.mjs'
 import { logDailyEscalation } from '../../../../lib/privacy/coordinatorSummary.mjs'
 import { deleteOldSignInLogs } from '../../../../lib/appAccessLogs.mjs'
+import { deleteExpiredSessions } from '../../../../lib/publicSessions.mjs'
 import logger from '../../../../lib/logger.mjs'
 
 function validCronSecret(req) {
@@ -21,10 +22,15 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'method_not_allowed' })
   }
   if (!validCronSecret(req)) return res.status(401).json({ error: 'unauthorized' })
-  // First and on its own: neither job may stop the other.
-  await deleteOldSignInLogs().catch((error) => {
-    logger.error('Deleting old sign-in logs failed', { event: 'sign_in_logs_delete_failed', error: error.message })
-  })
+  // First and each on its own: no job may stop another.
+  await Promise.all([
+    deleteOldSignInLogs().catch((error) => {
+      logger.error('Deleting old sign-in logs failed', { event: 'sign_in_logs_delete_failed', error: error.message })
+    }),
+    deleteExpiredSessions().catch((error) => {
+      logger.error('Deleting expired sessions failed', { event: 'expired_sessions_delete_failed', error: error.message })
+    }),
+  ])
   try {
     const step = await processOneErasureStep()
     // The daily line must never fail the deletion step it follows.
