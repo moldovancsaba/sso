@@ -18,7 +18,6 @@ export default function IntegrationGuidePage() {
               <h2>Integration Options</h2>
               <ul>
                 <li><strong>OAuth2 / OIDC</strong> - recommended for most apps</li>
-                <li><strong>Cookie-Based SSO</strong> - only for shared-domain deployments</li>
                 <li><strong>Hosted Social Login</strong> - Google and Facebook through the SSO login page</li>
                 <li><strong>Centralized App Permissions</strong> - per-app access and role management in SSO</li>
               </ul>
@@ -29,8 +28,8 @@ export default function IntegrationGuidePage() {
             <GdsProse>
               <h2>Recommended Default</h2>
               <p>
-                Start with OAuth 2.0 Authorization Code flow plus OIDC claims. Use the cookie-session endpoints only
-                when your app truly shares the configured cookie domain and does not need its own OAuth token lifecycle.
+                Start with OAuth 2.0 Authorization Code flow plus OIDC claims, on every domain. The cookie-session
+                endpoints serve the SSO pages themselves and do not answer for other apps.
               </p>
             </GdsProse>
         </Stack>

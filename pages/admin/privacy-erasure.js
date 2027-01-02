@@ -467,7 +467,7 @@ export default function AdminPrivacyErasurePage({ initialAdmin }) {
 export async function getServerSideProps(context) {
   const { resolveAdminIdentity } = await import('../../lib/auth.mjs')
 
-  const identity = await resolveAdminIdentity(context.req)
+  const identity = await resolveAdminIdentity(context.req, context.res)
 
   if (!identity) {
     return {

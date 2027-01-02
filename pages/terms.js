@@ -2,13 +2,13 @@ import Head from 'next/head'
 import Link from 'next/link'
 import SiteFooter from '../lib/SiteFooter.js'
 import {
-  Anchor,
   ArticleShell,
   Box,
   GdsProse,
   PublicShell,
   Stack,
 } from '@sovereignsquad/gds-core/server'
+import StandaloneLink from '../lib/StandaloneLink.js'
 
 export default function TermsPage() {
   return (
@@ -18,9 +18,9 @@ export default function TermsPage() {
     </Head>
     <PublicShell
       brand={
-        <Anchor component={Link} href="/" fw="var(--gds-weight-bold)" td="none">
+        <StandaloneLink component={Link} href="/" fw="var(--gds-weight-bold)" td="none">
           DoneIsBetter SSO
-        </Anchor>
+        </StandaloneLink>
       }
       compact
       footer={<SiteFooter />}

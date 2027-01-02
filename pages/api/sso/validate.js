@@ -15,7 +15,7 @@ export default async function handler(req, res) {
   try {
     // WHAT: Check for admin or public session using unified auth
     // WHY: Simplifies code and ensures consistent behavior
-    const auth = await getAuthenticatedUser(req)
+    const auth = await getAuthenticatedUser(req, res)
     
     if (!auth) {
       // No session found

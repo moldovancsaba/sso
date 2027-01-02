@@ -32,7 +32,7 @@ export default async function handler(req, res) {
 
   // WHAT: Authenticate user (admin or public)
   // WHY: OAuth should work for both user types
-  const auth = await getAuthenticatedUser(req)
+  const auth = await getAuthenticatedUser(req, res)
   
   if (!auth) {
     return res.status(401).json({ error: 'Unauthorized' })

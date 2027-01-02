@@ -1,6 +1,10 @@
-# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.54.0-blue)](RELEASE_NOTES.md)
+# Release Notes [![Version Badge](https://img.shields.io/badge/version-5.55.0-blue)](RELEASE_NOTES.md)
 
 ## Unreleased
+
+## [v5.55.0] - 2027-01-02
+
+A sign-in now lasts 30 days at most, and the admin pages ask for a new sign-in after 12 hours. People who are signed in stay signed in, unless their sign-in is older than that.
 
 ## [v5.54.0] - 2027-01-01
 

@@ -1,6 +1,6 @@
 # Architecture — SSO
 
-Version: 5.54.0
+Version: 5.55.0
 
 Last updated: 2026-10-23T15:36:00.000Z
 
@@ -26,7 +26,7 @@ Last updated: 2026-10-23T15:36:00.000Z
 - Legacy session cookie: `admin-session`
 - Legacy session storage: `adminSessions`
 - Current admin UI authorization uses a public session plus an `sso-admin-dashboard` app permission; the legacy cookie above is still accepted but is no longer issued by any login path. See **Session Models** below before writing an auth gate
-- Session timeout: 4 hours with server-side validation and sliding extension on activity
+- Admin access ends 12 hours after the real sign-in, in both session models. Admin APIs then answer `401 REAUTH_REQUIRED`, and `/api/oauth/authorize` sends the admin client's request to the login page with a message, so the pages cannot go round in a circle
 - High-risk unified-admin mutations require recent authentication; default freshness window is 15 minutes unless `SSO_ADMIN_FRESH_AUTH_WINDOW_MS` overrides it
 - The admin UI handles `REAUTH_REQUIRED` by returning the operator to `/admin`, preserving the current admin route, and resuming at that route after OAuth login completes
 
@@ -35,7 +35,7 @@ Last updated: 2026-10-23T15:36:00.000Z
 - Global roles used in public auth flows: `user`, `admin`
 - Session cookie: `public-session`
 - Session storage: `publicSessions` with hashed token storage
-- Session timeout: 30 days with sliding extension on activity
+- Session end: 30 days after the real sign-in, however often the session is used
 - Elevated admin actions on the unified public-session path require the session fingerprint to continue matching the current request
 
 ### OAuth clients
@@ -166,7 +166,7 @@ recent history has been a gate that knew about only one of them.
 | Issued by | `POST /api/admin/login` (email + password) | OAuth: `/admin` → `/api/oauth/authorize` → `/admin/callback` → `complete-oauth-login` |
 | Storage | `adminSessions` | `publicSessions` |
 | Admin rights from | `users.role === 'admin'` | `appPermissions` grant for `sso-admin-dashboard` |
-| Read by | `getAdminUser(req)` | `getPublicUserWithAdminCheck(req)` |
+| Read by | `getAdminUser(req)` | `readAdminGrant(req, res)`; `ended` is true after the 12 hours |
 
 **Anyone signing in through the admin UI today gets the current model and no `admin-session`
 cookie at all.** A gate written against `getAdminUser` therefore rejects every real admin while
@@ -254,7 +254,7 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - Logs: `sso_session_refused_disabled` {userId}, `sso_grant_refused_user_state` {userId, clientId, grantType, reason}, `sso_user_disabled` {adminId, userId, revokedSessions, revokedRefreshTokens}; the disable is also written to the audit log as `user.disabled`.
 
 ### Logging rule: no tokens
-- No session token, cookie value or `Set-Cookie` header is ever logged. `setPublicSessionCookie` logs `sso_session_cookie_set` {cookieDomain, isProduction, sameSite} only.
+- No session token, cookie value or `Set-Cookie` header is ever logged. `setPublicSessionCookie` logs `sso_session_cookie_set` only.
 - As a safety net, every logger format first runs `redactSecrets` (`lib/logger.mjs`): any 64-character hex value and any `public-session=` / `admin-session=` value, in the message or any nested field, becomes `[redacted]`. Shorter prefixes (the 16-character refresh-token hash prefix, 8-character code prefixes) stay readable. The redaction works on copies and never changes the caller's objects.
 - Until 5.44.4 the cookie log line carried the whole token (from 2025-10-05). `scripts/revoke-sessions-before.mjs` ends, once and with the owner's approval, every session created before the fix deployment.
 
@@ -285,8 +285,10 @@ should fail CI rather than wait for someone to notice they cannot sign out.
 - Logs (never e-mail, code, state or nonce values): `sso_authz_request_stored` {client_id, scope_count, has_nonce}, `sso_consent_decision` {client_id, decision, outcome: ok|invalid|expired|used|wrong_user}, `sso_consent_legacy_restart` {client_id_present}, `sso_consent_redirect_refused` {client_id, reason}, `sso_consent_write_rejected` {reason}.
 
 ### Public session cookies
-- Development: `SameSite=Lax`
-- Production cross-subdomain mode: `SameSite=None`, `Secure`, and `Domain=<configured cookie domain>`
+- One writer and reader for both session cookies: `lib/sessionCookies.mjs`
+- Over HTTPS: `__Host-` + the cookie name, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain`: the cookie belongs to this host only. Other apps sign in through OAuth and keep their own session
+- Development without HTTPS: the plain cookie name, `HttpOnly`, `SameSite=Lax`
+- Cookies of releases up to 5.54.0 (plain name, with `Domain`) are still accepted and exchanged for the new one on the first request (`sso_session_cookie_migrated`); every sign-in and sign-out deletes them. `SSO_COOKIE_DOMAIN` is read only for that. All old sessions have ended 30 days after the release; then the old name can be removed
 
 ### Access request protection
 - `/api/users/[userId]/apps/[clientId]/request-access` requires a real validated bearer token

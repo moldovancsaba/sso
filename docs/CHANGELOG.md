@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.55.0] - 2027-01-02
+
+### Changed
+
+- The session cookie belongs to this host only. The earlier cookie is exchanged on first use, so people stay signed in. Other apps sign people in through OAuth, as documented.
+- A session ends 30 days after the sign-in. The admin pages ask for a new sign-in after 12 hours and then return to the same page.
+
+### Fixed
+
+- The register page says "SIGN UP" above its title. Links that stand alone are 44 px high.
+
 ## [5.54.0] - 2027-01-01
 
 ### Fixed

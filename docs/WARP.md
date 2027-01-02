@@ -49,8 +49,8 @@ node scripts/merge-duplicate-accounts.mjs
 - Public users live in `publicUsers`
 - Admin session cookie: `admin-session`
 - Public session cookie: `public-session`
-- Admin sessions are server-side DB-backed sessions with 4-hour sliding expiry
-- Public sessions are stored in `publicSessions` with hashed token storage and 30-day sliding expiry
+- Admin sessions are server-side DB-backed sessions; admin access ends 12 hours after the sign-in
+- Public sessions are stored in `publicSessions` with hashed token storage and end 30 days after the sign-in
 - Canonical app-permission roles: `none`, `user`, `admin`
 - Canonical app-permission statuses: `pending`, `approved`, `revoked`
 - Legacy compatibility normalization remains at runtime:

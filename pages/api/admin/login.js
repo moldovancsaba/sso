@@ -4,7 +4,7 @@
  * WHY: Production-ready authentication with brute force protection and session revocation.
  */
 import { findUserByEmail, ensureUserUuid, verifyAdminPassword, updateUserPassword, recordFinishedAdminSignIn } from '../../../lib/users.mjs'
-import { setAdminSessionCookie, clearAdminSessionCookie, getCookie, decodeSessionToken } from '../../../lib/auth.mjs'
+import { setAdminSessionCookie, clearAdminSessionCookie, readAdminSessionCookie } from '../../../lib/auth.mjs'
 import { createSession, revokeSession } from '../../../lib/sessions.mjs'
 import { logLoginSuccess, logLoginFailure, logLogout } from '../../../lib/logger.mjs'
 import { adminLoginRateLimiter } from '../../../lib/middleware/rateLimit.mjs'
@@ -166,18 +166,14 @@ export default async function handler(req, res) {
   if (req.method === 'DELETE') {
     try {
       // Extract session token from cookie
-      const cookieName = (process.env.SSO_ADMIN_SESSION_COOKIE ?? process.env.ADMIN_SESSION_COOKIE) || 'admin-session'
-      const adminSession = getCookie(req, cookieName)
-      
-      if (adminSession) {
-        const tokenData = decodeSessionToken(adminSession)
-        if (tokenData && tokenData.token) {
-          // Revoke session server-side
-          await revokeSession(tokenData.token, 'logout')
-          
-          // Log logout event
-          logLogout(tokenData.userId, 'unknown', { reason: 'user_logout' })
-        }
+      const tokenData = readAdminSessionCookie(req)?.tokenData
+
+      if (tokenData) {
+        // Revoke session server-side
+        await revokeSession(tokenData.token, 'logout')
+
+        // Log logout event
+        logLogout(tokenData.userId, 'unknown', { reason: 'user_logout' })
       }
       
       // Clear cookie regardless of session state

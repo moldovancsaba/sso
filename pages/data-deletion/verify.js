@@ -4,13 +4,13 @@ import Link from 'next/link'
 import SiteFooter from '../../lib/SiteFooter.js'
 import { PublicShell } from '@sovereignsquad/gds-core/server'
 import {
-  Anchor,
   BodyText,
   Button,
   InlineAlert,
   PublicFlowShell,
   Stack,
 } from '@sovereignsquad/gds-core/client'
+import StandaloneLink from '../../lib/StandaloneLink.js'
 
 export default function VerifyErasureRequestPage() {
   const [status, setStatus] = useState('loading')
@@ -75,7 +75,7 @@ export default function VerifyErasureRequestPage() {
       <title>Confirm your deletion request - DoneIsBetter SSO</title>
     </Head>
     <PublicShell
-      brand={<Anchor component={Link} href="/" fw="var(--gds-weight-bold)" td="none">DoneIsBetter SSO</Anchor>}
+      brand={<StandaloneLink component={Link} href="/" fw="var(--gds-weight-bold)" td="none">DoneIsBetter SSO</StandaloneLink>}
       compact
       footer={<SiteFooter />}
       maxContentWidth="md"

@@ -1,6 +1,6 @@
 # Universal SSO Service
 
-Version: 5.54.0
+Version: 5.55.0
 
 Status: Active  
 Last updated: 2026-10-23T15:36:00.000Z
@@ -22,8 +22,8 @@ It provides:
 - Canonical admin role: `admin`
 - Canonical app-permission roles: `none`, `user`, `admin`
 - Canonical app-permission statuses: `pending`, `approved`, `revoked`
-- Public sessions use the `public-session` cookie
-- Legacy admin sessions use the `admin-session` cookie
+- Public sessions use the `public-session` cookie, legacy admin sessions `admin-session`; over HTTPS both carry the `__Host-` prefix and are sent to the SSO host only
+- A session ends 30 days after the sign-in; admin access ends 12 hours after it
 - The current admin UI uses OAuth plus a public session with admin app permission checks
 - App-level authorization is not encoded by default into the ID token; use permission APIs when app access or app role matters
 - Machine-to-machine callers use the `client_credentials` grant: no user context, `scope` required, machine-only scopes (`manage_permissions`, `<resource>:<capability>`) obtainable only this way

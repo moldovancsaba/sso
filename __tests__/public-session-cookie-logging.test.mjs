@@ -15,7 +15,7 @@ describe('public session cookie logging', () => {
     const token = 'a'.repeat(64)
     const res = { headers: {}, setHeader(n, v) { this.headers[n] = v } }
     setPublicSessionCookie(res, token)
-    expect(res.headers['Set-Cookie']).toContain(token)
+    expect(res.headers['Set-Cookie'][0]).toContain(token)
     expect(info).toHaveBeenCalled()
     for (const call of info.mock.calls) {
       expect(JSON.stringify(call)).not.toContain(token)

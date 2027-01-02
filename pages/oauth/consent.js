@@ -12,7 +12,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Head from 'next/head'
 import {
-  Anchor,
   AuthShell,
   BodyText,
   Box,
@@ -31,6 +30,7 @@ import {
   ThemeIcon,
 } from '@sovereignsquad/gds-core/server'
 import { consentPageServerProps } from '../../lib/oauth/consentPage.mjs'
+import StandaloneLink from '../../lib/StandaloneLink.js'
 
 export async function getServerSideProps(context) {
   const result = await consentPageServerProps(context)
@@ -253,9 +253,9 @@ export default function ConsentPage({ requestId, invalidLink, failed = false }) 
             <InlineEmphasis>{clientName}</InlineEmphasis> is asking for access to your account.
           </BodyText>
           {view.client.homepage_uri ? (
-            <Anchor href={view.client.homepage_uri} rel="noopener noreferrer" target="_blank">
+            <StandaloneLink href={view.client.homepage_uri} rel="noopener noreferrer" target="_blank">
               {view.client.homepage_uri}
-            </Anchor>
+            </StandaloneLink>
           ) : null}
           <BodyText>
             {view.user?.name ? `Signed in as ${view.user.name}` : 'Signed in'}

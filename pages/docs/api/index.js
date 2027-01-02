@@ -61,7 +61,7 @@ export default function ApiDocs() {
               <li><code>POST /api/public/request-magic-link</code> - request email magic link</li>
               <li><code>GET /api/public/magic-login</code> - consume magic-link token</li>
               <li><code>POST /api/public/verify-pin</code> - complete a PIN-gated login</li>
-              <li><code>GET /api/public/session</code> - validate public session cookie</li>
+              <li><code>GET /api/public/session</code> - session check of the SSO pages themselves</li>
             </ul>
 
             <h3>Social Login</h3>

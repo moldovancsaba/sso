@@ -14,7 +14,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const identity = await resolveAdminIdentity(req)
+    const identity = await resolveAdminIdentity(req, res)
 
     if (!identity) {
       return res.status(401).json({

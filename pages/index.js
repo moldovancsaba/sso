@@ -60,7 +60,8 @@ export default function Home() {
 
         try {
           const adminRes = await fetch('/api/admin/check-access', { credentials: 'include' })
-          if (adminRes.ok) {
+          // An admin whose admin time is over keeps the button; it leads to the sign-in.
+          if (adminRes.ok || (await adminRes.json()).error?.code === 'REAUTH_REQUIRED') {
             setHasAdminAccess(true)
           }
         } catch {}

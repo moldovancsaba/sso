@@ -21,7 +21,7 @@ export default async function handler(req, res) {
   try {
     // WHAT: Get public user from session cookie
     // WHY: Validates HttpOnly cookie and returns sanitized user info
-    const user = await getPublicUserFromRequest(req)
+    const user = await getPublicUserFromRequest(req, res)
     
     if (!user) {
       return res.status(401).json({

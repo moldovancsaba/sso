@@ -116,7 +116,7 @@ async function handleGet(req, res) {
 
     // Option 2: Admin session authentication (for admin UI)
     if (!isAuthorized) {
-      const adminIdentity = await resolveAdminIdentity(req)
+      const adminIdentity = await resolveAdminIdentity(req, res)
       if (adminIdentity) {
         isAuthorized = true
         authorizedVia = 'admin_session'

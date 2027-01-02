@@ -16,7 +16,7 @@ Security:
 - Strict CORS per domain is essential for public SSO services
 - Avoid embedding secrets in source (deprecated duplicate routes were neutralized)
 - Admin-bypass for resource passwords must be server-side only
-- Cookie-based SSO across subdomains requires Domain=.example.com and SameSite=None; Secure in production
+- Keep the session cookie host-only (`__Host-`, `SameSite=Lax`); other apps sign in through OAuth and keep their own session
 - Server-side session storage with token hashing (SHA-256) is mandatory to enable revocation and limit blast radius
 - Rate limiting on auth endpoints is critical; 5 attempts per 15 minutes is a good default
 - CSRF protection via double-submit cookie + HMAC is effective without server sessions
@@ -32,7 +32,7 @@ Backend (Stability):
 Session Management (Critical):
 - Cookie-only validation is insufficient for proper session management; always validate against database to enable revocation
 - Session validation must check BOTH cookie expiration AND database state (expired, revoked, etc.)
-- Sliding session expiration should be updated on EVERY validation, not just at login
+- A session has a fixed end counted from the real sign-in; using it must not move that end
 - Without database validation, sessions cannot be revoked and expired database sessions remain valid until cookie expires
 - This caused the "20-30 second logout" bug where cookie was valid but database session had different state
 
